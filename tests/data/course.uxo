@@ -1,0 +1,381 @@
+# =============================================================================
+#  Mathematics: from counting to calculus                    mathematics.uxo
+#
+#  One template holds the whole course: what it teaches, in what order and
+#  what unlocks what. It says nothing about how the course looks. Views and
+#  genterp's settings decide that, reading only two weights from here: a
+#  region's tier (how far up the course it stands) and a unit's difficulty.
+#
+#    region    a stretch of the course: land in one view, a line in another
+#    unit      a hex of the map, made of the hexes inside it
+#    skill     a hex inside a unit that is made of hexes of its own
+#    lesson, practice, quiz, project, explore
+#              the hexes a learner completes
+#    gate      a place where paths meet, with no hexes of its own
+#    edge      from=A to=B: B needs A
+#
+#    pass=N         a unit or skill passes with N of its hexes (default: all)
+#    required=true  a hex every pass of its unit needs
+#    need=          all | any | N: how many of its edges in a vertex needs
+#
+#  Edges inside a block name what is in that block; an edge between regions
+#  sits at the course's level. A name may be a path: linear/strategies.
+# =============================================================================
+
+course name=mathematics title="Mathematics" subtitle="From counting to calculus" {
+
+    # -------------------------------------------------------------------------
+    region name=arithmetic title="Plains of Arithmetic" tier=0
+           summary="Calm, open ground. Short lessons and quick wins." {
+
+        unit name=counting title="Counting & Place Value" difficulty=0.05 pass=5 {
+            lesson   name=count      title="Counting to 100"   minutes=8
+            lesson   name=place      title="Place Value"       minutes=10
+            practice name=compare    title="Comparing Numbers" minutes=8
+            lesson   name=round      title="Rounding"          minutes=8
+            explore  name=line       title="The Number Line"   minutes=6
+            practice name=estimate   title="Estimation Games"  minutes=10
+            quiz     name=checkpoint title="Checkpoint"        minutes=10 required=true
+            edge from=place   to=checkpoint
+            edge from=compare to=checkpoint
+        }
+
+        unit name=operations title="The Four Operations" difficulty=0.12 pass=5 {
+            lesson   name=add        title="Addition"            minutes=10
+            lesson   name=sub        title="Subtraction"         minutes=10
+            lesson   name=mul        title="Multiplication"      minutes=12
+            lesson   name=div        title="Division"            minutes=12
+            lesson   name=order      title="Order of Operations" minutes=10
+            practice name=mental     title="Mental Math"         minutes=10
+            quiz     name=checkpoint title="Checkpoint"          minutes=12 required=true
+            edge from=mul to=div
+        }
+
+        unit name=fractions title="Fractions & Decimals" difficulty=0.24 pass=5 {
+            lesson   name=whatis     title="What Is a Fraction?"   minutes=8
+            lesson   name=equiv      title="Equivalent Fractions"  minutes=10
+            lesson   name=addfrac    title="Adding Fractions"      minutes=12
+            lesson   name=mulfrac    title="Multiplying Fractions" minutes=10
+            lesson   name=decimals   title="Decimals"              minutes=10
+            practice name=convert    title="Converting Forms"      minutes=10
+            quiz     name=checkpoint title="Checkpoint"            minutes=12 required=true
+            edge from=equiv to=addfrac
+        }
+
+        unit name=negatives title="Negative Numbers" difficulty=0.18 pass=4 {
+            explore  name=below      title="Below Zero"            minutes=6
+            lesson   name=addneg     title="Adding Negatives"      minutes=10
+            lesson   name=mulneg     title="Multiplying Negatives" minutes=10
+            lesson   name=abs        title="Absolute Value"        minutes=8
+            quiz     name=checkpoint title="Checkpoint"            minutes=10
+        }
+
+        unit name=ratios title="Ratios & Percent" difficulty=0.26 pass=4 {
+            lesson   name=ratio      title="Ratios"          minutes=10
+            lesson   name=rates      title="Unit Rates"      minutes=10
+            lesson   name=percent    title="Percent"         minutes=10
+            practice name=proportion title="Proportions"     minutes=12
+            project  name=shopping   title="Discounts & Tax" minutes=20
+            quiz     name=checkpoint title="Checkpoint"      minutes=10
+        }
+
+        edge from=counting   to=operations
+        edge from=operations to=fractions
+        edge from=operations to=negatives
+        edge from=fractions  to=ratios
+    }
+
+    # -------------------------------------------------------------------------
+    region name=algebra title="Forest of Algebra" tier=1
+           summary="Symbols grow thick here. Paths branch and rejoin." {
+
+        unit name=expressions title="Variables & Expressions" difficulty=0.30 pass=5 {
+            lesson   name=variables  title="What Is a Variable?"   minutes=8
+            lesson   name=write      title="Writing Expressions"   minutes=10
+            practice name=evaluate   title="Evaluating"            minutes=10
+            lesson   name=like       title="Combining Like Terms"  minutes=10
+            lesson   name=distribute title="Distributive Property" minutes=12
+            quiz     name=checkpoint title="Checkpoint"            minutes=12 required=true
+        }
+
+        unit name=linear title="Linear Equations" difficulty=0.42 pass=5 {
+            explore name=balance title="The Balance Model" minutes=8
+            skill name=strategies title="Solving Strategies" pass=4 required=true {
+                lesson   name=onestep   title="One-Step Equations"       minutes=8
+                lesson   name=twostep   title="Two-Step Equations"       minutes=10
+                lesson   name=bothsides title="Variables on Both Sides"  minutes=12
+                lesson   name=fractions title="Equations with Fractions" minutes=12
+                practice name=drill     title="Mixed Drill"              minutes=15
+                edge from=onestep to=twostep
+                edge from=twostep to=bothsides
+                edge from=twostep to=fractions
+            }
+            lesson   name=slope      title="Slope"          minutes=12
+            lesson   name=graphing   title="Graphing Lines" minutes=12
+            practice name=words      title="Word Problems"  minutes=15
+            quiz     name=checkpoint title="Checkpoint"     minutes=15 required=true
+            edge from=slope to=graphing
+        }
+
+        unit name=inequalities title="Inequalities" difficulty=0.38 pass=4 {
+            lesson   name=symbols    title="Reading Inequalities" minutes=8
+            lesson   name=solve      title="Solving Inequalities" minutes=12
+            lesson   name=flip       title="When the Sign Flips"  minutes=8
+            practice name=graph      title="Graphing on a Line"   minutes=10
+            quiz     name=checkpoint title="Checkpoint"           minutes=10
+        }
+
+        unit name=systems title="Systems of Equations" difficulty=0.52 pass=4 {
+            lesson   name=graphsys     title="Solving by Graphing"       minutes=10
+            lesson   name=substitution title="Substitution"              minutes=12
+            lesson   name=elimination  title="Elimination"               minutes=12
+            lesson   name=special      title="No or Infinite Solutions"  minutes=8
+            project  name=mixtures     title="Mixture Problems"          minutes=20
+            quiz     name=checkpoint   title="Checkpoint"                minutes=12
+        }
+
+        unit name=polynomials title="Polynomials" difficulty=0.50 pass=4 {
+            lesson name=exponents  title="Exponent Rules"          minutes=10
+            lesson name=addpoly    title="Adding Polynomials"      minutes=8
+            lesson name=mulpoly    title="Multiplying Polynomials" minutes=12
+            lesson name=special    title="Special Products"        minutes=10
+            quiz   name=checkpoint title="Checkpoint"              minutes=12
+        }
+
+        unit name=quadratics title="Quadratics" difficulty=0.64 pass=5 {
+            explore name=parabolas title="Parabolas" minutes=10
+            skill name=factoring title="Factoring" pass=3 required=true {
+                lesson   name=gcf        title="Greatest Common Factor" minutes=8
+                lesson   name=trinomials title="Trinomials"            minutes=12
+                lesson   name=difsquares title="Difference of Squares" minutes=8
+                lesson   name=grouping   title="Grouping"              minutes=10
+                practice name=drill      title="Factoring Drill"       minutes=15
+            }
+            lesson  name=square       title="Completing the Square" minutes=12
+            lesson  name=formula      title="The Quadratic Formula" minutes=12
+            lesson  name=discriminant title="The Discriminant"      minutes=8
+            project name=projectile   title="Projectile Motion"     minutes=25
+            quiz    name=checkpoint   title="Checkpoint"            minutes=15
+            edge from=formula to=discriminant
+        }
+
+        edge from=expressions to=linear
+        edge from=expressions to=polynomials
+        edge from=linear      to=inequalities
+        edge from=linear      to=systems
+        edge from=polynomials to=quadratics
+        edge from=linear      to=quadratics
+    }
+
+    # -------------------------------------------------------------------------
+    region name=geometry title="Desert of Geometry" tier=1
+           summary="Wide, exposed and exact. Proof is the rocky ground." {
+
+        unit name=angles title="Angles & Lines" difficulty=0.28 pass=4 {
+            lesson   name=measure    title="Measuring Angles"      minutes=8
+            lesson   name=pairs      title="Angle Pairs"           minutes=10
+            lesson   name=parallel   title="Parallel Lines"        minutes=10
+            explore  name=construct  title="Compass Constructions" minutes=15
+            quiz     name=checkpoint title="Checkpoint"            minutes=10
+        }
+
+        unit name=triangles title="Triangles" difficulty=0.42 pass=5 {
+            lesson name=classify title="Classifying Triangles" minutes=8
+            lesson name=anglesum title="The Angle Sum"         minutes=8
+            skill name=pythagoras title="Pythagorean Theorem" pass=3 required=true {
+                explore  name=squares  title="Squares on the Sides" minutes=8
+                lesson   name=theorem  title="The Theorem"          minutes=10
+                lesson   name=converse title="The Converse"         minutes=8
+                practice name=distance title="Distance on a Grid"   minutes=12
+                edge from=theorem to=converse
+                edge from=theorem to=distance
+            }
+            lesson name=similar    title="Similar Triangles"       minutes=12
+            lesson name=special    title="Special Right Triangles" minutes=10
+            quiz   name=checkpoint title="Checkpoint"              minutes=12
+        }
+
+        unit name=circles title="Circles" difficulty=0.40 pass=4 {
+            lesson  name=parts      title="Parts of a Circle" minutes=8
+            explore name=pi         title="Discovering Pi"    minutes=10
+            lesson  name=arcs       title="Arcs & Sectors"    minutes=12
+            lesson  name=inscribed  title="Inscribed Angles"  minutes=10
+            quiz    name=checkpoint title="Checkpoint"        minutes=10
+        }
+
+        unit name=area title="Area & Volume" difficulty=0.46 pass=4 {
+            lesson  name=polygons   title="Area of Polygons"   minutes=10
+            lesson  name=circlearea title="Area of Circles"    minutes=8
+            lesson  name=prisms     title="Prisms & Cylinders" minutes=12
+            lesson  name=cones      title="Cones & Spheres"    minutes=12
+            project name=design     title="Design a Package"   minutes=25
+            quiz    name=checkpoint title="Checkpoint"         minutes=12
+        }
+
+        unit name=proof title="Proof & Congruence" difficulty=0.72 pass=4 {
+            lesson  name=logic  title="If-Then Logic"         minutes=10
+            lesson  name=twocol title="Two-Column Proofs"     minutes=15
+            lesson  name=sss    title="SSS, SAS, ASA"         minutes=12
+            lesson  name=cpctc  title="CPCTC"                 minutes=10
+            project name=write  title="Write Your Own Proof"  minutes=30
+        }
+
+        unit name=coordgeo title="Coordinate Geometry" difficulty=0.50 pass=4 {
+            lesson  name=plane      title="The Coordinate Plane"     minutes=8
+            lesson  name=midpoint   title="Midpoint & Distance"      minutes=10
+            lesson  name=lines      title="Parallel & Perpendicular" minutes=12
+            explore name=transform  title="Transformations"          minutes=12
+            quiz    name=checkpoint title="Checkpoint"               minutes=12
+        }
+
+        edge from=angles    to=triangles
+        edge from=angles    to=circles
+        edge from=triangles to=area
+        edge from=circles   to=area
+        edge from=triangles to=proof
+        edge from=triangles to=coordgeo
+    }
+
+    # -------------------------------------------------------------------------
+    region name=precalculus title="Precalculus Foothills" tier=2
+           summary="Where the algebra and geometry trails meet and climb." {
+
+        gate name=crossroads title="The Crossroads" need=any
+             summary="Either trail will do: quadratics or coordinate geometry."
+
+        unit name=functions title="Functions" difficulty=0.55 pass=5 {
+            explore name=machine    title="Function Machines"    minutes=8
+            lesson  name=notation   title="Function Notation"    minutes=10
+            lesson  name=domain     title="Domain & Range"       minutes=10
+            lesson  name=transform  title="Transforming Graphs"  minutes=12
+            lesson  name=compose    title="Composition"          minutes=12
+            lesson  name=inverse    title="Inverses"             minutes=12
+            quiz    name=checkpoint title="Checkpoint"           minutes=15 required=true
+            edge from=compose to=inverse
+        }
+
+        unit name=explog title="Exponentials & Logs" difficulty=0.62 pass=4 {
+            lesson  name=growth     title="Exponential Growth" minutes=10
+            lesson  name=decay      title="Decay & Half-Life"  minutes=10
+            lesson  name=logs       title="Logarithms"         minutes=12
+            lesson  name=laws       title="Laws of Logs"       minutes=12
+            project name=interest   title="Compound Interest"  minutes=20
+            quiz    name=checkpoint title="Checkpoint"         minutes=12
+            edge from=logs to=laws
+        }
+
+        unit name=trig title="Trigonometry" difficulty=0.68 pass=5 {
+            lesson name=ratios     title="SOH CAH TOA"             minutes=10
+            lesson name=unitcircle title="The Unit Circle"         minutes=15
+            lesson name=radians    title="Radians"                 minutes=10
+            lesson name=graphs     title="Graphs of Sine & Cosine" minutes=12
+            lesson name=identities title="Identities"              minutes=15
+            lesson name=laws       title="Law of Sines & Cosines"  minutes=12
+            quiz   name=checkpoint title="Checkpoint"              minutes=15
+        }
+
+        unit name=sequences title="Sequences & Series" difficulty=0.58 pass=4 {
+            lesson  name=arith      title="Arithmetic Sequences" minutes=10
+            lesson  name=geom       title="Geometric Sequences"  minutes=10
+            lesson  name=sigma      title="Sigma Notation"       minutes=10
+            explore name=infinite   title="Infinite Series"      minutes=12
+            quiz    name=checkpoint title="Checkpoint"           minutes=12
+        }
+
+        edge from=crossroads to=functions
+        edge from=functions  to=explog
+        edge from=functions  to=trig
+        edge from=functions  to=sequences
+    }
+
+    # -------------------------------------------------------------------------
+    region name=calculus title="Calculus Mountains" tier=3
+           summary="The high country. The summit is the Fundamental Theorem." {
+
+        unit name=limits title="Limits & Continuity" difficulty=0.70 pass=5 need=2 {
+            explore name=intuition  title="Approaching a Value" minutes=10
+            lesson  name=laws       title="Limit Laws"          minutes=12
+            lesson  name=onesided   title="One-Sided Limits"    minutes=10
+            lesson  name=infinity   title="Limits at Infinity"  minutes=12
+            lesson  name=continuity title="Continuity"          minutes=12
+            lesson  name=squeeze    title="The Squeeze Theorem" minutes=10
+            quiz    name=checkpoint title="Checkpoint"          minutes=15
+        }
+
+        unit name=derivatives title="Derivatives" difficulty=0.80 pass=7 {
+            explore name=tangent    title="The Tangent Line"     minutes=10
+            lesson  name=definition title="The Limit Definition" minutes=15
+            skill name=rules title="Differentiation Rules" pass=5 required=true {
+                lesson name=power    title="Power Rule"    minutes=8
+                lesson name=product  title="Product Rule"  minutes=10
+                lesson name=quotient title="Quotient Rule" minutes=10
+                skill name=chain title="Chain Rule" pass=3 required=true {
+                    lesson   name=compose title="Composition Review" minutes=6
+                    lesson   name=leibniz title="Leibniz Notation"   minutes=8
+                    lesson   name=worked  title="Worked Examples"    minutes=12
+                    practice name=nested  title="Nested Chains"      minutes=12
+                    edge from=worked to=nested
+                }
+                lesson name=trigd    title="Trig Derivatives"         minutes=10
+                lesson name=expd     title="Exp & Log Derivatives"    minutes=10
+                lesson name=implicit title="Implicit Differentiation" minutes=12
+                edge from=chain to=implicit
+            }
+            lesson   name=higher     title="Higher Derivatives"   minutes=8
+            lesson   name=rates      title="Rates of Change"      minutes=12
+            lesson   name=linearize  title="Linear Approximation" minutes=10
+            practice name=drill      title="Derivative Drill"     minutes=20
+            explore  name=graphs     title="Reading f' from f"    minutes=12
+            lesson   name=mvt        title="Mean Value Theorem"   minutes=12
+            quiz     name=checkpoint title="Checkpoint"           minutes=20 required=true
+        }
+
+        unit name=applications title="Applications of Derivatives" difficulty=0.84 pass=4 {
+            lesson   name=related  title="Related Rates"     minutes=15
+            lesson   name=extrema  title="Finding Extrema"   minutes=12
+            lesson   name=optimize title="Optimization"      minutes=15
+            practice name=curve    title="Curve Sketching"   minutes=15
+            lesson   name=lhopital title="L'Hopital's Rule"  minutes=10
+            project  name=design   title="Design a Can"      minutes=30
+        }
+
+        unit name=integrals title="Integrals" difficulty=0.88 pass=5 {
+            explore  name=area       title="Area Under a Curve" minutes=12
+            lesson   name=riemann    title="Riemann Sums"       minutes=15
+            lesson   name=anti       title="Antiderivatives"    minutes=12
+            lesson   name=usub       title="u-Substitution"     minutes=15
+            lesson   name=definite   title="Definite Integrals" minutes=12
+            practice name=drill      title="Integration Drill"  minutes=20
+            quiz     name=checkpoint title="Checkpoint"         minutes=20
+        }
+
+        unit name=ftc title="The Fundamental Theorem" difficulty=0.95 pass=4 {
+            lesson  name=part1  title="FTC Part 1"             minutes=15
+            lesson  name=part2  title="FTC Part 2"             minutes=15
+            explore name=accum  title="Accumulation Functions" minutes=12
+            project name=volume title="Volumes of Revolution"  minutes=30
+            quiz    name=final  title="Summit Exam"            minutes=45 required=true
+        }
+
+        edge from=limits       to=derivatives
+        edge from=derivatives  to=applications
+        edge from=derivatives  to=integrals
+        edge from=integrals    to=ftc
+        edge from=applications to=ftc
+    }
+
+    # -------------------------------------------------------------------------
+    # between regions
+
+    edge from=fractions  to=expressions
+    edge from=negatives  to=expressions
+    edge from=fractions  to=angles
+    edge from=triangles  to=trig
+    edge from=linear     to=coordgeo
+    edge from=linear     to=functions
+    edge from=quadratics to=crossroads
+    edge from=coordgeo   to=crossroads
+    edge from=explog     to=limits
+    edge from=trig       to=limits
+    edge from=sequences  to=limits
+}

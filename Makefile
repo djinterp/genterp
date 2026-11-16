@@ -1,0 +1,53 @@
+# =============================================================================
+#  genterp [build]                                                    Makefile
+#
+#  genterp's native build: its library, the genterp tool and the tests. The
+#  wasm32 build is platform/wasm/build.sh.
+#
+#      make DJINTERP_ROOT=<djinterp> [CC=clang]
+#      make test
+# =============================================================================
+
+DJINTERP_ROOT ?= ../../djinterp
+CC            ?= cc
+OUT           ?= out
+CFLAGS        ?= -O2
+WARN          := -Wall -Wextra -Wpedantic -Wshadow
+STD           := -std=c11 -ffp-contract=off
+INC           := -Iinc -isystem $(DJINTERP_ROOT)/inc
+
+SOURCES       := $(shell find src -name '*.c' | sort)
+OPTION_SRC    := $(filter-out %option_conformance.c, \
+                   $(wildcard $(DJINTERP_ROOT)/src/djinterp/c/option/option_*.c))
+OBJECTS       := $(patsubst %.c,$(OUT)/obj/%.o,$(SOURCES))
+OPTION_OBJ    := $(patsubst $(DJINTERP_ROOT)/%.c,$(OUT)/djinterp/%.o,$(OPTION_SRC))
+
+all: $(OUT)/libgenterp.a $(OUT)/genterp $(OUT)/genterp_tests
+
+$(OUT)/obj/%.o: %.c
+	@mkdir -p $(dir $@)
+	$(CC) $(STD) $(CFLAGS) $(WARN) $(INC) -MMD -MP -c $< -o $@
+
+$(OUT)/djinterp/%.o: $(DJINTERP_ROOT)/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(STD) $(CFLAGS) -I$(DJINTERP_ROOT)/inc -c $< -o $@
+
+$(OUT)/libgenterp.a: $(OBJECTS) $(OPTION_OBJ)
+	ar rcs $@ $^
+
+$(OUT)/genterp: tools/genterp.c $(OUT)/libgenterp.a
+	$(CC) $(STD) $(CFLAGS) $(WARN) $(INC) $< $(OUT)/libgenterp.a -lm -o $@
+
+$(OUT)/genterp_tests: tests/genterp_tests.c $(OUT)/libgenterp.a
+	$(CC) $(STD) $(CFLAGS) $(WARN) $(INC) $< $(OUT)/libgenterp.a -lm -o $@
+
+test: $(OUT)/genterp_tests
+	$(OUT)/genterp_tests tests/data/course.uxo
+
+clean:
+	rm -rf $(OUT)
+
+# each object's headers, so a changed header rebuilds what includes it
+-include $(OBJECTS:.o=.d)
+
+.PHONY: all test clean
