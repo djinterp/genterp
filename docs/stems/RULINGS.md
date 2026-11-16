@@ -1,0 +1,191 @@
+# genterp: the owner's rulings
+
+Rulings on the decisions of 2026-11-15 (`decisions.html`), as the owner sent
+them on 2026-11-16, with what each asks of the build. Where a ruling and a
+recommendation differ, the ruling is what is built.
+
+Status of this file: 23 rulings recorded, 15 decisions open, 4 questions
+that the rulings themselves raise. The open ones are in the page of
+2026-11-16.
+
+
+## 1. The ground rule (2026-11-16)
+
+The owner, verbatim:
+
+> genterp is agnostic of everything except djinterp. There is opt-in support
+> for simterp and genterp.js, and there are optional
+> `<inc/src/tests>genterp/tools` UI using uxoxo, and genterp.js (which uses
+> djinterp.js). But the ground state of genterp, without these couplings, is
+> ignorant of everything except djinterp (which it derives from). even
+> genterp.js is optional
+
+What it means, part by part:
+
+| Part | Standing | Where it may be named |
+|---|---|---|
+| djinterp | required: genterp derives from it | anywhere |
+| simterp | opt-in support | inside the coupling's own directory, behind its knob; nowhere else |
+| uxoxo | optional, for the tools' UI | under `inc/genterp/tools`, `src/genterp/tools`, `tests/genterp/tools`; nowhere else |
+| genterp.js | optional | its own tree; it uses djinterp.js |
+| hexcourse, and every other consumer | unknown to genterp | nowhere |
+
+Measured against the tree on 2026-11-16 (`stems` at `e2cabfc`, before this
+file):
+
+- **Code**: genterp includes djinterp's headers, re_std's (which ship in
+  djinterp's tree) and the standard library's, and nothing else. The rule
+  holds.
+- **Text**: `uxoxo` is named 10 times in 7 files, in comments and in
+  `DESIGN.md` (the text form is called "uxoxo's"); `hexcourse` 4 times in
+  2 files (`tools/check_style.py`, `DESIGN.md`); `course` 106 times in 19
+  files, not counting the fixture `course.uxo`. Ruling 3b's rewording
+  covers all three words.
+
+Three recommendations of 2026-11-15 were written before the rule and are
+corrected by it:
+
+1. Ruling 4a's list of couplings named "uxoxo's text form". The text form
+   the core reads and writes is the core's own, and moves to djinterp as a
+   kit (4c). uxoxo is not a coupling of the core at all.
+2. Decision 25 put the form's shared corpus in uxoxo's `res/`. It belongs
+   with the form's reader and writer, in djinterp.
+3. Decision 28 took the old world's default unit from simterp's bridge. A
+   default is genterp's own number; simterp reads it.
+
+
+## 2. The rulings
+
+| # | Decision | Ruling | Recommended | What is built |
+|---|---|---|---|---|
+| 1 | What is essential | **B** | B | The determinism kit is the core. Whatever knows a shape or a domain is a module, the old generator included |
+| 2 | Artifact shapes | **B** | B | Tables, text and links, under one schema, hashed by one feeder |
+| 3a | Where genterp lives | **A** | A | Its own repository. The tree as received is commit `dae3097`, tagged `as-received`; the redo is the branch `stems` |
+| 3b | Consumers' words | **A** | A | Reworded to neutral terms; every row's name and value kept; an alias where a name must change |
+| 4a | What genterp requires | **A** | A | djinterp's root and re_std. Each other djinterp module behind a knob. A stem's `grow` takes a plain struct |
+| 4b | Rows and the djin | **C** | C | One constant table for each stem, registered as a djin when the option coupling is on |
+| 4c | Order against the substrate | **C** | C | Each general piece written here as a kit in djinterp's style, then handed over. Math stays on `gt_math` |
+| 5 | The C floor | **B** | B | C99. Done: `491dab2` |
+| 6 | The C++ face | **C**, note "C and D" | C | One text for both languages, and C++ implementations where C++ does better. See 3.1 |
+| 7 | The C++ ladder | **A** | B | C++17 the floor, a C++20 form beside |
+| 8a | C++ type names | **A** | A | `snake_case` in `namespace genterp` |
+| 8b | The `template` member | **A** | A | `tmpl`. Done: `515c2cb` |
+| 9a | What a stem is | **B** | A | One algorithm is one stem. See 3.2 |
+| 9b | The old generator | **A** | A | One stem, `world`, at version 1, wrapping it whole |
+| 10 | An instance's seed | **C** | A | Drawn once when the instance is made, stored in the document. See 3.3 |
+| 11 | Randomness for new stems | **C** | B | A larger generator. See 3.4 |
+| 12 | Sessions | **C** | B | The old globals move into a session now, with the new core |
+| 13 | Which stems first | not ruled; note | B | "Ignore stems that haven't already been implemented by hexcourse." See 3.5 |
+| 14 | Human and avatar | **A** | B | The body only, when a human stem is built at all (3.5) |
+| 15 | The world's hash | **A** | A | A chain over instances' hashes in name order; the old 32-bit value unchanged inside it |
+| 16 | The old records' feeder | **A** | A | Field by field, with a static assertion for each record |
+| 17 | Versions | **A** | A | A version for each stem, named in the document; old versions stay callable |
+| 18a | NaN | **A** | A | Refused, with a status naming stem, table and field |
+| 18b | A record's fields | **A** | A | Said once for each record type; everything else derived |
+| 20 | A real as text | not ruled; note | A | "Use djinterp-math?" See 3.6 |
+
+Not yet ruled: 13, 19, 20, 21, 22, 23, 24a, 24b, 25, 26, 27, 28, 29, 30, 31.
+
+
+## 3. What the rulings that differ ask
+
+### 3.1 Ruling 6: "C and D"
+
+C is one text for both languages. D is a separate C++ implementation where
+C++ can do better. Ruling 9a makes them fit: one algorithm is one stem, so
+a C++ implementation either computes what the C kernel computes or it is
+another stem.
+
+- **The same result**: it stands under the same stem name, and the parity
+  suite holds its hash equal to the C kernel's on every pinned input. It is
+  an implementation, free to use whatever the level offers.
+- **A different result**: it is a stem of its own, with its own name,
+  version and hash, in `cpp/modules/`, outside C and JavaScript parity.
+
+Put to the owner as question 6a, run as stated here.
+
+### 3.2 Ruling 9a: one algorithm, one stem
+
+- The old generator's methods are CHOICE rows today (`layout.kind`,
+  `water.kind`, `road.kind`, `cosmos.form`, `cosmos.tessellation`). At
+  version 1 they stay rows of the one `world` stem (9b). When `world` is
+  split at version 2, each algorithm becomes a stem.
+- Several stems then give the same thing. What they share is a **role**:
+  every layout stem gives `layout`, and a stem that needs a layout needs
+  the role, not an algorithm.
+- Changing algorithm is replacing an instance. A line that does it and
+  keeps the instance's name, its stored seed (ruling 10) and every binding
+  whose row both stems have is put to the owner as question 9c.
+
+### 3.3 Ruling 10: a seed drawn once and stored
+
+- The stages inside `world` version 1 keep deriving their seeds by name
+  (`world.c:48`): the twelve hashes depend on it.
+- For every instance of the new core, the seed is a value in the
+  document's state from the moment the instance is made. Renaming an
+  instance, adding a sibling or reordering a file changes no seed.
+- Where the draw comes from is question 10a. Run as: from the context
+  (its root seed and a count of draws, both in the document), so the same
+  lines make the same document, and a journal line records the seed it
+  drew, so a replay never draws again.
+
+### 3.4 Ruling 11: a larger generator
+
+The ruled option names two. Which one is question 11a. Run as
+xoshiro256\*\*, seeded through splitmix64: it needs 64-bit operations only,
+so it is the same text in C99, as a C++ constant expression and in wasm.
+PCG64 needs a 128-bit multiply, which C99 and MSVC lack and which is
+`BigInt` or four limbs in JavaScript.
+
+- The old worlds keep splitmix64 and `gt_rng_below` exactly.
+- The portable distributions are still built: ruling 1 names them
+  essential.
+- Addressed draws (option B) are not built. A partial regrow is then held
+  equal to a full one by care in each stem, not by construction.
+
+### 3.5 Note on 13: only what already exists
+
+Read as: no stem is written that the old generator does not already have.
+The stems are `world` at version 1 and, at version 2, its parts by
+algorithm. Maze, grammar, human and avatar wait for the owner's word.
+
+- Ruling 2's text and link shapes then have no shipped stem to prove them.
+  A stem that lives only in the suite does it, so the shapes are tested
+  without anything new being shipped (question 13, re-asked).
+- Ruling 14 stands for when a human stem is built.
+
+### 3.6 Note on 20: "Use djinterp-math?"
+
+Measured on djinterp at `d20c0b23`:
+
+- **Reading: yes, now.** `c/modules/math/decimal.h` turns decimal text into
+  the nearest double by exact digit arithmetic. Over 300,000 texts it gives
+  the same doubles for a `long double` of 64, 53 and 113 bits, and agrees
+  with glibc's `strtod` on every one. genterp reads reals with `strtod`
+  today (`template.c:536`), which its wasm build takes from the host
+  (`gt_host_strtod`); this removes that import.
+- **Writing: not yet.** The only writer of a real in djinterp's math is
+  internal to `interval_float.h`, and it is a loop over `sprintf` and
+  `sscanf`. It leans on the C library, cannot run where there is none, and
+  writes `420` for 420.0. genterp's own writer is the same loop, over
+  `strtod` (`strbuf.c:208`), and in wasm both halves are host imports.
+- **So**: the writer is written here as a kit beside `decimal.h`, on the
+  same exact digits and checked by `decimal.h`'s own reader, and handed to
+  djinterp's math (4c). The document then reads and writes its reals by
+  djinterp's math alone. Decision 20 is re-asked with this as its
+  recommended option.
+
+
+## 4. Done under these rulings
+
+| Commit | Does | Ruling |
+|---|---|---|
+| `dae3097` | The tree as received, unchanged; tag `as-received` | 3a |
+| `515c2cb` | `template` is `tmpl` | 8b |
+| `491dab2` | The C99 floor; `tools/ladder.sh`, fourteen rungs | 5 |
+| `e2cabfc` | The twelve hashes as literals in the suite; 556 checks | found on 11-15 |
+
+The ladder on 2026-11-16: C99, C11, C17 and C23, and the same sources as
+C++17, C++20 and C++23, under GCC 13.3 and Clang 18.1, with
+`-Wall -Wextra -Wpedantic -Wshadow -Werror`. Every rung: 556 passed,
+0 failed, hash `3edd878b`.
