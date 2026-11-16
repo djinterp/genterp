@@ -1,0 +1,175 @@
+#!/bin/sh
+# =============================================================================
+#  genterp [tools]                                                   ladder.sh
+#
+#  genterp's ladder: the library, the tool and the suite, built and run on
+#  every rung the tree promises. A rung is a compiler and a level: C99, C11,
+#  C17 and C23, and the same sources as C++17, C++20 and C++23, each under
+#  GCC and under Clang, with no warning let through. A rung passes when its
+#  suite reports no failure and its tool prints the pinned hash of the
+#  default world.
+#
+#      tools/ladder.sh DJINTERP_ROOT [OUT]
+#
+#  DJINTERP_ROOT is the directory holding djinterp's inc/ and src/. OUT is
+#  where the rungs are built: out/ladder unless given. djinterp's option
+#  machine is C on every rung, as djinterp builds it.
+#
+#  path:      /tools/ladder.sh
+#  author(s): Samuel 'teer' Neal-Blim                     created: 2026.11.16
+# =============================================================================
+
+set -u
+
+DJINTERP_ROOT="${1:?usage: tools/ladder.sh DJINTERP_ROOT [OUT]}"
+OUT="${2:-out/ladder}"
+PIN="3edd878b"
+WARN="-Wall -Wextra -Wpedantic -Wshadow -Werror"
+FLOAT="-O2 -ffp-contract=off"
+INC="-Iinc -isystem ${DJINTERP_ROOT}/inc"
+SOURCES="$(find src -name '*.c' | sort)"
+OPTION="$(ls "${DJINTERP_ROOT}"/src/djinterp/c/option/option_*.c \
+          | grep -v option_conformance)"
+
+failed=0
+
+# first_level
+#   the first of the given -std levels that the compiler takes: a compiler
+# older than a level's final name knows it by its working name.
+first_level()
+{
+    compiler="$1"
+    language="$2"
+
+    shift 2
+
+    for level in "$@"
+    do
+        if echo 'int main(void) { return 0; }' \
+           | "${compiler}" -x "${language}" "-std=${level}" -fsyntax-only - \
+             >/dev/null 2>&1
+        then
+            echo "${level}"
+
+            return 0
+        fi
+    done
+
+    return 1
+}
+
+# rung
+#   builds and runs one rung, and prints one line for it.
+rung()
+{
+    name="$1"
+    compiler="$2"
+    language="$3"
+    level="$4"
+    plain_c="$5"
+    dir="${OUT}/${name}"
+    log="${dir}/log.txt"
+    objects=""
+    state="ok"
+
+    rm -rf "${dir}"
+    mkdir -p "${dir}/obj"
+    : > "${log}"
+
+    for source in ${OPTION}
+    do
+        object="${dir}/obj/dj_$(basename "${source}" .c).o"
+
+        "${plain_c}" -std=c99 ${FLOAT} "-I${DJINTERP_ROOT}/inc" \
+            -c "${source}" -o "${object}" >>"${log}" 2>&1 || state="build"
+        objects="${objects} ${object}"
+    done
+
+    for source in ${SOURCES}
+    do
+        object="${dir}/obj/$(echo "${source}" | tr '/' '_' | sed 's/\.c$//').o"
+
+        "${compiler}" -x "${language}" "-std=${level}" ${FLOAT} ${WARN} \
+            ${INC} -c "${source}" -o "${object}" >>"${log}" 2>&1 \
+            || state="build"
+        objects="${objects} ${object}"
+    done
+
+    for program in tools/genterp tests/genterp_tests
+    do
+        object="${dir}/obj/main_$(basename "${program}").o"
+
+        "${compiler}" -x "${language}" "-std=${level}" ${FLOAT} ${WARN} \
+            ${INC} -c "${program}.c" -o "${object}" >>"${log}" 2>&1 \
+            || state="build"
+        # the link's driver is the rung's own, so a C++ rung links as C++
+        "${compiler}" "${object}" ${objects} -lm \
+            -o "${dir}/$(basename "${program}")" >>"${log}" 2>&1 \
+            || state="build"
+    done
+
+    suite="-"
+    hash="-"
+
+    if [ "${state}" = "ok" ]
+    then
+        suite="$("${dir}/genterp_tests" tests/data/course.uxo 2>&1 | tail -1)"
+        hash="$("${dir}/genterp" tests/data/course.uxo 2>&1 \
+                | sed -n 's/.*hash \([0-9a-f]\{8\}\).*/\1/p' | head -1)"
+
+        case "${suite}" in
+            *"failed: 0") ;;
+            *) state="suite" ;;
+        esac
+
+        [ "${hash}" = "${PIN}" ] || state="hash"
+    fi
+
+    [ "${state}" = "ok" ] || failed=$((failed + 1))
+
+    printf '%-14s %-6s %-8s %-30s %s\n' \
+        "${name}" "${state}" "${hash}" "${suite}" "${level}"
+
+    return 0
+}
+
+printf '%-14s %-6s %-8s %-30s %s\n' "rung" "state" "hash" "suite" "level"
+
+for pair in "gcc:g++" "clang:clang++"
+do
+    c_compiler="${pair%%:*}"
+    cxx_compiler="${pair##*:}"
+
+    command -v "${c_compiler}" >/dev/null 2>&1 || continue
+
+    for want in "c99" "c11" "c17" "c23 c2x"
+    do
+        # shellcheck disable=SC2086
+        level="$(first_level "${c_compiler}" c ${want})" || continue
+
+        rung "${c_compiler}-${want%% *}" "${c_compiler}" c "${level}" \
+             "${c_compiler}"
+    done
+
+    command -v "${cxx_compiler}" >/dev/null 2>&1 || continue
+
+    for want in "c++17" "c++20" "c++23 c++2b"
+    do
+        # shellcheck disable=SC2086
+        level="$(first_level "${cxx_compiler}" c++ ${want})" || continue
+
+        rung "${cxx_compiler}-${want%% *}" "${cxx_compiler}" c++ "${level}" \
+             "${c_compiler}"
+    done
+done
+
+if [ "${failed}" -ne 0 ]
+then
+    echo "ladder: ${failed} rung(s) failed; each rung's log is ${OUT}/<rung>/log.txt"
+
+    exit 1
+fi
+
+echo "ladder: every rung passed"
+
+exit 0

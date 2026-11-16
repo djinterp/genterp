@@ -6,6 +6,9 @@
 #
 #      make DJINTERP_ROOT=<djinterp> [CC=clang]
 #      make test
+#
+#  The floor is C99, as djinterp's is. tools/ladder.sh builds and runs every
+#  level above it, in C and as C++.
 # =============================================================================
 
 DJINTERP_ROOT ?= ../../djinterp
@@ -13,7 +16,7 @@ CC            ?= cc
 OUT           ?= out
 CFLAGS        ?= -O2
 WARN          := -Wall -Wextra -Wpedantic -Wshadow
-STD           := -std=c11 -ffp-contract=off
+STD           := -std=c99 -ffp-contract=off
 INC           := -Iinc -isystem $(DJINTERP_ROOT)/inc
 
 SOURCES       := $(shell find src -name '*.c' | sort)

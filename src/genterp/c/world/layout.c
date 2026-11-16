@@ -646,9 +646,14 @@ gt_internal_layout(struct gt_world* _world,
 
         gt_internal_layout_turn(direction, spot[p].x, spot[p].y, &wx, &wz);
 
+        // a named cell, not a compound literal: C++ has none
+        struct gt_hex pinned = { 0, 0 };
+
+        pinned.q = spot[p].pin_q;
+        pinned.r = spot[p].pin_r;
+
         const struct gt_hex near = spot[p].fixed
-                                       ? (struct gt_hex){ spot[p].pin_q,
-                                                          spot[p].pin_r }
+                                       ? pinned
                                        : gt_hex_from_world(wx, wz);
         const uint32_t      n    = gt_hex_spiral(near.q, near.r,
                                                  spot[p].fixed ? 0 : 24, ring,
