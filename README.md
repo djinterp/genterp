@@ -1,54 +1,366 @@
 # genterp
 
-Worlds from parameters, powered by djinterp: a template becomes a graph,
-the graph becomes a world — layout, terrain, water, biomes, roads, decor and
-a schematic route map — and every parameter of every stage is a row of a
-djin whose default is a dconfig knob. See [DESIGN.md](DESIGN.md).
+Procedural generation of anything, the same on every platform. genterp is a
+C99 library with a C++ face, derived from
+[djinterp](#what-genterp-depends-on) and dependent on nothing else. The same
+parameters and the same seed give the same result, byte for byte, and a hash
+says so.
+
+It generates; it draws nothing. What it makes is plain data that a host in
+any language reads.
+
+- [Status](#status)
+- [What genterp depends on](#what-genterp-depends-on)
+- [Build and test](#build-and-test)
+- [The world generator](#the-world-generator)
+- [Determinism](#determinism)
+- [The kit](#the-kit)
+- [Languages, and the ladder](#languages-and-the-ladder)
+- [Layout](#layout)
+- [The order of work](#the-order-of-work)
+- [Branches and tags](#branches-and-tags)
+- [Conventions](#conventions)
+- [Documents](#documents)
+- [License](#license)
+
+
+## Status
+
+genterp is being rebuilt around **stems**. A stem is one algorithm, named
+`family.algorithm`; stems of a family fill the same role, so one can be
+swapped for another. The core is a determinism kit, and everything that
+knows a shape or a domain is a module on top of it.
+
+| Part | State |
+|---|---|
+| The world generator (a template to a graph to a world, and a system of bodies round it) | Works. It is the generator this repository began with, and becomes the stem `world` at version 1 |
+| The kit: the hash, seeds, two generators, draws | Built and tested on branch `stems` |
+| The kit: a stem's table of rows, a record's field list | Next |
+| The session, the stem registry, instances, artifacts | Not built |
+| The C++ face in `namespace genterp` | Not built. The C sources already compile and pass as C++17, 20 and 23 |
+| The context document (a brace text form and JSON, both sources), the journal, undo | Not built |
+| The opt-in coupling to simterp, the optional tools, genterp.js | Not built |
+
+Every decision behind this is in
+[docs/stems/RULINGS.md](docs/stems/RULINGS.md).
+
+
+## What genterp depends on
+
+djinterp, and nothing else. Without any option switched on, genterp knows of
+no other project.
+
+| Piece | Standing | Needs |
+|---|---|---|
+| The core and its modules | Always built | djinterp |
+| `couplings/simterp/` | Opt-in, behind one knob | simterp |
+| `tools/` under `genterp/` (a UI) | Optional | uxoxo |
+| genterp.js, in `js/` | Optional | djinterp.js |
+
+Built and tested against djinterp `main` at `d20c0b23`. Today genterp
+compiles djinterp's `c/option` sources into its own library and includes
+djinterp's root header.
+
 
 ## Build and test
 
+It needs a C99 compiler, `make`, and a djinterp tree (the directory that
+holds djinterp's `inc/` and `src/`). The style checker needs Python 3.
+
 ```sh
-make DJINTERP_ROOT=../../djinterp CC=clang      # out/libgenterp.a, out/genterp, the suites
-make test DJINTERP_ROOT=../../djinterp          # 565 checks, and the kit's 400
-tools/ladder.sh ../../djinterp                  # every level, in C and as C++
-platform/wasm/build.sh ../../djinterp           # out/wasm/libgenterp.a for wasm32
-python3 tools/check_style.py                    # banners, guards, 80 columns
+make DJINTERP_ROOT=../../djinterp            # out/libgenterp.a, out/genterp, the suites
+make test DJINTERP_ROOT=../../djinterp       # 565 checks, and the kit's 400
+make DJINTERP_ROOT=../../djinterp CC=clang   # with another compiler
+tools/ladder.sh ../../djinterp               # every language level, as C and as C++
+python3 tools/check_style.py                 # banners, guards, 80 columns
 ```
 
-C99, as djinterp is, with no dependency but djinterp's `c/option` sources.
-The ladder builds and runs it at C99, C11, C17 and C23, and the same sources
-as C++17, C++20 and C++23, under GCC and Clang, with `-Wall -Wextra
--Wpedantic -Wshadow -Werror`. Every rung must pass the suite and the kit's
-suite and print the default world's hash, `3edd878b`; a C++ rung also builds
-the kit's compile-time suite, whose static assertions hold the kit to the
-same values in constant expressions.
+`DJINTERP_ROOT` defaults to `../../djinterp`. Everything built goes to
+`out/`. Each suite prints `passed: N   failed: 0` last.
 
-## The tool
+`platform/wasm/build.sh` builds the library for wasm32. It has not been run
+on this branch.
+
+
+## The world generator
 
 ```sh
-out/genterp tests/data/course.uxo --preview 72
+out/genterp tests/data/course.uxo
+```
+
+```
+cells 3570 (land 2025, water 1545, road 191); places 27; roads 36; props 989; areas 5; routes 36
+cosmos: bodies 15 (worlds 8, holding the course 1); facets 7826; lanes 36; asteroids 600
+extent x -37.2..39.0, z -151.5..7.5; highest 27.25; hash 3edd878b
+```
+
+A template becomes a graph, and the graph becomes a world in stages: layout,
+terrain, water, biome, road, decor, route, and cosmos. `--preview` shows the
+land as text (the first lines of `--preview 60`):
+
+```
+              ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+            ~~~~~~~a~~~~~.aaa*****aaaa~~~~~
+          ~~~~~~~~a*******************a~~~~~~
+            ~~~~..a*******************a~~~~
+             ~~~~~a*****************aa.~~~~
+              ~~~.aa***************aa.~~~~~
+               ~~~.aa**************a.~~~~~
+               ~~~~~aaa**********aaa~~~~~~
+               ~~~~~..aa**aaaaaaaaa~~~~~~
+                ~~~~~~.aaa##A#aaaaa~~~~~~
+               ~~~~~aaaaaa==a=aaaaaa~~~~~~
+```
+
+Every parameter of every stage is a row with a name, a default, a range and
+a line of help. A row takes its value from one of four places:
+
+| Source | Form |
+|---|---|
+| The command line | `--terrain.sigma=4`, `--set NAME=VALUE`, `--NAME`, `--no-NAME` |
+| A file | `--file PATH`, statements `NAME=VALUE` |
+| The environment | `GENTERP_TERRAIN_SIGMA=4` |
+| The console | `--console`, lines from standard input |
+
+```sh
 out/genterp tests/data/course.uxo --terrain.sigma=4 --layout.kind=radial --json world.json
+out/genterp tests/data/course.uxo --cosmos.form=system --cosmos.algebra.holder=moon
 GENTERP_WORLD_SEED=7 out/genterp tests/data/course.uxo --console
-out/genterp tests/data/course.uxo --cosmos.form=system --cosmos.algebra.holder=moon --json world.json
-out/genterp tests/data/course.uxo --cosmos.tessellation=voxel --world.cell_limit=4294967295
 ```
 
-`--NAME=VALUE` binds from the command line, `--file PATH` loads a settings
-file, `GENTERP_*` variables bind from the environment, and `--console` reads
-console lines: `get -v terrain.sigma` says the value, its source, what it
-won over, its default and the knob the default came from.
+The console says where a value came from, and regrows the world when one
+changes:
+
+```
+> get -v terrain.sigma
+terrain.sigma = 6 (default)
+  default 6 (GT_CFG_TERRAIN_SIGMA)
+  takes a number from 0.5 to 64
+  how far, in cells, a place's weights reach: larger is gentler
+> set terrain.sigma=4
+terrain.sigma = 4
+world 9c53bdfa
+```
+
+`--list` prints every setting with its value and source, `--schema` every
+setting's schema as JSON, and `--help` the rest.
+
+
+## Determinism
+
+A world's hash is a function of its template and its settings. The suite
+pins twelve worlds by value: the default, `3edd878b`, and eleven made by
+other settings. A change to the generator that moves any of them fails the
+suite, on every compiler and at every language level the ladder runs.
+
+What makes that hold:
+
+- No library function whose result varies by platform. The transcendental
+  functions are genterp's own (`gt_math`, unless `GT_CFG_MATH_PORTABLE` is
+  switched off), and the kit's draws are its own. From the C library it
+  takes only `sqrt`, `floor`, `ceil` and `fabs`, which are exact everywhere.
+- No fused multiply-add: everything is built with `-ffp-contract=off`.
+- A hash that takes a field at a time, low byte first, so padding and byte
+  order are never hashed.
+- A NaN is refused, not hashed.
+
+Not yet run: MSVC, a big-endian host, and the wasm build. The twelve values
+are from Linux on x86-64.
+
+
+## The kit
+
+`inc/genterp/c/kit/` is the core of the redo. It is header-only, and written
+in djinterp's style and names (`d_` functions, `dj_` types) so that it can
+move to djinterp, where genterp will forward to it.
+
+| Header | Holds | Held against |
+|---|---|---|
+| `hash.h` | FNV-1a at 32 and 64 bits, fed a field at a time; text carries its length; chains | Every vector of its specification, at both widths |
+| `random.h` | Seeds: splitmix64, and the seed at an index under a root seed | splitmix64's published stream |
+| | xoshiro256\*\*, the default generator | randomgen's `Xoshiro256`, over 1,000 draws on 5 seeds |
+| | PCG64 DXSM, kept as two 64-bit words with no 128-bit type | NumPy's `PCG64DXSM`, over 1,000 draws on 5 seeds |
+| | Draws: an integer below a bound with no bias, between two ends, a real in [0, 1), a range, a chance, a shuffle, a choice by whole-number weights | A model written apart from the C |
+
+```c
+#include <inttypes.h>
+#include <stdio.h>
+#include <genterp/c/kit/hash.h>
+#include <genterp/c/kit/random.h>
+
+int
+main(void)
+{
+    struct dj_random stream;
+    struct dj_hash   hash;
+    uint32_t         deck[5] = { 0u, 1u, 2u, 3u, 4u };
+
+    // the third seed under a root seed, and a stream started from it
+    d_random_start(&stream, D_RANDOM_XOSHIRO256,
+                   d_random_seed_at(UINT64_C(0x5eed), 2u));
+
+    printf("a die: %d\n", (int)d_random_between(&stream, 1, 6));
+    printf("a real: %.17g\n", d_random_real(&stream));
+    d_random_shuffle_u32(&stream, deck, 5u);
+
+    // what was made, hashed a field at a time
+    d_hash_start(&hash);
+    d_hash_text(&hash, "deck", 4u);
+
+    for (int i = 0; i < 5; ++i)
+    {
+        d_hash_u32(&hash, deck[i]);
+    }
+
+    printf("hash: %016" PRIx64 "\n", d_hash_value64(&hash));
+
+    return 0;
+}
+```
+
+It prints the same three lines wherever it is built:
+
+```
+a die: 3
+a real: 0.49961698411637478
+hash: 4d75807dc5e41ac0
+```
+
+The integer kernels are pure arithmetic, so the same text is a C function
+and, from C++14, a C++ constant expression:
+
+```cpp
+#include <genterp/c/kit/random.h>
+
+constexpr uint64_t
+first_output(uint64_t _seed)
+{
+    dj_random stream = { 0, { { 0u, 0u, 0u, 0u } }, { 0u, 0u, 0u, 0u } };
+
+    d_random_start(&stream, D_RANDOM_PCG64, _seed);
+
+    return d_random_next(&stream);
+}
+
+static_assert(first_output(0x5eed) == 0xc17dc0bdadf8ad34ULL,
+              "PCG64 DXSM, at compile time");
+```
+
+The existing worlds keep the generator they were made with. The suite holds
+it equal to the kit's splitmix64, so it can forward to the kit later without
+moving a world.
+
+Not in the kit yet: a normal distribution, which needs a logarithm that is
+the same on every platform and will be written over `gt_math` when a stem
+first needs one.
+
+
+## Languages, and the ladder
+
+C99 is the floor. `tools/ladder.sh` builds and runs everything at each
+level below, with `-Wall -Wextra -Wpedantic -Wshadow -Werror`:
+
+| Built as | Levels | Compilers |
+|---|---|---|
+| C | C99, C11, C17, C23 | GCC 13.3, Clang 18.1 |
+| C++, from the same sources | C++17, C++20, C++23 | GCC 13.3, Clang 18.1 |
+
+That is fourteen rungs. A rung passes when genterp's suite and the kit's
+suite report no failure and the tool prints `3edd878b`. A C++ rung also
+builds the kit's compile-time suite. Measured on 2026-11-16, every rung: 565
+passed, and the kit's 400, with 0 failed.
+
+The C++ face will stand on C++17, with a C++20 form beside it wherever the
+level has one: `snake_case` types in `namespace genterp`. A C++
+implementation that gives the same result as the C stands under the same
+stem and is held to it by a parity test; one that gives a different result
+is a stem of its own.
+
 
 ## Layout
 
+Today:
+
 | Path | What |
 |---|---|
+| `inc/genterp/c/kit/` | The kit: `hash.h`, `random.h` |
 | `inc/genterp/config/` | `cfg_genterp.h` and one `cfg_*.h` a stage: every `GT_CFG_*` knob |
-| `inc/genterp/c/kit/` | the determinism kit, header-only and written for djinterp: `hash.h` (FNV-1a at 32 and 64 bits, fed a field at a time) and `random.h` (splitmix64 seeds, xoshiro256\*\* and PCG64 DXSM, draws without bias, a shuffle, a choice by whole-number weights) |
-| `inc/genterp/c/core/` | portable math (exp, log, pow, sin, cos, atan, atan2, acos), random and noise in two and three dimensions, hex grids, arenas, string buffers |
-| `inc/genterp/c/template/` | the `.uxo` reader |
-| `inc/genterp/c/graph/` | vertices, edges, roles, instance names |
-| `inc/genterp/c/djin/` | djins: rows with meta, chains, settings by full name, JSON |
-| `inc/genterp/c/world/` | the world, its stages (layout, terrain, water, biome, road, decor, route, cosmos) and its records: cells, places, roads, props, areas, routes; bodies, facets, corners, landings, lanes, asteroids |
-| `inc/genterp/c/console/` | the console |
-| `platform/wasm/` | the wasm32 build, its C library and its host glue |
-| `tools/` | the `genterp` tool, the style checker |
+| `inc/genterp/c/core/` | Portable math, the old stream and noise in two and three dimensions, hex grids, arenas, string buffers |
+| `inc/genterp/c/template/` | The template's reader |
+| `inc/genterp/c/graph/` | Vertices, edges, roles, instance names |
+| `inc/genterp/c/djin/` | Rows with meta, chains, settings by full name, JSON |
+| `inc/genterp/c/world/` | The world, its stages and its records |
+| `inc/genterp/c/console/` | The console |
+| `src/genterp/c/` | The sources of the above, directory for directory |
+| `tests/` | `genterp_tests.c`; `genterp/c/kit/` and `genterp/cpp/kit/`, the kit's suites; `data/` |
+| `tools/` | The `genterp` tool, the ladder, the style checker |
+| `platform/wasm/` | The wasm32 build, its C library and its host glue |
+| `docs/stems/` | The rulings, and the tree read against the design |
+
+Where the redo puts things, under each of `inc/`, `src/` and `tests/`. New
+files go there from the first, and the old ones move in one commit.
+
+| Path under `genterp/` | What |
+|---|---|
+| `c/`, `cpp/` | The core, and its C++ face |
+| `c/modules/`, `cpp/modules/` | Stems |
+| `c/couplings/<project>/`, `cpp/couplings/` | Opt-in couplings; simterp's first |
+| `tools/` | The optional UI |
+| `config/` | The knobs |
+
+
+## The order of work
+
+| Step | Does | State |
+|---|---|---|
+| 1 | The repository, the baseline, the ladder, the twelve pins | Done |
+| 2 | The kit: the hash, the generators and their draws; then a stem's table of rows and a record's field list | Under way |
+| 3 | The session; the stem record and registry; instances, their seeds drawn from the context; artifacts as tables, text and links | |
+| 4 | `world` at version 1: the old generator wrapped whole, its records on the kit's hash, the twelve hashes unchanged | |
+| 5 | The C++ face at 17, 20 and 23, with the parity suite | |
+| 6 | The context document in its two forms, comments kept; reals read and written exactly; the file of tables | |
+| 7 | The journal; undo by replay, then checkpoints | |
+| 8 | The old files move; their words are made neutral; a check enforces what genterp may depend on | |
+| 9 | The seam for couplings; `couplings/simterp/`; the first audit | Waits on simterp |
+| 10 | `world` split by algorithm at version 2; roles, and swapping one stem for another | |
+| 11 | The optional tools; genterp.js | Waits on djinterp.js |
+
+
+## Branches and tags
+
+| Name | What |
+|---|---|
+| `stems` | The work. Build from here |
+| `main` | The tree as it was received, before the redo |
+| `as-received` | The tag of that commit |
+
+
+## Conventions
+
+- **Names.** genterp's own are `gt_` and `GT_`. A kit written for djinterp
+  uses djinterp's: `d_` functions, `dj_` types, `D_` macros. Parameters
+  begin with an underscore.
+- **Files.** Every source file opens with a banner and, where it is long, a
+  table of contents; a header has a guard named for its path; lines keep to
+  80 columns. `tools/check_style.py` checks all three.
+- **A change is finished** when the ladder passes on every rung and the
+  style checker reports no notes.
+- **A pinned value never moves.** A change that would move a hash or a
+  pinned draw is a new version of the stem, not an edit to the old one.
+- **Commits** say what part they touch, then what they do:
+  `kit: the hash and the two generators`.
+
+
+## Documents
+
+| Document | What |
+|---|---|
+| [docs/stems/RULINGS.md](docs/stems/RULINGS.md) | Every decision of the redo: what was ruled, and what is built under it |
+| [docs/stems/READING.md](docs/stems/READING.md) | The tree as received, read against its design, with file and line |
+| [DESIGN.md](DESIGN.md) | The design of the world generator as received. Where it and the rulings differ, the rulings stand |
+
+
+## License
+
+No license is stated in this repository yet.
