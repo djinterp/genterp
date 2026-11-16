@@ -1,12 +1,11 @@
 # genterp: the owner's rulings
 
-Rulings on the decisions of 2026-11-15 (`decisions.html`), as the owner sent
-them on 2026-11-16, with what each asks of the build. Where a ruling and a
-recommendation differ, the ruling is what is built.
+Rulings on the decisions of 2026-11-15 and 2026-11-16, as the owner sent
+them on 2026-11-16 in two parts, with what each asks of the build. Where a
+ruling and a recommendation differ, the ruling is what is built.
 
-Status of this file: 23 rulings recorded, 15 decisions open, 4 questions
-that the rulings themselves raise. The open ones are in the page of
-2026-11-16.
+Status of this file: 42 rulings recorded (sections 2 and 5). Four questions
+that the second part raises are open (section 6).
 
 
 ## 1. The ground rule (2026-11-16)
@@ -84,10 +83,14 @@ corrected by it:
 | 18b | A record's fields | **A** | A | Said once for each record type; everything else derived |
 | 20 | A real as text | not ruled; note | A | "Use djinterp-math?" See 3.6 |
 
-Not yet ruled: 13, 19, 20, 21, 22, 23, 24a, 24b, 25, 26, 27, 28, 29, 30, 31.
+13 and 19 to 31 were re-asked on 2026-11-16, corrected by the ground rule,
+and ruled in that form: section 5.
 
 
 ## 3. What the rulings that differ ask
+
+The questions put to the owner in this section (6a, 9c, 10a, 11a, and 13
+and 20 re-asked) have since been ruled: section 5.
 
 ### 3.1 Ruling 6: "C and D"
 
@@ -189,3 +192,73 @@ The ladder on 2026-11-16: C99, C11, C17 and C23, and the same sources as
 C++17, C++20 and C++23, under GCC 13.3 and Clang 18.1, with
 `-Wall -Wextra -Wpedantic -Wshadow -Werror`. Every rung: 556 passed,
 0 failed, hash `3edd878b`.
+
+
+## 5. The second rulings (2026-11-16)
+
+On the four questions the first rulings raised, and on the fifteen
+decisions re-asked under the ground rule.
+
+| # | Decision | Ruling | Recommended | What is built |
+|---|---|---|---|---|
+| 6a | How "C and D" fit | **A** | A | The same result: the same stem, held by a parity test on every rung. A different result: a stem of its own in `cpp/modules/` |
+| 9c | Roles, names, swapping | **A** | A | A role for each family; `family.algorithm` names; `swap NAME to STEM`. Built when `world` is split |
+| 10a | Where a drawn seed comes from | **A** | A | The context's root seed and a count of draws, in the document's state; the journal records each seed drawn |
+| 11a | Which larger generator | **C** | A | Both, chosen by a row. See 6.1 and 6.2 |
+| 13 | Proving the interface | **A** | A | A stem that lives only in the suite proves text and links; a preview until `world` is split into two families |
+| 19 | The document's form | **C** | A | The brace form and JSON are both sources. See 6.3 |
+| 20 | A real as text | **A** | A | Read by `d_math_decimal_to_d`; written by a shortest-digits writer added beside `decimal.h` as a kit |
+| 21 | A document's ranges | **A** | A | genterp's rows decide; a file narrows and never widens; a difference is reported by row |
+| 22 | Generated tables | **C** | C | Never in the document; a second file beside it when a row asks, named by the hash |
+| 23 | The document's name | **A** | A | The context document: `gt_context`, `genterp::context` |
+| 24a | How undo works | **C** | C | Replay, bounded by checkpoints; built as plain replay first |
+| 24b | Who owns undo | **A** | A | genterp, for every line that changes a document |
+| 25 | Grammar, reader, writer | **A** | A | A writer beside the reader, the grammar written down, a corpus of files; all move to djinterp |
+| 26 | The seam | **C** | C | A mechanism in the core that names nobody; `couplings/simterp/` behind one knob |
+| 27 | The `physics` row | **C** | C | `tie.physics` in every build; refused by name where nothing answers |
+| 28 | A unit in metres | **C** | C | A `scale` row on the context, a unit on every length. See 6.4 |
+| 29 | Which ties first | **A** | A | The planets' relations, the land's hollows, then climate; audit before constrain |
+| 30 | The whole tree | **A** | A | Core, `modules/`, `couplings/`, `tools/`; old files move in one commit; a check enforces the ground rule |
+| 31 | genterp.js | **C** | C | Optional, in `js/`: the C core as wasm and a face on djinterp.js |
+
+Notes the owner did not give, and what stands in their place:
+
+- **23**: no extension. genterp reads any file and writes to the path a
+  line names.
+- **30**: no other name for `couplings/`, so it stands. The command-line
+  tool stays in the root `tools/`.
+
+
+## 6. What the second rulings raise
+
+Each is run as its first-listed answer until ruled.
+
+### 6.1 The generator's row (11b)
+
+Run as: one row on the context, `random.generator`, read along the chain;
+its default xoshiro256\*\*; always written to the document, so a change of
+default changes no saved document. The stages inside `world` version 1
+keep splitmix64.
+
+### 6.2 Which PCG64 (11c)
+
+Run as: the DXSM variant. Its step multiplies 128 bits by 64, which is
+less to write by hand where there is no 128-bit type, and it is the
+variant introduced to remove a weakness between streams.
+
+### 6.3 Comments, with two source forms (19a)
+
+Ruling 19 asks for: one canonical order in each form; a test that goes from
+the brace form to JSON and back, byte for byte; and a JSON reader, written
+as a kit for djinterp, since none was found in its C tree.
+
+genterp's reader skips comments today (`template.c:99`), and JSON has none.
+Run as: comments kept, attached to what they precede, written back, and
+carried in the JSON under one reserved member.
+
+### 6.4 The scale's default (28a)
+
+Ruling 28 makes the default genterp's own number. It has not been given.
+Run as: unset, and anything that needs a length in metres is refused with
+a status that says no scale is set. The scale is in no hash.
+
