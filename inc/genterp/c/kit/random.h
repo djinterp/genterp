@@ -72,6 +72,7 @@ TABLE OF CONTENTS
     4.  d_random_range
     5.  d_random_chance
     6.  d_random_shuffle_u32
+    7.  d_random_weighted_u32
 */
 
 // std
@@ -607,6 +608,53 @@ d_random_shuffle_u32(
     }
 
     return;
+}
+
+
+//------------------------------------------------------------------------------
+// 6.7    d_random_weighted_u32
+//------------------------------------------------------------------------------
+
+// d_random_weighted_u32
+//   one of _count places, each as likely as its weight is of the weights'
+// sum: a place of weight 0 is never chosen. The weights are whole numbers
+// and their sum is kept in 64 bits, so the choice is exact and is the same
+// on every platform. It gives _count, and draws nothing, when there is
+// nothing to choose: no place, or no weight.
+D_RANDOM_FN size_t
+d_random_weighted_u32(
+    struct dj_random* _stream,
+    const uint32_t*   _weights,
+    size_t            _count
+)
+{
+    uint64_t total = 0u;
+    uint64_t drawn = 0u;
+    size_t   place = 0u;
+
+    for (place = 0u; place < _count; ++place)
+    {
+        total += (uint64_t)_weights[place];
+    }
+
+    if (total == 0u)
+    {
+        return _count;
+    }
+
+    drawn = d_random_below(_stream, total);
+
+    for (place = 0u; place < _count; ++place)
+    {
+        if (drawn < (uint64_t)_weights[place])
+        {
+            break;
+        }
+
+        drawn -= (uint64_t)_weights[place];
+    }
+
+    return place;
 }
 
 

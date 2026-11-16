@@ -356,8 +356,13 @@ test_draws_of(int32_t         _kind,
               uint64_t        _wide,
               const double*   _real,
               const int64_t*  _between,
-              const uint32_t* _shuffled)
+              const uint32_t* _shuffled,
+              const size_t*   _weighted,
+              const size_t*   _wide_weighted)
 {
+    static const uint32_t WEIGHTS[4] = { 1u, 0u, 3u, 6u };
+    static const uint32_t WIDE[3]    = { 0xffffffffu, 0xffffffffu, 2u };
+    static const uint32_t NONE[3]    = { 0u, 0u, 0u };
     struct dj_random stream;
     uint32_t         items[10];
     uint32_t         seen[10];
@@ -421,6 +426,51 @@ test_draws_of(int32_t         _kind,
     d_random_shuffle_u32(&stream, items, 0u);
     d_random_shuffle_u32(&stream, items, 1u);
     CHECK(items[0] == _shuffled[0]);
+
+    // a choice by weight: the pinned choices; a sum past 32 bits; and
+    // nothing drawn where there is nothing to choose
+    CHECK(d_random_start(&stream, _kind, UINT64_C(0x5eed)));
+
+    for (i = 0u; i < 16u; ++i)
+    {
+        CHECK(d_random_weighted_u32(&stream, WEIGHTS, 4u) == _weighted[i]);
+    }
+
+    CHECK(d_random_start(&stream, _kind, UINT64_C(0x5eed)));
+
+    for (i = 0u; i < 8u; ++i)
+    {
+        CHECK(d_random_weighted_u32(&stream, WIDE, 3u) == _wide_weighted[i]);
+    }
+
+    {
+        struct dj_random before;
+
+        CHECK(d_random_start(&stream, _kind, 3u));
+        before = stream;
+        CHECK(d_random_weighted_u32(&stream, NONE, 3u) == 3u);
+        CHECK(d_random_weighted_u32(&stream, WEIGHTS, 0u) == 0u);
+        CHECK(d_random_next(&stream) == d_random_next(&before));
+    }
+
+    // ten thousand choices: no place of weight 0, and each place near its
+    // share of the weights' sum
+    {
+        uint64_t chosen[4] = { 0u, 0u, 0u, 0u };
+        unsigned n         = 0u;
+
+        CHECK(d_random_start(&stream, _kind, 2u));
+
+        for (n = 0u; n < 10000u; ++n)
+        {
+            ++chosen[d_random_weighted_u32(&stream, WEIGHTS, 4u)];
+        }
+
+        CHECK(chosen[1] == 0u);
+        CHECK( (chosen[0] > 850u)  && (chosen[0] < 1150u) );
+        CHECK( (chosen[2] > 2800u) && (chosen[2] < 3200u) );
+        CHECK( (chosen[3] > 5800u) && (chosen[3] < 6200u) );
+    }
 
     // sixty thousand draws below 6: each face near ten thousand, every real
     // in [0, 1), every range and chance within its ends
@@ -494,11 +544,19 @@ test_draws(void)
     static const int64_t  P_AMONG[10] = { 3, -2, 1, -3, 1, 2, 1, -3, 3, 2 };
     static const uint32_t P_ORDER[10] = { 9u, 5u, 6u, 0u, 4u,
                                           2u, 8u, 7u, 1u, 3u };
+    static const size_t   X_CHOSEN[16] = { 0u, 3u, 3u, 2u, 3u, 3u, 3u, 0u,
+                                           3u, 0u, 2u, 0u, 3u, 2u, 3u, 3u };
+    static const size_t   X_WIDE[8]    = { 0u, 1u, 0u, 0u, 1u, 0u, 1u, 1u };
+    static const size_t   P_CHOSEN[16] = { 0u, 3u, 3u, 2u, 3u, 2u, 2u, 3u,
+                                           0u, 3u, 2u, 3u, 2u, 2u, 3u, 2u };
+    static const size_t   P_WIDE[8]    = { 1u, 1u, 0u, 1u, 0u, 0u, 1u, 0u };
 
     test_draws_of((int32_t)D_RANDOM_XOSHIRO256, X_BELOW,
-                  UINT64_C(0x0a75ea2a2c001b0b), X_REAL, X_AMONG, X_ORDER);
+                  UINT64_C(0x0a75ea2a2c001b0b), X_REAL, X_AMONG, X_ORDER,
+                  X_CHOSEN, X_WIDE);
     test_draws_of((int32_t)D_RANDOM_PCG64, P_BELOW,
-                  UINT64_C(0x199d3e4a34fca19b), P_REAL, P_AMONG, P_ORDER);
+                  UINT64_C(0x199d3e4a34fca19b), P_REAL, P_AMONG, P_ORDER,
+                  P_CHOSEN, P_WIDE);
 
     return;
 }

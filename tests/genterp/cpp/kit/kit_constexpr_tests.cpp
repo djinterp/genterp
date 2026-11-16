@@ -133,6 +133,27 @@ shuffled_at(std::int32_t  _kind,
     return items[_place];
 }
 
+// weighted_at
+//   choice number _index, from 0, among the weights 1, 0, 3 and 6.
+constexpr std::size_t
+weighted_at(std::int32_t  _kind,
+            std::uint64_t _seed,
+            unsigned      _index)
+{
+    dj_random           stream     = { 0, { { 0u, 0u, 0u, 0u } },
+                                       { 0u, 0u, 0u, 0u } };
+    const std::uint32_t weights[4] = { 1u, 0u, 3u, 6u };
+
+    d_random_start(&stream, _kind, _seed);
+
+    for (unsigned i = 0u; i < _index; ++i)
+    {
+        d_random_weighted_u32(&stream, weights, 4u);
+    }
+
+    return d_random_weighted_u32(&stream, weights, 4u);
+}
+
 
 //==============================================================================
 // 2.  HELD AT COMPILE TIME
@@ -178,6 +199,10 @@ static_assert(shuffled_at(D_RANDOM_XOSHIRO256, 7u, 0u) == 8u,
               "a shuffle's first place");
 static_assert(shuffled_at(D_RANDOM_PCG64, 7u, 9u) == 3u,
               "PCG64's shuffle's last place");
+static_assert(weighted_at(D_RANDOM_XOSHIRO256, 0x5eedULL, 3u) == 2u,
+              "a choice by weight");
+static_assert(weighted_at(D_RANDOM_PCG64, 0x5eedULL, 8u) == 0u,
+              "PCG64's ninth choice by weight");
 
 
 //==============================================================================
@@ -232,6 +257,8 @@ main()
     constexpr double        real    = first_real(D_RANDOM_PCG64, 0x5eedULL);
     constexpr std::uint32_t place   = shuffled_at(D_RANDOM_XOSHIRO256, 7u,
                                                   5u);
+    constexpr std::size_t   choice  = weighted_at(D_RANDOM_PCG64, 0x5eedULL,
+                                                  40u);
 
     check(maze, text_hash("maze", four), "the hash of text");
     check(record, record_hash(40u, -25, seed), "the hash of a record");
@@ -244,6 +271,8 @@ main()
     check(real, first_real(D_RANDOM_PCG64, seed), "a real in [0, 1)");
     check(place, shuffled_at(D_RANDOM_XOSHIRO256, seven, 5u),
           "a shuffle's sixth place");
+    check(choice, weighted_at(D_RANDOM_PCG64, seed, 40u),
+          "a choice by weight");
 
     std::printf("passed: %d   failed: %d\n", g_passed, g_failed);
 

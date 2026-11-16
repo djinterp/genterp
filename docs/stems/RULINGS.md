@@ -229,36 +229,61 @@ Notes the owner did not give, and what stands in their place:
   tool stays in the root `tools/`.
 
 
-## 6. What the second rulings raise
+## 6. The third rulings (2026-11-16)
 
-Each is run as its first-listed answer until ruled.
+On the four questions the second rulings raised. All four are as
+recommended, and each was already being run so; nothing built is undone.
 
-### 6.1 The generator's row (11b)
+| # | Decision | Ruling | Recommended | What is built |
+|---|---|---|---|---|
+| 11b | The generator's row | **A** | A | One row on the context, `random.generator`, read along the chain as `scale` is; its default xoshiro256\*\*; always written to the document, so a change of default changes no saved document. The stages inside `world` version 1 keep splitmix64 |
+| 11c | Which PCG64 | **A** | A | The DXSM form: a 64-bit multiplier and the DXSM output. Built and pinned in `kit/random.h` |
+| 19a | Comments, with two source forms | **A** | A | Kept: the reader attaches each comment to what it precedes and the writer puts it back; the JSON carries them under one reserved member; the brace form to JSON and back is byte for byte, comments included |
+| 28a | The scale's default | **B** | B | Unset. Anything that needs a length in metres is refused with a status that says no scale is set. The owner's number, when given, becomes the default with no migration |
 
-Run as: one row on the context, `random.generator`, read along the chain;
-its default xoshiro256\*\*; always written to the document, so a change of
-default changes no saved document. The stages inside `world` version 1
-keep splitmix64.
+What ruling 19 asks besides 19a stands as written: one canonical order in
+each form, and a JSON reader written as a kit for djinterp, since none was
+found in its C tree. genterp's reader skips comments today
+(`template.c:99`).
 
-### 6.2 Which PCG64 (11c)
+All 46 decisions are ruled. None is open.
 
-Run as: the DXSM variant. Its step multiplies 128 bits by 64, which is
-less to write by hand where there is no 128-bit type, and it is the
-variant introduced to remove a weakness between streams.
 
-### 6.3 Comments, with two source forms (19a)
+## 7. Done since
 
-Ruling 19 asks for: one canonical order in each form; a test that goes from
-the brace form to JSON and back, byte for byte; and a JSON reader, written
-as a kit for djinterp, since none was found in its C tree.
+| Commit | Does | Ruling |
+|---|---|---|
+| `ea77b96` | `kit/hash.h` and `kit/random.h`, their suite, and the kit at compile time on the C++ rungs | 1, 4c, 10a, 11a, 11b, 11c |
+| the one after | A choice by whole-number weights; these rulings | 1 |
 
-genterp's reader skips comments today (`template.c:99`), and JSON has none.
-Run as: comments kept, attached to what they precede, written back, and
-carried in the JSON under one reserved member.
+Measured on 2026-11-16, on all fourteen rungs: 565 passed in the suite,
+400 in the kit's suite, 0 failed, hash `3edd878b`. On the six C++ rungs
+the kit's compile-time suite builds, so its 18 static assertions hold, and
+its 8 checks at run time pass.
 
-### 6.4 The scale's default (28a)
+What the kit's numbers are held against:
 
-Ruling 28 makes the default genterp's own number. It has not been given.
-Run as: unset, and anything that needs a length in metres is refused with
-a status that says no scale is set. The scale is in no hash.
+| What | Held against |
+|---|---|
+| The hash | Every row of `HASH.md`'s table, at both widths |
+| xoshiro256\*\* | randomgen 2.5.1's `Xoshiro256`, set to the state this kit's seeding gives: equal over 1,000 draws on 5 seeds |
+| PCG64 DXSM | NumPy 2.5.3's `PCG64DXSM`, set the same way: equal over 1,000 draws on 5 seeds |
+| The draws, the shuffle, the choice by weight | A model written apart from the C, in Python, over the generators above |
+| The old stream | `gt_rng_next` equals `d_random_splitmix64`, and `gt_seed_derive` is the kit's hash and one splitmix64 step: 9 checks |
 
+Not measured: MSVC, a big-endian host, and the wasm build. The kit takes
+no byte order from the host (a field is fed by shifts), but no big-endian
+run has shown it.
+
+Not in the kit yet:
+
+- **A normal distribution.** It needs a logarithm that is the same on
+  every platform. djinterp's `d_math_d_log_c` is not (it differs at a
+  53-bit long double), and genterp's `gt_math_log` is, but it lives in
+  genterp and the kit is written to move to djinterp. Three ways: the
+  draw lives in genterp's core over `gt_math` (run as this when a stem
+  first needs it); `gt_math` moves to djinterp with the kit; or a table
+  method that needs no logarithm. No stem the old generator has draws
+  one, so nothing waits.
+- **A jump.** Seeds come from the root seed by index (ruling 10a), so no
+  stream needs to be jumped.
