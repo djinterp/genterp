@@ -4,7 +4,8 @@
 *   genterp's suite: the core (math, randomness, the grid), templates and
 * graphs, the djins (knobs, sources and standing, scopes, what genterp
 * checks that option_env does not), worlds (determinism, pins, cells,
-* stages, kinds) and the console. It prints `passed: N   failed: 0` last.
+* stages, kinds), the console, and the twelve worlds whose hashes are held
+* as values. It prints `passed: N   failed: 0` last.
 *
 *     out/genterp_tests tests/data/course.uxo
 *
@@ -12,7 +13,7 @@
 * path:      /tests/genterp_tests.c
 * link(s):   TBA
 * author(s): Samuel 'teer' Neal-Blim                         created: 2026.11.10
-*                                                            revised: 2026.11.10
+*                                                            revised: 2026.11.16
 *******************************************************************************/
 
 #define _POSIX_C_SOURCE 200809L  // setenv
@@ -912,6 +913,89 @@ test_carry(void)
 }
 
 
+//==============================================================================
+// 7.  PINS
+//==============================================================================
+
+// one pinned world: the console lines that set it, and its hash
+struct pin
+{
+    const char* lines[4];
+    uint32_t    hash;
+};
+
+// test_pins
+//   the twelve worlds whose hashes are held, as values, measured on
+// 2026.11.15 under GCC and Clang: the defaults, and eleven sets of console
+// lines that between them reach every stage. A change that moves one moves
+// a world someone has saved: it is a new version of what grew it, never a
+// new value here.
+static void
+test_pins(void)
+{
+    static const struct pin PINS[] =
+    {
+        { { NULL, NULL, NULL, NULL },                          0x3edd878bu },
+        { { "set terrain.sigma=4", NULL, NULL, NULL },         0x9c53bdfau },
+        { { "set world.seed=99", NULL, NULL, NULL },           0x077a47ebu },
+        { { "set layout.kind=radial", NULL, NULL, NULL },      0x87172de2u },
+        { { "set layout.kind=spiral",
+            "set world.stages=-decor", NULL, NULL },           0x66f83616u },
+        { { "set water.kind=lakes",
+            "set terrain.ladder=\"tundra swamp|savanna mesa alpine\"",
+            NULL, NULL },                                      0xe30a11deu },
+        { { "set terrain.algebra.relief=3",
+            "set layout.calculus.at=4,-60", NULL, NULL },      0x909b2ba1u },
+        { { "set terrain.c3_m40.lift=6",
+            "set water.c10_m10.state=sea", NULL, NULL },       0x53ec71a9u },
+        { { "set graph.gate_types=nothing",
+            "set road.kind=straight", NULL, NULL },            0x6e5119fdu },
+        { { "set cosmos.form=system",
+            "set cosmos.algebra.holder=moon",
+            "set cosmos.geometry.tessellation=voxel", NULL },  0x15276ff5u },
+        { { "set cosmos.form=systems",
+            "set cosmos.group=area",
+            "set cosmos.tessellation=quad", NULL },            0x74cdca7cu },
+        { { "set cosmos.tessellation=points",
+            "set cosmos.resolution=12",
+            "set cosmos.binary=1",
+            "set cosmos.star=blue" },                          0xef8a0f3bu }
+    };
+    const uint32_t    count = (uint32_t)(sizeof(PINS) / sizeof(PINS[0]));
+    struct gt_console con;
+
+    for (uint32_t p = 0u; p < count; ++p)
+    {
+        clear_all();
+        gt_console_init(&con, &g_reg, &g_world);
+
+        for (uint32_t l = 0u; (l < 4u) && (PINS[p].lines[l] != NULL); ++l)
+        {
+            CHECK(says(&con, PINS[p].lines[l], GT_CONSOLE_OK, NULL));
+        }
+
+        // as the tool does: the graph again, since a pin may set its djin
+        CHECK(gt_world_rebuild(&g_world) == GT_OK);
+        CHECK(gt_world_generate(&g_world) == GT_OK);
+        CHECK(g_world.hash == PINS[p].hash);
+
+        if (g_world.hash != PINS[p].hash)
+        {
+            printf("  pin %u: %08x, held as %08x\n", (unsigned)(p + 1u),
+                   (unsigned)g_world.hash, (unsigned)PINS[p].hash);
+        }
+    }
+
+    // and the defaults again, so nothing a pin set is left behind
+    clear_all();
+    CHECK(gt_world_rebuild(&g_world) == GT_OK);
+    CHECK(gt_world_generate(&g_world) == GT_OK);
+    CHECK(g_world.hash == PINS[0].hash);
+
+    return;
+}
+
+
 int
 main(int    _argc,
      char** _argv)
@@ -960,6 +1044,7 @@ main(int    _argc,
     test_cosmos();
     test_console();
     test_carry();
+    test_pins();
 
     gt_world_free(&g_world);
     free(g_text);

@@ -9,13 +9,17 @@ djin whose default is a dconfig knob. See [DESIGN.md](DESIGN.md).
 
 ```sh
 make DJINTERP_ROOT=../../djinterp CC=clang      # out/libgenterp.a, out/genterp, out/genterp_tests
-make test DJINTERP_ROOT=../../djinterp          # 184 checks
+make test DJINTERP_ROOT=../../djinterp          # 556 checks
+tools/ladder.sh ../../djinterp                  # every level, in C and as C++
 platform/wasm/build.sh ../../djinterp           # out/wasm/libgenterp.a for wasm32
 python3 tools/check_style.py                    # banners, guards, 80 columns
 ```
 
-C11, no dependency but djinterp's `c/option` sources. clang and gcc build
-it warning-free with `-Wall -Wextra -Wpedantic -Wshadow`.
+C99, as djinterp is, with no dependency but djinterp's `c/option` sources.
+The ladder builds and runs it at C99, C11, C17 and C23, and the same sources
+as C++17, C++20 and C++23, under GCC and Clang, with `-Wall -Wextra
+-Wpedantic -Wshadow -Werror`. Every rung must pass the suite and print the
+default world's hash, `3edd878b`.
 
 ## The tool
 
