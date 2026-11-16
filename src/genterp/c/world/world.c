@@ -168,7 +168,7 @@ gt_internal_world_unload(struct gt_world* _world)
         gt_graph_free(&_world->graph);
     }
 
-    gt_template_free(&_world->template);
+    gt_template_free(&_world->tmpl);
     free(_world->text);
     _world->text   = NULL;
     _world->loaded = 0;
@@ -492,7 +492,7 @@ gt_world_rebuild(struct gt_world* _world)
 
     gt_internal_world_mapping(&mapping);
 
-    const int32_t status = gt_graph_build(&_world->graph, &_world->template,
+    const int32_t status = gt_graph_build(&_world->graph, &_world->tmpl,
                                           &mapping);
 
     if (status != GT_OK)
@@ -526,7 +526,7 @@ gt_world_load(struct gt_world* _world,
     memcpy(_world->text, _text, _size);
     _world->text[_size] = '\0';
 
-    const int32_t status = gt_template_read(&_world->template, _world->text,
+    const int32_t status = gt_template_read(&_world->tmpl, _world->text,
                                             _size);
 
     if (status != GT_OK)
@@ -534,8 +534,8 @@ gt_world_load(struct gt_world* _world,
         char message[256];
 
         snprintf(message, sizeof(message), "the template does not read: %s",
-                 _world->template.error);
-        gt_template_free(&_world->template);
+                 _world->tmpl.error);
+        gt_template_free(&_world->tmpl);
         free(_world->text);
         _world->text = NULL;
 

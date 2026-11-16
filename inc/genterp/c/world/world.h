@@ -603,7 +603,7 @@ struct gt_asteroid
 struct gt_world
 {
     // what it is generated from
-    struct gt_template template;
+    struct gt_template tmpl;
     struct gt_graph    graph;
     char*              text;           // the template's text, kept
     int32_t            loaded;         // 1 once a template read and built
