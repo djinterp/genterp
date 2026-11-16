@@ -25,7 +25,7 @@ OPTION_SRC    := $(filter-out %option_conformance.c, \
 OBJECTS       := $(patsubst %.c,$(OUT)/obj/%.o,$(SOURCES))
 OPTION_OBJ    := $(patsubst $(DJINTERP_ROOT)/%.c,$(OUT)/djinterp/%.o,$(OPTION_SRC))
 
-all: $(OUT)/libgenterp.a $(OUT)/genterp $(OUT)/genterp_tests
+all: $(OUT)/libgenterp.a $(OUT)/genterp $(OUT)/genterp_tests $(OUT)/kit_tests
 
 $(OUT)/obj/%.o: %.c
 	@mkdir -p $(dir $@)
@@ -44,7 +44,13 @@ $(OUT)/genterp: tools/genterp.c $(OUT)/libgenterp.a
 $(OUT)/genterp_tests: tests/genterp_tests.c $(OUT)/libgenterp.a
 	$(CC) $(STD) $(CFLAGS) $(WARN) $(INC) $< $(OUT)/libgenterp.a -lm -o $@
 
-test: $(OUT)/genterp_tests
+# the kit's suite needs the kit's headers and nothing else of genterp
+$(OUT)/kit_tests: tests/genterp/c/kit/kit_tests.c $(wildcard inc/genterp/c/kit/*.h)
+	@mkdir -p $(OUT)
+	$(CC) $(STD) $(CFLAGS) $(WARN) $(INC) $< -lm -o $@
+
+test: $(OUT)/genterp_tests $(OUT)/kit_tests
+	$(OUT)/kit_tests
 	$(OUT)/genterp_tests tests/data/course.uxo
 
 clean:

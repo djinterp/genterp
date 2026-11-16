@@ -1,0 +1,251 @@
+/*******************************************************************************
+* genterp [tests]                                        kit_constexpr_tests.cpp
+*
+*   The kit at compile time: the same kernels the C suite runs, evaluated in
+* constant expressions and held to the same values by static assertions. If
+* this file compiles, the hash, the seeds, both generators and the draws
+* give at compile time what they give when run; main then says so again at
+* run time, so the two are seen to agree. It prints
+* `passed: N   failed: 0` last.
+*
+*     out/kit_constexpr_tests
+*
+*
+* path:      /tests/genterp/cpp/kit/kit_constexpr_tests.cpp
+* link(s):   TBA
+* author(s): Samuel 'teer' Neal-Blim                         created: 2026.11.16
+*******************************************************************************/
+
+// std
+#include <cstddef>  // std::size_t
+#include <cstdint>  // std::uint32_t, std::uint64_t
+#include <cstdio>   // std::printf
+// genterp
+#include "../../../../inc/genterp/c/kit/hash.h"    // d_hash_*
+#include "../../../../inc/genterp/c/kit/random.h"  // d_random_*
+
+
+namespace
+{
+
+//==============================================================================
+// 1.  WHAT IS EVALUATED
+//==============================================================================
+
+// text_hash
+//   the 64-bit hash of _text fed as text.
+constexpr std::uint64_t
+text_hash(const char* _text,
+          std::size_t _length)
+{
+    dj_hash state = { 0u, 0u, 0u };
+
+    d_hash_start(&state);
+    d_hash_text(&state, _text, _length);
+
+    return d_hash_value64(&state);
+}
+
+// record_hash
+//   the 32-bit hash of three integer fields, low byte first.
+constexpr std::uint32_t
+record_hash(std::uint32_t _a,
+            std::int32_t  _b,
+            std::uint64_t _c)
+{
+    dj_hash state = { 0u, 0u, 0u };
+
+    d_hash_start(&state);
+    d_hash_u32(&state, _a);
+    d_hash_i32(&state, _b);
+    d_hash_u64(&state, _c);
+    d_hash_bool(&state, true);
+
+    return d_hash_value32(&state);
+}
+
+// output_at
+//   output number _index, from 0, of a stream of _kind started at _seed.
+constexpr std::uint64_t
+output_at(std::int32_t  _kind,
+          std::uint64_t _seed,
+          unsigned      _index)
+{
+    dj_random stream = { 0, { { 0u, 0u, 0u, 0u } }, { 0u, 0u, 0u, 0u } };
+
+    d_random_start(&stream, _kind, _seed);
+
+    for (unsigned i = 0u; i < _index; ++i)
+    {
+        d_random_next(&stream);
+    }
+
+    return d_random_next(&stream);
+}
+
+// below_at
+//   draw number _index, from 0, below _bound.
+constexpr std::uint64_t
+below_at(std::int32_t  _kind,
+         std::uint64_t _seed,
+         std::uint64_t _bound,
+         unsigned      _index)
+{
+    dj_random stream = { 0, { { 0u, 0u, 0u, 0u } }, { 0u, 0u, 0u, 0u } };
+
+    d_random_start(&stream, _kind, _seed);
+
+    for (unsigned i = 0u; i < _index; ++i)
+    {
+        d_random_below(&stream, _bound);
+    }
+
+    return d_random_below(&stream, _bound);
+}
+
+// first_real
+//   the first real in [0, 1) of a stream.
+constexpr double
+first_real(std::int32_t  _kind,
+           std::uint64_t _seed)
+{
+    dj_random stream = { 0, { { 0u, 0u, 0u, 0u } }, { 0u, 0u, 0u, 0u } };
+
+    d_random_start(&stream, _kind, _seed);
+
+    return d_random_real(&stream);
+}
+
+// shuffled_at
+//   the item at _place after ten items, 0 to 9, are shuffled.
+constexpr std::uint32_t
+shuffled_at(std::int32_t  _kind,
+            std::uint64_t _seed,
+            unsigned      _place)
+{
+    dj_random     stream    = { 0, { { 0u, 0u, 0u, 0u } },
+                                { 0u, 0u, 0u, 0u } };
+    std::uint32_t items[10] = { 0u, 1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u, 9u };
+
+    d_random_start(&stream, _kind, _seed);
+    d_random_shuffle_u32(&stream, items, 10u);
+
+    return items[_place];
+}
+
+
+//==============================================================================
+// 2.  HELD AT COMPILE TIME
+//==============================================================================
+
+// the hash: the specification's values
+static_assert(text_hash("maze", 4u) == 0x527e5fa906af7d0eULL,
+              "the hash of text is the specification's at compile time");
+static_assert(d_hash_chain64(text_hash("keep", 4u), text_hash("maze", 4u)) ==
+              0xbec12aed8f55ee5fULL,
+              "a chain is the specification's at compile time");
+static_assert(d_hash_chain32(0x3edd878bu, 0x1c2d972eu) == 0xb46f4006u,
+              "a 32-bit chain is the specification's at compile time");
+
+// seeds
+static_assert(d_random_mix64(0x9e3779b97f4a7c15ULL) == 0xe220a8397b1dcdafULL,
+              "splitmix64's first output from 0");
+static_assert(d_random_seed_at(0x5eedULL, 3u) == 0x70d29b6c7d22528dULL,
+              "a seed at an index");
+
+// the generators: the reference implementations' values
+static_assert(output_at(D_RANDOM_XOSHIRO256, 0x5eedULL, 0u) ==
+              0xef33f17055244b74ULL, "xoshiro256**, first output");
+static_assert(output_at(D_RANDOM_XOSHIRO256, 0x5eedULL, 3u) ==
+              0xf985e1f2fb897b03ULL, "xoshiro256**, fourth output");
+static_assert(output_at(D_RANDOM_PCG64, 0x5eedULL, 0u) ==
+              0xc17dc0bdadf8ad34ULL, "PCG64 DXSM, first output");
+static_assert(output_at(D_RANDOM_PCG64, 0x5eedULL, 3u) ==
+              0x5202a805babfd000ULL, "PCG64 DXSM, fourth output");
+
+// the draws
+static_assert(below_at(D_RANDOM_XOSHIRO256, 0x5eedULL, 6u, 0u) == 4u,
+              "a draw below 6");
+static_assert(below_at(D_RANDOM_XOSHIRO256, 0x5eedULL, 6u, 8u) == 0u,
+              "the ninth draw below 6");
+static_assert(below_at(D_RANDOM_PCG64, 0x5eedULL, 6u, 2u) == 5u,
+              "PCG64's third draw below 6");
+static_assert(first_real(D_RANDOM_XOSHIRO256, 0x5eedULL) ==
+              0.9343863391160464, "a real in [0, 1)");
+static_assert(first_real(D_RANDOM_PCG64, 0x5eedULL) == 0.755825086887827,
+              "PCG64's real in [0, 1)");
+static_assert(shuffled_at(D_RANDOM_XOSHIRO256, 7u, 0u) == 8u,
+              "a shuffle's first place");
+static_assert(shuffled_at(D_RANDOM_PCG64, 7u, 9u) == 3u,
+              "PCG64's shuffle's last place");
+
+
+//==============================================================================
+// 3.  AND AGAIN WHEN RUN
+//==============================================================================
+
+int g_passed = 0;
+int g_failed = 0;
+
+// check
+//   counts one comparison of a value made at compile time with the same
+// call made when run.
+template<typename Value>
+void
+check(Value       _compiled,
+      Value       _run,
+      const char* _what)
+{
+    if (_compiled == _run)
+    {
+        ++g_passed;
+    }
+    else
+    {
+        ++g_failed;
+        std::printf("FAIL: %s differs between compile time and run time\n",
+                    _what);
+    }
+
+    return;
+}
+
+}  // namespace
+
+
+int
+main()
+{
+    // volatile, so that the second call of each pair is made when run
+    volatile std::uint64_t seed  = 0x5eedULL;
+    volatile std::uint64_t seven = 7u;
+    volatile std::size_t   four  = 4u;
+
+    constexpr std::uint64_t maze    = text_hash("maze", 4u);
+    constexpr std::uint32_t record  = record_hash(40u, -25, 0x5eedULL);
+    constexpr std::uint64_t xoshiro = output_at(D_RANDOM_XOSHIRO256,
+                                                0x5eedULL, 100u);
+    constexpr std::uint64_t pcg     = output_at(D_RANDOM_PCG64,
+                                                0x5eedULL, 100u);
+    constexpr std::uint64_t below   = below_at(D_RANDOM_PCG64, 0x5eedULL,
+                                               1000003u, 50u);
+    constexpr double        real    = first_real(D_RANDOM_PCG64, 0x5eedULL);
+    constexpr std::uint32_t place   = shuffled_at(D_RANDOM_XOSHIRO256, 7u,
+                                                  5u);
+
+    check(maze, text_hash("maze", four), "the hash of text");
+    check(record, record_hash(40u, -25, seed), "the hash of a record");
+    check(xoshiro, output_at(D_RANDOM_XOSHIRO256, seed, 100u),
+          "xoshiro256**'s 101st output");
+    check(pcg, output_at(D_RANDOM_PCG64, seed, 100u),
+          "PCG64's 101st output");
+    check(below, below_at(D_RANDOM_PCG64, seed, 1000003u, 50u),
+          "a draw below a bound");
+    check(real, first_real(D_RANDOM_PCG64, seed), "a real in [0, 1)");
+    check(place, shuffled_at(D_RANDOM_XOSHIRO256, seven, 5u),
+          "a shuffle's sixth place");
+
+    std::printf("passed: %d   failed: %d\n", g_passed, g_failed);
+
+    return (g_failed == 0) ? 0 : 1;
+}

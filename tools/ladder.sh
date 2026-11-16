@@ -6,8 +6,10 @@
 #  every rung the tree promises. A rung is a compiler and a level: C99, C11,
 #  C17 and C23, and the same sources as C++17, C++20 and C++23, each under
 #  GCC and under Clang, with no warning let through. A rung passes when its
-#  suite reports no failure and its tool prints the pinned hash of the
-#  default world.
+#  suites report no failure and its tool prints the pinned hash of the
+#  default world. The suites are genterp's and the kit's; a C++ rung also
+#  builds the kit's compile-time suite, whose static assertions hold the
+#  kit's kernels to the same values in constant expressions.
 #
 #      tools/ladder.sh DJINTERP_ROOT [OUT]
 #
@@ -108,12 +110,27 @@ rung()
             || state="build"
     done
 
+    # the kit's suite: the kit's headers alone, in the rung's language
+    "${compiler}" -x "${language}" "-std=${level}" ${FLOAT} ${WARN} ${INC} \
+        tests/genterp/c/kit/kit_tests.c -lm -o "${dir}/kit_tests" \
+        >>"${log}" 2>&1 || state="build"
+
+    # and, on a C++ rung, the kit at compile time
+    if [ "${language}" = "c++" ]
+    then
+        "${compiler}" "-std=${level}" ${FLOAT} ${WARN} ${INC} \
+            tests/genterp/cpp/kit/kit_constexpr_tests.cpp \
+            -o "${dir}/kit_constexpr_tests" >>"${log}" 2>&1 || state="build"
+    fi
+
     suite="-"
+    kit="-"
     hash="-"
 
     if [ "${state}" = "ok" ]
     then
         suite="$("${dir}/genterp_tests" tests/data/course.uxo 2>&1 | tail -1)"
+        kit="$("${dir}/kit_tests" 2>&1 | tail -1)"
         hash="$("${dir}/genterp" tests/data/course.uxo 2>&1 \
                 | sed -n 's/.*hash \([0-9a-f]\{8\}\).*/\1/p' | head -1)"
 
@@ -122,18 +139,32 @@ rung()
             *) state="suite" ;;
         esac
 
+        case "${kit}" in
+            *"failed: 0") ;;
+            *) state="kit" ;;
+        esac
+
+        if [ "${language}" = "c++" ]
+        then
+            case "$("${dir}/kit_constexpr_tests" 2>&1 | tail -1)" in
+                *"failed: 0") ;;
+                *) state="kit" ;;
+            esac
+        fi
+
         [ "${hash}" = "${PIN}" ] || state="hash"
     fi
 
     [ "${state}" = "ok" ] || failed=$((failed + 1))
 
-    printf '%-14s %-6s %-8s %-30s %s\n' \
-        "${name}" "${state}" "${hash}" "${suite}" "${level}"
+    printf '%-14s %-6s %-8s %-28s %-28s %s\n' \
+        "${name}" "${state}" "${hash}" "${suite}" "${kit}" "${level}"
 
     return 0
 }
 
-printf '%-14s %-6s %-8s %-30s %s\n' "rung" "state" "hash" "suite" "level"
+printf '%-14s %-6s %-8s %-28s %-28s %s\n' \
+    "rung" "state" "hash" "suite" "kit" "level"
 
 for pair in "gcc:g++" "clang:clang++"
 do

@@ -28,6 +28,8 @@
 #include "../inc/genterp/c/core/hex.h"         // gt_hex_*
 #include "../inc/genterp/c/core/random.h"      // gt_rng, gt_noise
 #include "../inc/genterp/c/djin/djin.h"        // gt_settings_*
+#include "../inc/genterp/c/kit/hash.h"         // d_hash_*
+#include "../inc/genterp/c/kit/random.h"       // d_random_*
 #include "../inc/genterp/c/world/world.h"      // gt_world
 #include "../inc/genterp/config/c/world/cfg_terrain.h"  // the knobs
 
@@ -198,6 +200,25 @@ test_core(void)
     CHECK(gt_rng_next(&a) == gt_rng_next(&b));
     CHECK(gt_seed_derive(7u, "terrain") != gt_seed_derive(7u, "decor"));
     CHECK(gt_seed_derive(7u, "terrain") == gt_seed_derive(7u, "terrain"));
+
+    // the kit's splitmix64 is the old stream's, and its hash the old seeds':
+    // what forwards to the kit one day gives the values it gives now
+    struct dj_hash salt;
+    uint64_t       kit = 42u ^ UINT64_C(0x9e3779b97f4a7c15);
+
+    gt_rng_seed(&a, 42u);
+
+    for (uint32_t d = 0u; d < 8u; ++d)
+    {
+        CHECK(gt_rng_next(&a) == d_random_splitmix64(&kit));
+    }
+
+    d_hash_start(&salt);
+    d_hash_bytes(&salt, "terrain", 7u);
+    kit = (UINT64_C(0x5eed) ^ d_hash_value64(&salt)) ^
+          UINT64_C(0x9e3779b97f4a7c15);
+    CHECK(gt_seed_derive(UINT64_C(0x5eed), "terrain") ==
+          d_random_splitmix64(&kit));
 
     struct gt_noise n1;
     struct gt_noise n2;
