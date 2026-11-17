@@ -263,22 +263,25 @@ All 46 decisions are ruled. None is open.
 | `8cefa1f` | The core: `kit/table.h` (links and spans), `stem.h`, `session.h`; sessions, the registry, contexts, instances, artifacts, budgets; the core's suite | 1, 2, 9a, 10, 10a, 11b, 13, 15, 17, 18a, 28, 28a; PL13 run as A |
 | `763f578` | The old generator's state in one struct, put in use around a call | 12, first stage |
 | `685ebd4` | Every call takes its state; a world reads its djins through its own; six worlds on six threads at once | 12, second stage |
+| `0a3b70c` | The stem `world`, version 1: the old generator wrapped whole, grown through a session; the twelve hashes unchanged, natively and in wasm32 | 9b, 15, step 4 |
 
 Measured on 2026-11-16:
 
-- On each of the fourteen native rungs at `685ebd4` (2026-11-17): 785
+- On each of the fourteen native rungs at `0a3b70c` (2026-11-17): 957
   passed in genterp's suite, 701 in the kit's and 433 in the core's, 0
   failed, hash `3edd878b`. On the six C++ rungs the kit's compile-time
   suite builds, so its 34 static assertions hold, and its 8 checks at run
   time pass.
 - On the wasm32 rung (Clang 18.1, node 22): the kit's 701 and the core's
   433 passed, and each of the twelve pinned worlds has the hash it has
-  natively, in 32 and in 64 bits.
+  natively, in 32 and in 64 bits, grown directly and through the stem
+  `world`.
 - The kit, the core and genterp's suite are clean under the address and
   undefined-behaviour sanitizers.
-- Six of the pinned worlds grown on six threads at once, six times each,
-  each over its own state: every growing gives its pin's hash, and
-  ThreadSanitizer reports no race (`make threads TSAN=1`).
+- Six of the pinned worlds grown on six threads at once, six times each
+  over a state of its own and three times through a session of its own:
+  every one of the 54 growings gives its pin's hash, and ThreadSanitizer
+  reports no race (`make threads TSAN=1`).
 - The tool, timed over 40 runs each way before and after the hash moved to
   the field lists: 25 and 27 ms before, 26 and 24 ms after.
 
