@@ -4,8 +4,9 @@
 *   The kit at compile time: the same kernels the C suite runs, evaluated in
 * constant expressions and held to the same values by static assertions. If
 * this file compiles, the hash, the seeds, both generators and the draws
-* give at compile time what they give when run; main then says so again at
-* run time, so the two are seen to agree. It prints
+* give at compile time what they give when run, and a record's field list
+* and a table of rows are held to their structs before anything runs; main
+* then says so again at run time, so the two are seen to agree. It prints
 * `passed: N   failed: 0` last.
 *
 *     out/kit_constexpr_tests
@@ -23,6 +24,8 @@
 // genterp
 #include "../../../../inc/genterp/c/kit/hash.h"    // d_hash_*
 #include "../../../../inc/genterp/c/kit/random.h"  // d_random_*
+#include "../../../../inc/genterp/c/kit/record.h"  // d_record_*
+#include "../../../../inc/genterp/c/kit/row.h"     // d_rows_*
 
 
 namespace
@@ -203,6 +206,89 @@ static_assert(weighted_at(D_RANDOM_XOSHIRO256, 0x5eedULL, 3u) == 2u,
               "a choice by weight");
 static_assert(weighted_at(D_RANDOM_PCG64, 0x5eedULL, 8u) == 0u,
               "PCG64's ninth choice by weight");
+
+// a record and its list, and one a compiler pads
+struct cell
+{
+    std::int32_t  q;
+    std::int32_t  r;
+    float         height;
+    std::uint32_t flags;
+    char          name[8];
+};
+
+struct padded
+{
+    std::uint8_t  a;
+    std::uint32_t b;
+};
+
+constexpr dj_field CELL_FIELDS[] =
+{
+    D_FIELD(cell, q, D_FIELD_I32),
+    D_FIELD(cell, r, D_FIELD_I32),
+    D_FIELD(cell, height, D_FIELD_F32),
+    D_FIELD(cell, flags, D_FIELD_U32),
+    D_FIELD_TEXT(cell, name)
+};
+
+constexpr dj_field PADDED_FIELDS[] =
+{
+    D_FIELD(padded, a, D_FIELD_U8),
+    D_FIELD(padded, b, D_FIELD_U32)
+};
+
+constexpr dj_record CELL   = D_RECORD("cell", cell, CELL_FIELDS);
+constexpr dj_record PADDED = D_RECORD("padded", padded, PADDED_FIELDS);
+
+D_RECORD_SIZE_IS(cell, 24u);
+static_assert(d_record_check(&CELL, nullptr) == D_RECORD_OK,
+              "a list that covers its struct passes, at compile time");
+static_assert(d_record_check(&PADDED, nullptr) == D_RECORD_GAP,
+              "padding is found at compile time");
+static_assert(d_record_find(&CELL, "height") == 2u, "a field by its name");
+static_assert(d_record_find(&CELL, "depth") == 5u, "no field of that name");
+static_assert(d_field_bytes(&CELL_FIELDS[4]) == 8u, "text's capacity");
+
+// parameters and their table, and a table whose default is out of range
+struct knobs
+{
+    double        sigma;
+    std::int32_t  size;
+    std::int32_t  kind;
+    std::uint32_t stages;
+    char          ladder[12];
+};
+
+constexpr const char* KIND_NAMES[]  = { "grid", "radial", "spiral" };
+constexpr const char* STAGE_NAMES[] = { "layout", "terrain", "water" };
+
+constexpr dj_row KNOBS[] =
+{
+    D_ROW_REAL(knobs, sigma, D_FIELD_F64, 6.0, 0.5, 64.0, 0.1, nullptr,
+               "Fields", "how far a place's weights reach"),
+    D_ROW_INT(knobs, size, D_FIELD_I32, 40, 1, 512, nullptr, "Shape",
+              "cells across"),
+    D_ROW_CHOICE(knobs, kind, D_FIELD_I32, KIND_NAMES, 1, "Shape",
+                 "how places are laid out"),
+    D_ROW_FLAGS(knobs, stages, D_FIELD_U32, STAGE_NAMES, 0x7, "Shape",
+                "the stages that run"),
+    D_ROW_TEXT(knobs, ladder, "tundra", "Biome", "the biomes")
+};
+
+constexpr dj_row BAD_KNOBS[] =
+{
+    D_ROW_INT(knobs, size, D_FIELD_I32, 600, 1, 512, nullptr, "Shape",
+              "cells across")
+};
+
+static_assert(d_rows_check_table(KNOBS, 5u, sizeof(knobs), nullptr) ==
+              D_ROW_OK, "a table that fits its struct passes");
+static_assert(d_rows_check_table(BAD_KNOBS, 1u, sizeof(knobs), nullptr) ==
+              D_ROW_TABLE_DEFAULT, "a default out of range is found");
+static_assert(d_rows_check_table(KNOBS, 5u, 24u, nullptr) ==
+              D_ROW_TABLE_FIELD, "a struct too small is found");
+static_assert(d_rows_find(KNOBS, 5u, "stages") == 3u, "a row by its name");
 
 
 //==============================================================================

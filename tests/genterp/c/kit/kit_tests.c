@@ -5,8 +5,10 @@
 * the streams against values taken from their reference implementations
 * (randomgen's Xoshiro256 and NumPy's PCG64DXSM, each started from the state
 * this kit's seeding gives, and equal draw for draw over a thousand draws on
-* five seeds). It needs nothing of genterp but the kit, and is built as C
-* and as C++. It prints `passed: N   failed: 0` last.
+* five seeds); then a record's field list and a table of rows, their hashes
+* against a model written apart from the C. It needs nothing of genterp but
+* the kit, and is built as C and as C++. It prints `passed: N   failed: 0`
+* last.
 *
 *     out/kit_tests
 *
@@ -23,6 +25,8 @@
 // genterp
 #include "../../../../inc/genterp/c/kit/hash.h"    // d_hash_*
 #include "../../../../inc/genterp/c/kit/random.h"  // d_random_*
+#include "../../../../inc/genterp/c/kit/record.h"  // d_record_*, d_field_*
+#include "../../../../inc/genterp/c/kit/row.h"     // d_row_*, d_rows_*
 
 
 static int g_passed = 0;
@@ -562,6 +566,766 @@ test_draws(void)
 }
 
 
+//==============================================================================
+// 4.  RECORDS
+//==============================================================================
+
+// a record of every kind of field, with no padding
+struct sample
+{
+    uint64_t id;
+    double   weight;
+    int32_t  rank;
+    float    at[3];
+    uint16_t tag;
+    int8_t   tiny;
+    bool     live;
+    char     name[8];
+    uint32_t scratch;  // no part of what the record says
+};
+
+D_RECORD_SIZE_IS(struct sample, 48u);
+
+static const struct dj_field SAMPLE_FIELDS[] =
+{
+    D_FIELD(struct sample, id, D_FIELD_U64),
+    D_FIELD(struct sample, weight, D_FIELD_F64),
+    D_FIELD(struct sample, rank, D_FIELD_I32),
+    D_FIELD_ARRAY(struct sample, at, D_FIELD_F32, 3),
+    D_FIELD(struct sample, tag, D_FIELD_U16),
+    D_FIELD(struct sample, tiny, D_FIELD_I8),
+    D_FIELD(struct sample, live, D_FIELD_BOOL),
+    D_FIELD_TEXT(struct sample, name),
+    D_FIELD_UNHASHED_AT(struct sample, scratch, D_FIELD_U32)
+};
+
+static const struct dj_record SAMPLE = D_RECORD("sample", struct sample,
+                                                SAMPLE_FIELDS);
+
+// two structs a compiler pads: inside, and at the end
+struct padded
+{
+    uint8_t  a;
+    uint32_t b;
+};
+
+struct tailed
+{
+    uint64_t a;
+    uint8_t  b;
+};
+
+// a row of three floats, which has no struct
+static const struct dj_field POINT_FIELDS[] =
+{
+    D_FIELD_AT("xyz", D_FIELD_F32, 0u, 3u)
+};
+
+static const struct dj_record POINT = D_RECORD_OF("point",
+                                                  3u * sizeof(float),
+                                                  POINT_FIELDS);
+
+// sample_make
+//   the record the model hashed.
+static struct sample
+sample_make(void)
+{
+    struct sample s;
+
+    memset(&s, 0, sizeof(s));
+    s.id      = UINT64_C(0x0123456789abcdef);
+    s.weight  = 0.1;
+    s.rank    = -7;
+    s.at[0]   = 1.0f;
+    s.at[1]   = -0.0f;
+    s.at[2]   = 2.5f;
+    s.tag     = 0xbeefu;
+    s.tiny    = -2;
+    s.live    = true;
+    s.scratch = 12345u;
+    memcpy(s.name, "maze", 4u);
+
+    return s;
+}
+
+// test_record_check
+//   a list is held to its struct: a good one passes, and each fault is
+// named, with the field at fault.
+static void
+test_record_check(void)
+{
+    static const struct dj_field PADDED[] =
+    {
+        D_FIELD(struct padded, a, D_FIELD_U8),
+        D_FIELD(struct padded, b, D_FIELD_U32)
+    };
+    static const struct dj_field TAILED[] =
+    {
+        D_FIELD(struct tailed, a, D_FIELD_U64),
+        D_FIELD(struct tailed, b, D_FIELD_U8)
+    };
+    static const struct dj_field OVERLAP[] =
+    {
+        D_FIELD_AT("a", D_FIELD_U32, 0u, 1u),
+        D_FIELD_AT("b", D_FIELD_U32, 2u, 1u)
+    };
+    static const struct dj_field TWICE[] =
+    {
+        D_FIELD_AT("a", D_FIELD_U32, 0u, 1u),
+        D_FIELD_AT("a", D_FIELD_U32, 4u, 1u)
+    };
+    static const struct dj_field NO_KIND[] =
+    {
+        D_FIELD_AT("a", 99u, 0u, 1u)
+    };
+    static const struct dj_field NO_COUNT[] =
+    {
+        D_FIELD_AT("a", D_FIELD_U32, 0u, 0u)
+    };
+    static const struct dj_field NO_NAME[] =
+    {
+        D_FIELD_AT("", D_FIELD_U32, 0u, 1u)
+    };
+    static const struct dj_record R_PADDED  = D_RECORD("padded",
+                                                       struct padded, PADDED);
+    static const struct dj_record R_TAILED  = D_RECORD("tailed",
+                                                       struct tailed, TAILED);
+    static const struct dj_record R_OVERLAP = D_RECORD_OF("overlap", 6u,
+                                                          OVERLAP);
+    static const struct dj_record R_TWICE   = D_RECORD_OF("twice", 8u, TWICE);
+    static const struct dj_record R_NO_KIND = D_RECORD_OF("kind", 4u,
+                                                          NO_KIND);
+    static const struct dj_record R_NO_COUNT = D_RECORD_OF("count", 4u,
+                                                           NO_COUNT);
+    static const struct dj_record R_NO_NAME = D_RECORD_OF("name", 4u,
+                                                          NO_NAME);
+    static const struct dj_record R_SHORT   = D_RECORD_OF("short", 8u,
+                                                          POINT_FIELDS);
+    static const struct dj_record R_EMPTY   = { "empty", NULL, 0u, 4u };
+    uint32_t                      field     = 77u;
+
+    CHECK(d_record_check(&SAMPLE, &field) == D_RECORD_OK);
+    CHECK(field == 77u);
+    CHECK(d_record_check(&SAMPLE, NULL) == D_RECORD_OK);
+    CHECK(d_record_check(&POINT, NULL) == D_RECORD_OK);
+    CHECK(SAMPLE.field_count == 9u);
+    CHECK(SAMPLE.size == 48u);
+
+    // padding inside is a gap before the field after it; padding at the end
+    // is a tail
+    CHECK(d_record_check(&R_PADDED, &field) == D_RECORD_GAP);
+    CHECK(field == 1u);
+    CHECK(d_record_check(&R_TAILED, &field) == D_RECORD_TAIL);
+    CHECK(field == 2u);
+    CHECK(d_record_check(&R_SHORT, &field) == D_RECORD_TAIL);
+
+    CHECK(d_record_check(&R_OVERLAP, &field) == D_RECORD_OVERLAP);
+    CHECK(field == 1u);
+    CHECK(d_record_check(&R_TWICE, &field) == D_RECORD_NAME);
+    CHECK(field == 1u);
+    CHECK(d_record_check(&R_NO_KIND, &field) == D_RECORD_KIND);
+    CHECK(field == 0u);
+    CHECK(d_record_check(&R_NO_COUNT, NULL) == D_RECORD_KIND);
+    CHECK(d_record_check(&R_NO_NAME, NULL) == D_RECORD_NAME);
+    CHECK(d_record_check(&R_EMPTY, NULL) == D_RECORD_EMPTY);
+
+    // a field by its name
+    CHECK(d_record_find(&SAMPLE, "id") == 0u);
+    CHECK(d_record_find(&SAMPLE, "name") == 7u);
+    CHECK(d_record_find(&SAMPLE, "nam") == 9u);
+    CHECK(d_record_find(&SAMPLE, "names") == 9u);
+
+    // a kind's size is the same everywhere
+    CHECK(d_field_size(D_FIELD_BOOL) == 1u);
+    CHECK(d_field_size(D_FIELD_I16) == 2u);
+    CHECK(d_field_size(D_FIELD_F32) == 4u);
+    CHECK(d_field_size(D_FIELD_F64) == 8u);
+    CHECK(d_field_size(99u) == 0u);
+    CHECK(d_field_bytes(&SAMPLE_FIELDS[3]) == 12u);
+    CHECK(d_field_bytes(&SAMPLE_FIELDS[7]) == 8u);
+
+    return;
+}
+
+// test_record_hash
+//   the hash by the list is the model's, is what the fields give fed by
+// hand, and is the bytes' own where the bytes lie low byte first.
+static void
+test_record_hash(void)
+{
+    struct sample  two[2];
+    struct sample  s = sample_make();
+    struct dj_hash h;
+    struct dj_hash by_hand;
+
+    d_hash_start(&h);
+    d_record_hash(&h, &SAMPLE, &s);
+    CHECK(is(&h, 0xf8e5a4bcu, UINT64_C(0x15b091544865025c)));
+    CHECK(!d_hash_refused(&h));
+
+    d_hash_start(&by_hand);
+    d_hash_u64(&by_hand, s.id);
+    d_hash_f64(&by_hand, s.weight);
+    d_hash_i32(&by_hand, s.rank);
+    d_hash_f32(&by_hand, s.at[0]);
+    d_hash_f32(&by_hand, s.at[1]);
+    d_hash_f32(&by_hand, s.at[2]);
+    d_hash_u16(&by_hand, s.tag);
+    d_hash_i8(&by_hand, s.tiny);
+    d_hash_bool(&by_hand, s.live);
+    d_hash_text(&by_hand, s.name, 4u);
+    CHECK(is(&h, d_hash_value32(&by_hand), d_hash_value64(&by_hand)));
+
+    // rows one after another; and a table, which says its count first
+    two[0] = s;
+    two[1] = s;
+    d_hash_start(&h);
+    d_record_hash_rows(&h, &SAMPLE, two, 2u);
+    CHECK(is(&h, 0xabfe9fb1u, UINT64_C(0x53fbd73469ae58d1)));
+    d_hash_start(&h);
+    d_record_hash_table(&h, &SAMPLE, two, 2u);
+    CHECK(is(&h, 0x637be8dbu, UINT64_C(0x97bd4c121d9fb47b)));
+
+    // no rows feed nothing; an empty table feeds its count
+    d_hash_start(&h);
+    d_record_hash_rows(&h, &SAMPLE, two, 0u);
+    CHECK(is(&h, 0x811c9dc5u, UINT64_C(0xcbf29ce484222325)));
+    d_record_hash_table(&h, &SAMPLE, two, 0u);
+    d_hash_start(&by_hand);
+    d_hash_u64(&by_hand, 0u);
+    CHECK(is(&h, d_hash_value32(&by_hand), d_hash_value64(&by_hand)));
+
+    // an unhashed field is no part of the hash, or of equality
+    two[1].scratch = 99999u;
+    CHECK(d_record_equal(&SAMPLE, &two[0], &two[1]));
+    d_hash_start(&h);
+    d_record_hash(&h, &SAMPLE, &two[1]);
+    CHECK(d_hash_value64(&h) == UINT64_C(0x15b091544865025c));
+
+    // text ends at its first 0: what lies after it is not said
+    two[1].name[6] = 'x';
+    CHECK(d_record_equal(&SAMPLE, &two[0], &two[1]));
+    d_hash_start(&h);
+    d_record_hash(&h, &SAMPLE, &two[1]);
+    CHECK(d_hash_value64(&h) == UINT64_C(0x15b091544865025c));
+
+    // any nonzero byte is true
+    memset(&two[1].live, 2, 1u);
+    CHECK(d_record_equal(&SAMPLE, &two[0], &two[1]));
+    d_hash_start(&h);
+    d_record_hash(&h, &SAMPLE, &two[1]);
+    CHECK(d_hash_value64(&h) == UINT64_C(0x15b091544865025c));
+
+    // every hashed field is: -0.0 is not +0.0, and one changed letter is
+    // another record
+    two[1]       = s;
+    two[1].at[1] = 0.0f;
+    CHECK(!d_record_equal(&SAMPLE, &two[0], &two[1]));
+    d_hash_start(&h);
+    d_record_hash(&h, &SAMPLE, &two[1]);
+    CHECK(d_hash_value64(&h) != UINT64_C(0x15b091544865025c));
+    two[1]         = s;
+    two[1].name[3] = 'y';
+    CHECK(!d_record_equal(&SAMPLE, &two[0], &two[1]));
+    two[1]         = s;
+    two[1].name[4] = 's';
+    CHECK(!d_record_equal(&SAMPLE, &two[0], &two[1]));
+    two[1]      = s;
+    two[1].rank = 7;
+    CHECK(!d_record_equal(&SAMPLE, &two[0], &two[1]));
+
+    // a record of 4-byte fields with no padding hashes as its bytes lie,
+    // where they lie low byte first
+    {
+        const float    points[2][3] = { { 1.0f, -2.0f, 0.5f },
+                                        { 3.25f, 0.0f, -0.0f } };
+        const uint32_t probe        = 1u;
+        unsigned char  low          = 0u;
+
+        memcpy(&low, &probe, 1u);
+        d_hash_start(&h);
+        d_record_hash_rows(&h, &POINT, points, 2u);
+        d_hash_start(&by_hand);
+
+        if (low == 1u)
+        {
+            d_hash_bytes(&by_hand, points, sizeof(points));
+        }
+        else
+        {
+            d_record_hash_rows(&by_hand, &POINT, points, 2u);
+        }
+
+        CHECK(is(&h, d_hash_value32(&by_hand), d_hash_value64(&by_hand)));
+    }
+
+    return;
+}
+
+// test_record_refusal
+//   a NaN is refused, and found: the record and the field.
+static void
+test_record_refusal(void)
+{
+    struct sample  rows[3];
+    struct dj_hash h;
+    size_t         row   = 99u;
+    uint32_t       field = 99u;
+
+    rows[0] = sample_make();
+    rows[1] = sample_make();
+    rows[2] = sample_make();
+
+    CHECK(!d_record_refusal(&SAMPLE, rows, 3u, &row, &field));
+    CHECK(row == 99u);
+
+    rows[2].at[1] = (float)nan("");
+    d_hash_start(&h);
+    d_record_hash_rows(&h, &SAMPLE, rows, 3u);
+    CHECK(d_hash_refused(&h));
+    CHECK(d_record_refusal(&SAMPLE, rows, 3u, &row, &field));
+    CHECK(row == 2u);
+    CHECK(field == 3u);
+
+    rows[1].weight = nan("");
+    CHECK(d_record_refusal(&SAMPLE, rows, 3u, &row, &field));
+    CHECK(row == 1u);
+    CHECK(field == 1u);
+    CHECK(d_record_refusal(&SAMPLE, rows, 3u, NULL, NULL));
+    CHECK(!d_record_refusal(&SAMPLE, rows, 1u, NULL, NULL));
+
+    return;
+}
+
+// test_record_access
+//   a host reads and writes a record by its list alone.
+static void
+test_record_access(void)
+{
+    struct sample s      = sample_make();
+    int64_t       whole  = 0;
+    uint64_t      bits   = 0u;
+    double        real   = 0.0;
+    size_t        length = 0u;
+    const char*   text   = NULL;
+
+    // reading
+    CHECK(d_field_read_uint(&SAMPLE_FIELDS[0], &s, 0u, &bits));
+    CHECK(bits == UINT64_C(0x0123456789abcdef));
+    CHECK(d_field_read_int(&SAMPLE_FIELDS[2], &s, 0u, &whole));
+    CHECK(whole == -7);
+    CHECK(d_field_read_int(&SAMPLE_FIELDS[4], &s, 0u, &whole));
+    CHECK(whole == 0xbeef);
+    CHECK(d_field_read_int(&SAMPLE_FIELDS[5], &s, 0u, &whole));
+    CHECK(whole == -2);
+    CHECK(d_field_read_int(&SAMPLE_FIELDS[6], &s, 0u, &whole));
+    CHECK(whole == 1);
+    CHECK(d_field_read_real(&SAMPLE_FIELDS[1], &s, 0u, &real));
+    CHECK(real == 0.1);
+    CHECK(d_field_read_real(&SAMPLE_FIELDS[3], &s, 2u, &real));
+    CHECK(real == 2.5);
+    text = d_field_text(&SAMPLE_FIELDS[7], &s, &length);
+    CHECK( (text != NULL) &&
+           (length == 4u) &&
+           (memcmp(text, "maze", 4u) == 0) );
+
+    // the wrong kind, or an element past the count, is refused
+    CHECK(!d_field_read_real(&SAMPLE_FIELDS[2], &s, 0u, &real));
+    CHECK(!d_field_read_int(&SAMPLE_FIELDS[1], &s, 0u, &whole));
+    CHECK(!d_field_read_uint(&SAMPLE_FIELDS[2], &s, 0u, &bits));
+    CHECK(!d_field_read_real(&SAMPLE_FIELDS[3], &s, 3u, &real));
+    CHECK(d_field_text(&SAMPLE_FIELDS[0], &s, &length) == NULL);
+
+    // an unsigned 64 past what 64 bits signed can say is not read as one
+    s.id = UINT64_C(0xffffffffffffffff);
+    CHECK(!d_field_read_int(&SAMPLE_FIELDS[0], &s, 0u, &whole));
+    CHECK(d_field_read_uint(&SAMPLE_FIELDS[0], &s, 0u, &bits));
+    CHECK(bits == UINT64_C(0xffffffffffffffff));
+
+    // writing: what fits is written, and what does not is refused and
+    // changes nothing
+    CHECK(d_field_write_int(&SAMPLE_FIELDS[2], &s, 0u, 2147483647));
+    CHECK(s.rank == 2147483647);
+    CHECK(!d_field_write_int(&SAMPLE_FIELDS[2], &s, 0u,
+                             INT64_C(2147483648)));
+    CHECK(s.rank == 2147483647);
+    CHECK(d_field_write_int(&SAMPLE_FIELDS[5], &s, 0u, -128));
+    CHECK(s.tiny == -128);
+    CHECK(!d_field_write_int(&SAMPLE_FIELDS[5], &s, 0u, 128));
+    CHECK(d_field_write_int(&SAMPLE_FIELDS[4], &s, 0u, 65535));
+    CHECK(s.tag == 65535u);
+    CHECK(!d_field_write_int(&SAMPLE_FIELDS[4], &s, 0u, 65536));
+    CHECK(!d_field_write_int(&SAMPLE_FIELDS[4], &s, 0u, -1));
+    CHECK(d_field_write_uint(&SAMPLE_FIELDS[6], &s, 0u, 0u));
+    CHECK(!s.live);
+    CHECK(!d_field_write_uint(&SAMPLE_FIELDS[6], &s, 0u, 2u));
+    CHECK(d_field_write_real(&SAMPLE_FIELDS[1], &s, 0u, -0.25));
+    CHECK(s.weight == -0.25);
+    CHECK(d_field_write_real(&SAMPLE_FIELDS[3], &s, 1u, 0.1));
+    CHECK(s.at[1] == 0.1f);
+    CHECK(!d_field_write_real(&SAMPLE_FIELDS[3], &s, 1u, 1.0e39));
+    CHECK(!d_field_write_real(&SAMPLE_FIELDS[1], &s, 0u, nan("")));
+    CHECK(!d_field_write_real(&SAMPLE_FIELDS[2], &s, 0u, 1.0));
+    CHECK(s.at[1] == 0.1f);
+
+    // text: what is written zeroes the rest; what leaves no room for a
+    // terminator, or holds a 0, is refused
+    CHECK(d_field_write_text(&SAMPLE_FIELDS[7], &s, "castles", 7u));
+    CHECK(memcmp(s.name, "castles", 8u) == 0);
+    CHECK(d_field_write_text(&SAMPLE_FIELDS[7], &s, "ab", 2u));
+    CHECK(memcmp(s.name, "ab\0\0\0\0\0\0", 8u) == 0);
+    CHECK(!d_field_write_text(&SAMPLE_FIELDS[7], &s, "castles!", 8u));
+    CHECK(!d_field_write_text(&SAMPLE_FIELDS[7], &s, "a\0b", 3u));
+    CHECK(memcmp(s.name, "ab\0\0\0\0\0\0", 8u) == 0);
+    CHECK(d_field_write_text(&SAMPLE_FIELDS[7], &s, "", 0u));
+    CHECK(s.name[0] == '\0');
+    CHECK(!d_field_write_text(&SAMPLE_FIELDS[0], &s, "a", 1u));
+
+    return;
+}
+
+
+//==============================================================================
+// 5.  ROWS
+//==============================================================================
+
+// the parameters of something, in a plain struct
+struct knobs
+{
+    double   sigma;
+    float    lift;
+    int32_t  size;
+    int32_t  kind;
+    uint32_t stages;
+    uint8_t  wrap;
+    bool     braid;
+    char     ladder[14];
+    uint64_t seed;
+};
+
+D_RECORD_SIZE_IS(struct knobs, 48u);
+
+static const char* const KIND_NAMES[]  = { "grid", "radial", "spiral" };
+static const char* const STAGE_NAMES[] = { "layout", "terrain", "water",
+                                           "decor" };
+
+static const struct dj_row KNOBS[] =
+{
+    D_ROW_REAL(struct knobs, sigma, D_FIELD_F64, 6.0, 0.5, 64.0, 0.1, NULL,
+               "Fields", "how far a place's weights reach"),
+    D_ROW_REAL(struct knobs, lift, D_FIELD_F32, 0.25, -5.0, 20.0, 0.05, "m",
+               "Height", "how far a place stands above its ground"),
+    D_ROW_INT(struct knobs, size, D_FIELD_I32, 40, 1, 512, NULL, "Shape",
+              "cells across"),
+    D_ROW_CHOICE(struct knobs, kind, D_FIELD_I32, KIND_NAMES, 1, "Shape",
+                 "how places are laid out"),
+    D_ROW_FLAGS(struct knobs, stages, D_FIELD_U32, STAGE_NAMES, 0xb, "Shape",
+                "the stages that run"),
+    D_ROW_BOOL(struct knobs, wrap, D_FIELD_U8, 1, "Shape",
+               "whether the edges meet"),
+    D_ROW_BOOL(struct knobs, braid, D_FIELD_BOOL, 0, "Shape",
+               "whether dead ends are joined"),
+    D_ROW_TEXT(struct knobs, ladder, "tundra swamp", "Biome",
+               "the biomes, lowest first"),
+    D_ROW_INT(struct knobs, seed, D_FIELD_U64, 99, 0, INT64_C(4294967295),
+              NULL, "Shape", "what every draw comes from")
+};
+
+#define KNOB_COUNT ((uint32_t)(sizeof(KNOBS) / sizeof(KNOBS[0])))
+
+// knob
+//   the row named _name.
+static const struct dj_row*
+knob(const char* _name)
+{
+    return &KNOBS[d_rows_find(KNOBS, KNOB_COUNT, _name)];
+}
+
+// test_rows_table
+//   a table is held to its struct, and each fault is named.
+static void
+test_rows_table(void)
+{
+    struct dj_row bad[2];
+    uint32_t      row = 77u;
+
+    CHECK(d_rows_check_table(KNOBS, KNOB_COUNT, sizeof(struct knobs), &row)
+          == D_ROW_OK);
+    CHECK(row == 77u);
+    CHECK(d_rows_find(KNOBS, KNOB_COUNT, "sigma") == 0u);
+    CHECK(d_rows_find(KNOBS, KNOB_COUNT, "seed") == 8u);
+    CHECK(d_rows_find(KNOBS, KNOB_COUNT, "see") == KNOB_COUNT);
+
+    // a struct too small for its rows
+    CHECK(d_rows_check_table(KNOBS, KNOB_COUNT, 40u, &row)
+          == D_ROW_TABLE_FIELD);
+    CHECK(row == 8u);
+
+    // a name twice; two rows on one byte
+    bad[0] = KNOBS[2];
+    bad[1] = KNOBS[2];
+    CHECK(d_rows_check_table(bad, 2u, sizeof(struct knobs), &row)
+          == D_ROW_TABLE_NAME);
+    CHECK(row == 1u);
+    bad[1].field.name = "other";
+    CHECK(d_rows_check_table(bad, 2u, sizeof(struct knobs), &row)
+          == D_ROW_TABLE_FIELD);
+
+    // a kind its field cannot hold
+    bad[0]            = KNOBS[0];
+    bad[0].field.kind = (uint32_t)D_FIELD_I32;
+    CHECK(d_rows_check_table(bad, 1u, sizeof(struct knobs), NULL)
+          == D_ROW_TABLE_KIND);
+    bad[0]            = KNOBS[2];
+    bad[0].field.kind = (uint32_t)D_FIELD_F32;
+    CHECK(d_rows_check_table(bad, 1u, sizeof(struct knobs), NULL)
+          == D_ROW_TABLE_KIND);
+    bad[0]            = KNOBS[4];
+    bad[0].field.kind = (uint32_t)D_FIELD_I32;
+    CHECK(d_rows_check_table(bad, 1u, sizeof(struct knobs), NULL)
+          == D_ROW_TABLE_KIND);
+    bad[0]      = KNOBS[7];
+    bad[0].kind = (int32_t)D_ROW_KIND_INT;
+    CHECK(d_rows_check_table(bad, 1u, sizeof(struct knobs), NULL)
+          == D_ROW_TABLE_KIND);
+    bad[0]      = KNOBS[0];
+    bad[0].kind = 42;
+    CHECK(d_rows_check_table(bad, 1u, sizeof(struct knobs), NULL)
+          == D_ROW_TABLE_KIND);
+
+    // a range that is empty, or that its field cannot hold; a NaN in one
+    bad[0]             = KNOBS[2];
+    bad[0].int_minimum = 600;
+    CHECK(d_rows_check_table(bad, 1u, sizeof(struct knobs), NULL)
+          == D_ROW_TABLE_RANGE);
+    bad[0]             = KNOBS[2];
+    bad[0].int_maximum = INT64_C(4294967296);
+    CHECK(d_rows_check_table(bad, 1u, sizeof(struct knobs), NULL)
+          == D_ROW_TABLE_RANGE);
+    bad[0]              = KNOBS[0];
+    bad[0].real_minimum = nan("");
+    CHECK(d_rows_check_table(bad, 1u, sizeof(struct knobs), NULL)
+          == D_ROW_TABLE_RANGE);
+
+    // a default outside its own range
+    bad[0]             = KNOBS[2];
+    bad[0].int_default = 0;
+    CHECK(d_rows_check_table(bad, 1u, sizeof(struct knobs), NULL)
+          == D_ROW_TABLE_DEFAULT);
+    bad[0]              = KNOBS[0];
+    bad[0].real_default = 64.5;
+    CHECK(d_rows_check_table(bad, 1u, sizeof(struct knobs), NULL)
+          == D_ROW_TABLE_DEFAULT);
+    bad[0]             = KNOBS[3];
+    bad[0].int_default = 3;
+    CHECK(d_rows_check_table(bad, 1u, sizeof(struct knobs), NULL)
+          == D_ROW_TABLE_DEFAULT);
+    bad[0]             = KNOBS[4];
+    bad[0].int_default = 0x10;
+    CHECK(d_rows_check_table(bad, 1u, sizeof(struct knobs), NULL)
+          == D_ROW_TABLE_DEFAULT);
+    bad[0]              = KNOBS[7];
+    bad[0].text_default = "tundra swamp mesa";
+    CHECK(d_rows_check_table(bad, 1u, sizeof(struct knobs), NULL)
+          == D_ROW_TABLE_DEFAULT);
+    bad[0]             = KNOBS[5];
+    bad[0].int_default = 2;
+    CHECK(d_rows_check_table(bad, 1u, sizeof(struct knobs), NULL)
+          == D_ROW_TABLE_DEFAULT);
+
+    // choices that are none
+    bad[0]              = KNOBS[3];
+    bad[0].choice_count = 0u;
+    CHECK(d_rows_check_table(bad, 1u, sizeof(struct knobs), NULL)
+          == D_ROW_TABLE_CHOICES);
+    bad[0]              = KNOBS[4];
+    bad[0].choice_count = 33u;
+    bad[0].choices      = NULL;
+    CHECK(d_rows_check_table(bad, 1u, sizeof(struct knobs), NULL)
+          == D_ROW_TABLE_CHOICES);
+
+    // no name
+    bad[0]            = KNOBS[0];
+    bad[0].field.name = "";
+    CHECK(d_rows_check_table(bad, 1u, sizeof(struct knobs), NULL)
+          == D_ROW_TABLE_NAME);
+
+    return;
+}
+
+// test_rows_values
+//   defaults, setting, refusing, reading.
+static void
+test_rows_values(void)
+{
+    struct knobs k;
+    struct knobs before;
+    size_t       length = 0u;
+    uint32_t     row    = 77u;
+
+    memset(&k, 0xa5, sizeof(k));
+    CHECK(d_rows_defaults(KNOBS, KNOB_COUNT, &k) == D_ROW_OK);
+    CHECK(k.sigma == 6.0);
+    CHECK(k.lift == 0.25f);
+    CHECK(k.size == 40);
+    CHECK(k.kind == 1);
+    CHECK(k.stages == 0xbu);
+    CHECK(k.wrap == 1u);
+    CHECK(!k.braid);
+    CHECK(memcmp(k.ladder, "tundra swamp\0", 14u) == 0);
+    CHECK(k.seed == 99u);
+    CHECK(d_rows_check(KNOBS, KNOB_COUNT, &k, &row) == D_ROW_OK);
+    CHECK(row == 77u);
+
+    for (row = 0u; row < KNOB_COUNT; ++row)
+    {
+        CHECK(d_row_is_default(&KNOBS[row], &k));
+    }
+
+    // setting within the range
+    CHECK(d_row_set_real(knob("sigma"), &k, 4.0) == D_ROW_OK);
+    CHECK(d_row_real(knob("sigma"), &k) == 4.0);
+    CHECK(!d_row_is_default(knob("sigma"), &k));
+    CHECK(d_row_set_real(knob("sigma"), &k, 0.5) == D_ROW_OK);
+    CHECK(d_row_set_real(knob("sigma"), &k, 64.0) == D_ROW_OK);
+    CHECK(d_row_set_real(knob("lift"), &k, 0.1) == D_ROW_OK);
+    CHECK(d_row_real(knob("lift"), &k) == (double)0.1f);
+    CHECK(d_row_set_int(knob("size"), &k, 512) == D_ROW_OK);
+    CHECK(d_row_int(knob("size"), &k) == 512);
+    CHECK(d_row_set_int(knob("seed"), &k, INT64_C(4294967295)) == D_ROW_OK);
+    CHECK(k.seed == UINT64_C(4294967295));
+    CHECK(d_row_set_choice(knob("kind"), &k, 2u) == D_ROW_OK);
+    CHECK(d_row_int(knob("kind"), &k) == 2);
+    CHECK(d_row_set_choice_named(knob("kind"), &k, "grid") == D_ROW_OK);
+    CHECK(k.kind == 0);
+    CHECK(d_row_set_flags(knob("stages"), &k, 0xfu) == D_ROW_OK);
+    CHECK(d_row_bits(knob("stages"), &k) == 0xfu);
+    CHECK(d_row_set_bool(knob("braid"), &k, true) == D_ROW_OK);
+    CHECK(k.braid);
+    CHECK(d_row_int(knob("braid"), &k) == 1);
+    CHECK(d_row_set_bool(knob("wrap"), &k, false) == D_ROW_OK);
+    CHECK(k.wrap == 0u);
+    CHECK(d_row_set_text(knob("ladder"), &k, "mesa", 4u) == D_ROW_OK);
+    CHECK(memcmp(d_row_text(knob("ladder"), &k, &length), "mesa", 5u) == 0);
+    CHECK(length == 4u);
+    CHECK(!d_row_is_default(knob("ladder"), &k));
+
+    // refusing, and changing nothing
+    before = k;
+    CHECK(d_row_set_real(knob("sigma"), &k, 0.25) == D_ROW_RANGE);
+    CHECK(d_row_set_real(knob("sigma"), &k, 64.5) == D_ROW_RANGE);
+    CHECK(d_row_set_real(knob("sigma"), &k, nan("")) == D_ROW_NAN);
+    CHECK(d_row_set_int(knob("size"), &k, 0) == D_ROW_RANGE);
+    CHECK(d_row_set_int(knob("size"), &k, 513) == D_ROW_RANGE);
+    CHECK(d_row_set_int(knob("seed"), &k, -1) == D_ROW_RANGE);
+    CHECK(d_row_set_choice(knob("kind"), &k, 3u) == D_ROW_CHOICE);
+    CHECK(d_row_set_choice_named(knob("kind"), &k, "maze") == D_ROW_CHOICE);
+    CHECK(d_row_set_flags(knob("stages"), &k, 0x10u) == D_ROW_CHOICE);
+    CHECK(d_row_set_text(knob("ladder"), &k, "tundra swamp x", 14u)
+          == D_ROW_LONG);
+    CHECK(d_row_set_int(knob("sigma"), &k, 4) == D_ROW_KIND);
+    CHECK(d_row_set_real(knob("size"), &k, 4.0) == D_ROW_KIND);
+    CHECK(d_row_set_bool(knob("size"), &k, true) == D_ROW_KIND);
+    CHECK(d_row_set_choice(knob("size"), &k, 1u) == D_ROW_KIND);
+    CHECK(d_row_set_flags(knob("kind"), &k, 1u) == D_ROW_KIND);
+    CHECK(d_row_set_text(knob("kind"), &k, "grid", 4u) == D_ROW_KIND);
+    CHECK(memcmp(&before, &k, sizeof(k)) == 0);
+
+    // a row of another kind reads as nothing
+    CHECK(d_row_int(knob("sigma"), &k) == 0);
+    CHECK(d_row_real(knob("size"), &k) == 0.0);
+    CHECK(d_row_bits(knob("size"), &k) == 0u);
+    CHECK(d_row_text(knob("size"), &k, NULL) == NULL);
+
+    // a struct filled by other hands is held to the table
+    CHECK(d_rows_check(KNOBS, KNOB_COUNT, &k, NULL) == D_ROW_OK);
+    k.size = 9999;
+    CHECK(d_rows_check(KNOBS, KNOB_COUNT, &k, &row) == D_ROW_RANGE);
+    CHECK(row == 2u);
+    k.size  = 40;
+    k.sigma = nan("");
+    CHECK(d_rows_check(KNOBS, KNOB_COUNT, &k, &row) == D_ROW_NAN);
+    CHECK(row == 0u);
+    k.sigma = 100.0;
+    CHECK(d_rows_check(KNOBS, KNOB_COUNT, &k, &row) == D_ROW_RANGE);
+    k.sigma = 6.0;
+    k.kind  = -1;
+    CHECK(d_rows_check(KNOBS, KNOB_COUNT, &k, &row) == D_ROW_CHOICE);
+    CHECK(row == 3u);
+    k.kind   = 0;
+    k.stages = 0x80u;
+    CHECK(d_rows_check(KNOBS, KNOB_COUNT, &k, &row) == D_ROW_CHOICE);
+    CHECK(row == 4u);
+    k.stages = 0u;
+    memset(k.ladder, 'a', sizeof(k.ladder));
+    CHECK(d_rows_check(KNOBS, KNOB_COUNT, &k, &row) == D_ROW_LONG);
+    CHECK(row == 7u);
+    k.ladder[13] = '\0';
+    k.seed       = UINT64_C(4294967296);
+    CHECK(d_rows_check(KNOBS, KNOB_COUNT, &k, &row) == D_ROW_RANGE);
+    CHECK(row == 8u);
+
+    return;
+}
+
+// test_rows_hash
+//   the parameters' hash is the model's, and the order a table is written
+// in is no part of it.
+static void
+test_rows_hash(void)
+{
+    struct dj_row  turned[9];
+    struct knobs   k;
+    struct dj_hash h;
+    uint32_t       i = 0u;
+
+    memset(&k, 0, sizeof(k));
+    CHECK(d_rows_defaults(KNOBS, KNOB_COUNT, &k) == D_ROW_OK);
+    d_hash_start(&h);
+    d_rows_hash(&h, KNOBS, KNOB_COUNT, &k);
+    CHECK(is(&h, 0x64fe4a19u, UINT64_C(0x3f4ffcdc65e7f299)));
+
+    // the same rows, last first
+    for (i = 0u; i < KNOB_COUNT; ++i)
+    {
+        turned[i] = KNOBS[KNOB_COUNT - 1u - i];
+    }
+
+    d_hash_start(&h);
+    d_rows_hash(&h, turned, KNOB_COUNT, &k);
+    CHECK(is(&h, 0x64fe4a19u, UINT64_C(0x3f4ffcdc65e7f299)));
+
+    // two rows changed
+    CHECK(d_row_set_real(knob("sigma"), &k, 4.0) == D_ROW_OK);
+    CHECK(d_row_set_choice_named(knob("kind"), &k, "spiral") == D_ROW_OK);
+    d_hash_start(&h);
+    d_rows_hash(&h, KNOBS, KNOB_COUNT, &k);
+    CHECK(is(&h, 0xe55fe88eu, UINT64_C(0xd3c91ec067fb330e)));
+
+    // a row taken away, or renamed, is another hash
+    d_hash_start(&h);
+    d_rows_hash(&h, KNOBS, KNOB_COUNT - 1u, &k);
+    CHECK(d_hash_value64(&h) != UINT64_C(0xd3c91ec067fb330e));
+    turned[0].field.name = "seeds";
+    d_hash_start(&h);
+    d_rows_hash(&h, turned, KNOB_COUNT, &k);
+    CHECK(d_hash_value64(&h) != UINT64_C(0xd3c91ec067fb330e));
+
+    // a NaN among the parameters is refused
+    k.sigma = nan("");
+    d_hash_start(&h);
+    d_rows_hash(&h, KNOBS, KNOB_COUNT, &k);
+    CHECK(d_hash_refused(&h));
+
+    // no rows hash as their count alone
+    d_hash_start(&h);
+    d_rows_hash(&h, KNOBS, 0u, &k);
+    CHECK(is(&h, 0x9be17165u, UINT64_C(0xa8c7f832281a39c5)));
+
+    return;
+}
+
+
 int
 main(void)
 {
@@ -570,6 +1334,13 @@ main(void)
     test_seeds();
     test_generators();
     test_draws();
+    test_record_check();
+    test_record_hash();
+    test_record_refusal();
+    test_record_access();
+    test_rows_table();
+    test_rows_values();
+    test_rows_hash();
 
     printf("passed: %d   failed: %d\n", g_passed, g_failed);
 
