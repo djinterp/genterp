@@ -5,7 +5,8 @@ them on 2026-11-16 in three parts, with what each asks of the build. Where a
 ruling and a recommendation differ, the ruling is what is built.
 
 Status of this file: all 46 rulings recorded (sections 2, 5 and 6). None is
-open. What is built under them is in sections 4 and 7.
+open. What is built under them is in sections 4 and 7. Section 8 records
+the ruling of 2026-11-16, 21:03, on the plan `play_first_2026-11-16`.
 
 
 ## 1. The ground rule (2026-11-16)
@@ -306,3 +307,29 @@ Not in the kit yet:
   one, so nothing waits.
 - **A jump.** Seeds come from the root seed by index (ruling 10a), so no
   stream needs to be jumped.
+
+
+## 8. The ruling on the plan `play_first_2026-11-16`
+
+The plan asks what genterp, gameterp and simterp do first so that a host
+can teach through games. It puts thirteen decisions to the owner, PL1 to
+PL13. Four bear on genterp.
+
+The owner, 2026-11-16, 21:03, verbatim:
+
+> we should ignore the various game stems for genterp (maze etc.) and
+> stick to terrain generation for now; if we need those stems we'll
+> develop them a la carte
+
+| # | Decision | Standing | What is built |
+|---|---|---|---|
+| PL6 | Ruling 13's note, after the plan | **Ruled: A**, it stands | No stem the old generator lacks. A stem for a game is written when a game needs it, one at a time, on the owner's word. Nothing built is undone |
+| PL8 | Measures, and a second tie | Falls with PL6: B runs | Physics only, as ruling 27 has it. The seam registers a tie by name, so a second would be a registration; none is built |
+| PL13 | One convention for budgets | Not ruled; A recommended, and run | At step 3: `budget.steps`, `budget.bytes`, `budget.output` on a session; `grow` refused by name, with the stem and the budget |
+| PL7 | A driver, and a row bound to a map from it | Not ruled; A recommended | Not built until ruled. It fits the chains: `TO_PLAY_FIRST.md`, section 4 |
+| PL9 | Step 5 after step 7 | Not ruled; A recommended | The order stands until ruled. It can move with nothing redone: `TO_PLAY_FIRST.md`, section 5 |
+
+The plan asked for wasm32 as a rung before step 3 goes further. It was
+built at `f5d21ae`, before the plan arrived.
+
+genterp's answers are in `docs/stems/TO_PLAY_FIRST.md`.

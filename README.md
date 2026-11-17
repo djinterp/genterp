@@ -399,6 +399,7 @@ files go there from the first, and the old ones move in one commit.
 |---|---|
 | [docs/stems/RULINGS.md](docs/stems/RULINGS.md) | Every decision of the redo: what was ruled, and what is built under it |
 | [docs/stems/READING.md](docs/stems/READING.md) | The tree as received, read against its design, with file and line |
+| [docs/stems/TO_PLAY_FIRST.md](docs/stems/TO_PLAY_FIRST.md) | Answers to the plan of 2026-11-16 for hosts that load games: the wasm32 rung, budgets, drivers, the order of steps |
 | [DESIGN.md](DESIGN.md) | The design of the world generator as received. Where it and the rulings differ, the rulings stand |
 
 

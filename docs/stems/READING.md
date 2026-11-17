@@ -159,6 +159,7 @@ Measured at `d20c0b23`:
 
 ## 9. Not measured
 
-- The wasm build was not run. The twelve values are native.
+- The wasm build was not run when this was written. It is run since
+  `f5d21ae`, as a rung of the ladder: the twelve values hold in wasm32.
 - MSVC, a big-endian host and a 32-bit native host were not tried.
 - simterp's tree was not attached; nothing here is measured against it.
