@@ -66,7 +66,11 @@ level and a feature for every cell are in every world's hash now.
 
 A world is named here by the day of the genterp that grows it, and by
 nothing else. The owner ruled HX5 C: both worlds are kept, both callable,
-and no code speaks of a version.
+and no code speaks of a version. In genterp, today's calls, its tool and
+`module.c` grow the world of 2026-11-13, so `build.sh` holds a branch to
+that world's nineteen; the world of 2026-11-11 is grown by the stem
+`world` with its row `day` at `2026-11-11`, and genterp's suites hold its
+twelve that way, natively, in wasm32 and on threads.
 
 The older world's twelve were taken on 2026-11-16 from the module of the page
 published on 2026-11-11 (235,934 bytes, sha256 `c9e1fc6e…0e5327`), in node.

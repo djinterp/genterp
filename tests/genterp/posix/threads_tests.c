@@ -6,7 +6,9 @@
 * state and registry, attaches a world in that state, sets one of the
 * pinned worlds' lines through its own console, and grows it again and
 * again; then grows the same world through a session of its own, as the
-* stem `world` (step 4). Every growing must give that pin's hash. No
+* stem `world` (step 4), by turns as the world of 2026-11-13 and, by the
+* stem's row `day`, as the world of 2026-11-11, whose code is a copy of
+* its own (HX5 C). Every growing must give that pin's hash. No
 * thread ever puts a state in use, so nothing it does reads what another
 * thread does.
 *   It needs POSIX threads, so it is no rung of the ladder; `make
@@ -42,7 +44,8 @@
 struct job
 {
     const char* lines[3];
-    uint32_t    hash;
+    uint32_t    hash;  // the world of 2026-11-13's, grown today
+    uint32_t    old;   // the world of 2026-11-11's, grown by the stem's day
     int         passed;
     int         failed;
 };
@@ -197,13 +200,18 @@ grow(void* _job)
             ++job->failed;
         }
 
+        // today's world, then the world of 2026-11-11 by its day, by turns
         for (int n = 0; (stem != NULL) && (n < GROWINGS / 2); ++n)
         {
-            gt_instance_set_seed(stem, gt_instance_seed(stem));
+            const int      old  = (n % 2) == 1;
+            const uint32_t want = old ? job->old : job->hash;
+
+            (void)gt_instance_set_choice(stem, "day",
+                                         old ? "2026-11-11" : "2026-11-13");
 
             if ( (gt_context_grow(context) == GT_OK)                 &&
                  (gt_instance_hash(stem, &hash, NULL) == GT_OK)      &&
-                 (hash == job->hash) )
+                 (hash == want) )
             {
                 ++job->passed;
             }
@@ -228,14 +236,18 @@ main(int    _argc,
 {
     struct job jobs[] =
     {
-        { { NULL, NULL, NULL }, 0x3edd878bu, 0, 0 },
-        { { "set terrain.sigma=4", NULL, NULL }, 0x9c53bdfau, 0, 0 },
-        { { "set world.seed=99", NULL, NULL }, 0x077a47ebu, 0, 0 },
-        { { "set layout.kind=radial", NULL, NULL }, 0x87172de2u, 0, 0 },
+        { { NULL, NULL, NULL }, 0xc715f102u, 0x3edd878bu, 0, 0 },
+        { { "set terrain.sigma=4", NULL, NULL },
+          0x2e1c1c3cu, 0x9c53bdfau, 0, 0 },
+        { { "set world.seed=99", NULL, NULL },
+          0x702aefaau, 0x077a47ebu, 0, 0 },
+        { { "set layout.kind=radial", NULL, NULL },
+          0x9b0949bau, 0x87172de2u, 0, 0 },
         { { "set layout.kind=spiral", "set world.stages=-decor", NULL },
-          0x66f83616u, 0, 0 },
+          0x4e6bb69cu, 0x66f83616u, 0, 0 },
         { { "set cosmos.form=system", "set cosmos.algebra.holder=moon",
-            "set cosmos.geometry.tessellation=voxel" }, 0x15276ff5u, 0, 0 }
+            "set cosmos.geometry.tessellation=voxel" },
+          0x0d3a7525u, 0x15276ff5u, 0, 0 }
     };
     const int  count  = (int)(sizeof(jobs) / sizeof(jobs[0]));
     pthread_t  threads[sizeof(jobs) / sizeof(jobs[0])];

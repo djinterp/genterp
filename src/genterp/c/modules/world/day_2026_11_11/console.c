@@ -11,8 +11,10 @@
 *                                                            revised: 2026.11.10
 *******************************************************************************/
 
-#include "../../../../../../inc/genterp/c/modules/world/day_2026_11_11/names.h"  // the day's names, apart from today's
-#include "../../../../../../inc/genterp/c/modules/world/day_2026_11_11/console.h"  // corresponding header
+// the day's names, apart from today's
+#include "genterp/c/modules/world/day_2026_11_11/names.h"
+// corresponding header
+#include "genterp/c/modules/world/day_2026_11_11/console.h"
 
 // std
 #include <stdio.h>   // snprintf

@@ -17,8 +17,8 @@
 *                                                            revised: 2026.11.11
 *******************************************************************************/
 
-#ifndef GENTERP_C_MODULES_WORLD_DAY_2026_11_11_CONFIG_CFG_COSMOS_H
-#define GENTERP_C_MODULES_WORLD_DAY_2026_11_11_CONFIG_CFG_COSMOS_H 1
+#ifndef GENTERP_C_MODULES_WORLD_DAY_2026_11_CONFIG_CFG_COSMOS_H
+#define GENTERP_C_MODULES_WORLD_DAY_2026_11_CONFIG_CFG_COSMOS_H 1
 
 #include "../names.h"  // the day's names, apart from today's
 
@@ -339,4 +339,4 @@ TABLE OF CONTENTS
 #endif
 
 
-#endif  // GENTERP_C_MODULES_WORLD_DAY_2026_11_11_CONFIG_CFG_COSMOS_H
+#endif  // GENTERP_C_MODULES_WORLD_DAY_2026_11_CONFIG_CFG_COSMOS_H

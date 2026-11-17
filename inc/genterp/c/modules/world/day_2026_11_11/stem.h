@@ -21,8 +21,8 @@
 * author(s): Samuel 'teer' Neal-Blim                         created: 2026.11.17
 *******************************************************************************/
 
-#ifndef GENTERP_C_MODULES_WORLD_DAY_2026_11_11_STEM_H
-#define GENTERP_C_MODULES_WORLD_DAY_2026_11_11_STEM_H 1
+#ifndef GENTERP_C_MODULES_WORLD_DAY_2026_11_STEM_H
+#define GENTERP_C_MODULES_WORLD_DAY_2026_11_STEM_H 1
 
 #include "names.h"  // the day's names, apart from today's
 
@@ -69,4 +69,4 @@ enum gt_world_stem_detail
 const struct gt_stem* gt_world_stem(void);
 
 
-#endif  // GENTERP_C_MODULES_WORLD_DAY_2026_11_11_STEM_H
+#endif  // GENTERP_C_MODULES_WORLD_DAY_2026_11_STEM_H

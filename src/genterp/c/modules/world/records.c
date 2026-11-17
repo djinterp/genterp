@@ -231,6 +231,42 @@ static const struct dj_field GT_INTERNAL_ROUTE_FIELDS[] =
 
 D_RECORD_SIZE_IS(struct gt_route, 32u);
 
+// struct gt_trail
+static const struct dj_field GT_INTERNAL_TRAIL_FIELDS[] =
+{
+    D_FIELD(struct gt_trail, from, D_FIELD_I32),
+    D_FIELD(struct gt_trail, to, D_FIELD_I32),
+    D_FIELD(struct gt_trail, edge, D_FIELD_I32),
+    D_FIELD(struct gt_trail, kind, D_FIELD_I32),
+    D_FIELD(struct gt_trail, first_hex, D_FIELD_I32),
+    D_FIELD(struct gt_trail, hex_count, D_FIELD_I32),
+    D_FIELD(struct gt_trail, from_q, D_FIELD_I32),
+    D_FIELD(struct gt_trail, from_r, D_FIELD_I32),
+    D_FIELD(struct gt_trail, to_q, D_FIELD_I32),
+    D_FIELD(struct gt_trail, to_r, D_FIELD_I32)
+};
+
+D_RECORD_SIZE_IS(struct gt_trail, 40u);
+
+// struct gt_feature
+static const struct dj_field GT_INTERNAL_FEATURE_FIELDS[] =
+{
+    D_FIELD(struct gt_feature, kind, D_FIELD_I32),
+    D_FIELD(struct gt_feature, cell, D_FIELD_I32),
+    D_FIELD(struct gt_feature, end, D_FIELD_I32),
+    D_FIELD(struct gt_feature, area, D_FIELD_I32),
+    D_FIELD(struct gt_feature, first_cell, D_FIELD_I32),
+    D_FIELD(struct gt_feature, cell_count, D_FIELD_I32),
+    D_FIELD(struct gt_feature, x, D_FIELD_F32),
+    D_FIELD(struct gt_feature, y, D_FIELD_F32),
+    D_FIELD(struct gt_feature, z, D_FIELD_F32),
+    D_FIELD(struct gt_feature, size, D_FIELD_F32),
+    D_FIELD(struct gt_feature, level, D_FIELD_F32),
+    D_FIELD(struct gt_feature, name, D_FIELD_U32)
+};
+
+D_RECORD_SIZE_IS(struct gt_feature, 48u);
+
 // rows that have no struct
 static const struct dj_field GT_INTERNAL_XYZ_FIELDS[] =
 {
@@ -261,6 +297,27 @@ static const struct dj_field GT_INTERNAL_SLOT_FIELDS[] =
 static const struct dj_field GT_INTERNAL_LANDING_SLOT_FIELDS[] =
 {
     D_FIELD_AT("facet", D_FIELD_I32, 0u, 1u)
+};
+
+static const struct dj_field GT_INTERNAL_QR_FIELDS[] =
+{
+    D_FIELD_AT("q", D_FIELD_I32, 0u, 1u),
+    D_FIELD_AT("r", D_FIELD_I32, 4u, 1u)
+};
+
+static const struct dj_field GT_INTERNAL_LEVEL_FIELDS[] =
+{
+    D_FIELD_AT("level", D_FIELD_F32, 0u, 1u)
+};
+
+static const struct dj_field GT_INTERNAL_FEATURE_OF_FIELDS[] =
+{
+    D_FIELD_AT("feature", D_FIELD_I32, 0u, 1u)
+};
+
+static const struct dj_field GT_INTERNAL_CELL_OF_FIELDS[] =
+{
+    D_FIELD_AT("cell", D_FIELD_I32, 0u, 1u)
 };
 
 
@@ -309,7 +366,31 @@ static const struct gt_internal_table GT_INTERNAL_TABLES[] =
                                 GT_INTERNAL_AREA_FIELDS) },
     { "routes",        D_RECORD("route", struct gt_route,
                                 GT_INTERNAL_ROUTE_FIELDS) },
-    { "stations",      D_RECORD_OF("station", 8u, GT_INTERNAL_XZ_FIELDS) }
+    { "stations",      D_RECORD_OF("station", 8u, GT_INTERNAL_XZ_FIELDS) },
+    { "slot_hexes",    D_RECORD_OF("slot_hex", 8u, GT_INTERNAL_QR_FIELDS) },
+    { "trails",        D_RECORD("trail", struct gt_trail,
+                                GT_INTERNAL_TRAIL_FIELDS) },
+    { "trail_hexes",   D_RECORD_OF("trail_hex", 8u, GT_INTERNAL_QR_FIELDS) },
+    { "levels",        D_RECORD_OF("level", 4u, GT_INTERNAL_LEVEL_FIELDS) },
+    { "cell_features", D_RECORD_OF("cell_feature", 4u,
+                                   GT_INTERNAL_FEATURE_OF_FIELDS) },
+    { "features",      D_RECORD("feature", struct gt_feature,
+                                GT_INTERNAL_FEATURE_FIELDS) },
+    { "feature_cells", D_RECORD_OF("feature_cell", 4u,
+                                   GT_INTERNAL_CELL_OF_FIELDS) }
+};
+
+// the order the world's hash reads them in: as each world's own did
+static const int32_t GT_INTERNAL_HASHED[GT_WORLD_TABLES_HASHED] =
+{
+    GT_WORLD_TABLE_CELLS, GT_WORLD_TABLE_PLACES, GT_WORLD_TABLE_POINTS,
+    GT_WORLD_TABLE_PROPS, GT_WORLD_TABLE_ROUTE_POINTS, GT_WORLD_TABLE_BODIES,
+    GT_WORLD_TABLE_FACETS, GT_WORLD_TABLE_CORNERS, GT_WORLD_TABLE_LANDINGS,
+    GT_WORLD_TABLE_LANDING_SLOTS, GT_WORLD_TABLE_LANES,
+    GT_WORLD_TABLE_LANE_POINTS, GT_WORLD_TABLE_ASTEROIDS,
+    GT_WORLD_TABLE_TRAILS, GT_WORLD_TABLE_TRAIL_HEXES, GT_WORLD_TABLE_LEVELS,
+    GT_WORLD_TABLE_CELL_FEATURES, GT_WORLD_TABLE_FEATURES,
+    GT_WORLD_TABLE_FEATURE_CELLS
 };
 
 D_STATIC_ASSERT( (sizeof(GT_INTERNAL_TABLES) /
@@ -337,7 +418,23 @@ const struct gt_gift GT_WORLD_GIFTS[GT_WORLD_TABLE_COUNT] =
     { "areas", GT_SHAPE_TABLE, &GT_INTERNAL_TABLES[15].record },
     { "routes", GT_SHAPE_TABLE, &GT_INTERNAL_TABLES[16].record },
     { "stations", GT_SHAPE_TABLE, &GT_INTERNAL_TABLES[17].record },
+    { "slot_hexes", GT_SHAPE_TABLE, &GT_INTERNAL_TABLES[18].record },
+    { "trails", GT_SHAPE_TABLE, &GT_INTERNAL_TABLES[19].record },
+    { "trail_hexes", GT_SHAPE_TABLE, &GT_INTERNAL_TABLES[20].record },
+    { "levels", GT_SHAPE_TABLE, &GT_INTERNAL_TABLES[21].record },
+    { "cell_features", GT_SHAPE_TABLE, &GT_INTERNAL_TABLES[22].record },
+    { "features", GT_SHAPE_TABLE, &GT_INTERNAL_TABLES[23].record },
+    { "feature_cells", GT_SHAPE_TABLE, &GT_INTERNAL_TABLES[24].record },
 };
+
+int32_t
+gt_world_table_hashed(int32_t _i)
+{
+    return ( (_i < 0) ||
+             (_i >= (int32_t)GT_WORLD_TABLES_HASHED) )
+               ? -1
+               : GT_INTERNAL_HASHED[_i];
+}
 
 const char*
 gt_world_table_name(int32_t _table)
@@ -389,6 +486,13 @@ gt_world_table_rows(const struct gt_world* _world,
         case GT_WORLD_TABLE_AREAS:         rows = &_world->areas;         break;
         case GT_WORLD_TABLE_ROUTES:        rows = &_world->routes;        break;
         case GT_WORLD_TABLE_STATIONS:      rows = &_world->stations;      break;
+        case GT_WORLD_TABLE_SLOT_HEXES:    rows = &_world->slot_hexes;    break;
+        case GT_WORLD_TABLE_TRAILS:        rows = &_world->trails;        break;
+        case GT_WORLD_TABLE_TRAIL_HEXES:   rows = &_world->trail_hexes;   break;
+        case GT_WORLD_TABLE_LEVELS:        rows = &_world->levels;        break;
+        case GT_WORLD_TABLE_CELL_FEATURES: rows = &_world->cell_features; break;
+        case GT_WORLD_TABLE_FEATURES:      rows = &_world->features;      break;
+        case GT_WORLD_TABLE_FEATURE_CELLS: rows = &_world->feature_cells; break;
         default:                           rows = NULL;                   break;
     }
 
@@ -450,8 +554,9 @@ void
 gt_world_hash_tables(const struct dj_tables* _made,
                      struct dj_hash*         _state)
 {
-    for (int32_t t = 0; t < GT_WORLD_TABLES_HASHED; ++t)
+    for (int32_t h = 0; h < GT_WORLD_TABLES_HASHED; ++h)
     {
+        const int32_t  t  = GT_INTERNAL_HASHED[h];
         const uint32_t at =
             d_tables_find_table(_made, GT_INTERNAL_TABLES[t].name);
         const struct dj_record* record = &GT_INTERNAL_TABLES[t].record;
@@ -498,7 +603,7 @@ gt_world_hash_tables(const struct dj_tables* _made,
 }
 
 void
-gt_world_hash_version1(const struct gt_world* _world,
+gt_world_hash_records(const struct gt_world* _world,
                        struct dj_hash*        _state)
 {
     struct dj_table  tables[GT_WORLD_TABLE_COUNT];
@@ -516,8 +621,9 @@ gt_world_refusal(const struct gt_world* _world,
                  size_t*                _row,
                  uint32_t*              _field)
 {
-    for (int32_t t = 0; t < GT_WORLD_TABLES_HASHED; ++t)
+    for (int32_t h = 0; h < GT_WORLD_TABLES_HASHED; ++h)
     {
+        const int32_t        t    = GT_INTERNAL_HASHED[h];
         const struct gt_vec* rows = gt_world_table_rows(_world, t);
 
         if (d_record_refusal(&GT_INTERNAL_TABLES[t].record, rows->data,

@@ -20,7 +20,8 @@
 *                                                            revised: 2026.11.10
 *******************************************************************************/
 
-#include "../../../../../../inc/genterp/c/modules/world/day_2026_11_11/names.h"  // the day's names, apart from today's
+// the day's names, apart from today's
+#include "genterp/c/modules/world/day_2026_11_11/names.h"
 #include "world_internal.h"  // the stages
 
 // std

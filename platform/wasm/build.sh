@@ -58,8 +58,11 @@ compile() {  # source, object name
 
 compile "$HERE/libc/libc.c" libc
 
+# an object is named by its source's path under src/, so two files of one
+# name in two directories (a world's day beside today's) stay two objects
 for src in $(find "$ROOT/src" -name '*.c' | sort); do
-    compile "$src" "gt_$(basename "$src" .c)"
+    rel="${src#"$ROOT"/src/}"
+    compile "$src" "gt_$(echo "${rel%.c}" | tr '/' '_')"
 done
 
 for src in "$DJINTERP_ROOT"/src/djinterp/c/option/option_*.c; do

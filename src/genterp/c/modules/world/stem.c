@@ -19,6 +19,7 @@
 #include "../../../../../inc/genterp/c/console/console.h"        // gt_console
 #include "../../../../../inc/genterp/c/core/strbuf.h"            // gt_strbuf
 #include "../../../../../inc/genterp/c/djin/djin.h"              // state
+#include "../../../../../inc/genterp/c/modules/world/day_2026_11_11.h"  // a day
 #include "../../../../../inc/genterp/c/modules/world/records.h"  // tables
 #include "../../../../../inc/genterp/c/session.h"                // budgets
 #include "../../../../../inc/genterp/c/world/world.h"            // gt_world
@@ -234,17 +235,26 @@ gt_internal_stem_grow_in(struct gt_grow*               _grow,
 }
 
 // gt_internal_stem_grow
-//   a state, a registry and a world for this growing alone.
+//   a state, a registry and a world for this growing alone; or the world of
+// 2026-11-11, grown by its own day.
 static int32_t
 gt_internal_stem_grow(struct gt_grow* _grow,
                       const void*     _rows)
 {
-    struct gt_djin_state*         state = gt_djin_state_new();
-    struct gt_internal_stem_work* work  =
-        (struct gt_internal_stem_work*)malloc(sizeof(*work));
+    const struct gt_world_stem_rows* rows =
+        (const struct gt_world_stem_rows*)_rows;
+    struct gt_djin_state*         state = NULL;
+    struct gt_internal_stem_work* work  = NULL;
     int32_t                       status = GT_ERR_MEMORY;
 
-    (void)_rows;
+    if ( (rows != NULL) &&
+         (rows->day == (int32_t)GT_WORLD_DAY_2026_11_11) )
+    {
+        return gt_day_2026_11_11_world_stem()->grow(_grow, NULL);
+    }
+
+    state = gt_djin_state_new();
+    work  = (struct gt_internal_stem_work*)malloc(sizeof(*work));
 
     if ( (state != NULL) &&
          (work != NULL) )
@@ -267,9 +277,24 @@ gt_internal_stem_grow(struct gt_grow* _grow,
     return status;
 }
 
+// the days, in the order of enum gt_world_day
+static const char* const GT_INTERNAL_WORLD_DAYS[] =
+{
+    "2026-11-13", "2026-11-11"
+};
+
+static const struct dj_row GT_INTERNAL_WORLD_ROWS[] =
+{
+    D_ROW_CHOICE_NAMED("day", struct gt_world_stem_rows, day, D_FIELD_I32,
+                       GT_INTERNAL_WORLD_DAYS, 0, "World",
+                       "which world: each named by the day of the genterp "
+                       "that grew it")
+};
+
 static const struct gt_stem GT_INTERNAL_WORLD_STEM =
 {
-    "world", 1u, NULL, 0u, 0u,
+    "world", 1u, GT_INTERNAL_WORLD_ROWS, 1u,
+    (uint32_t)sizeof(struct gt_world_stem_rows),
     GT_INTERNAL_WORLD_NEEDS, 2u,
     GT_WORLD_GIFTS, (uint32_t)GT_WORLD_TABLE_COUNT,
     gt_internal_stem_grow, NULL, gt_world_hash_tables

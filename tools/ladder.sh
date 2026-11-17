@@ -39,9 +39,9 @@ set -u
 
 DJINTERP_ROOT="${1:?usage: tools/ladder.sh DJINTERP_ROOT [OUT]}"
 OUT="${2:-out/ladder}"
-PIN="3edd878b"
+PIN="c715f102"
 # the worlds of tests/pins/pins.json this tree grows, by day
-PIN_WORLDS="2026-11-11"
+PIN_WORLDS="2026-11-13"
 WARN="-Wall -Wextra -Wpedantic -Wshadow -Werror"
 FLOAT="-O2 -ffp-contract=off"
 INC="-Iinc -isystem ${DJINTERP_ROOT}/inc"

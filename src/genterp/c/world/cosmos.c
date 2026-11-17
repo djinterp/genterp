@@ -2117,6 +2117,32 @@ gt_internal_facet_from_cell(struct gt_internal_cosmos* _c,
     _f->color  = cell->color;
     _f->flags  = (cell->flags & 127u) | GT_FACET_LAND;
 
+    // the features: a trail, ice, lava; water above the sea stands at its
+    // level, blue
+    if (cell->flags & (GT_CELL_TRAIL | GT_CELL_BRIDGE))
+    {
+        _f->flags |= GT_FACET_TRAIL;
+    }
+
+    if (cell->flags & GT_CELL_ICE)
+    {
+        _f->flags |= GT_FACET_ICE;
+    }
+
+    if (cell->flags & GT_CELL_LAVA)
+    {
+        _f->flags |= GT_FACET_LAVA;
+    }
+
+    if ( (cell->flags & (GT_CELL_LAKE | GT_CELL_RIVER)) &&
+         (cell->flags & GT_CELL_WATER) &&
+         ((uint32_t)_cell < _c->world->levels.count) )
+    {
+        _f->height = ((const float*)_c->world->levels.data)[_cell];
+        _f->color  = (cell->flags & GT_CELL_RIVER) ? 0x3f7fb8u : 0x4a86c0u;
+        _f->flags |= GT_FACET_POOL;
+    }
+
     // the course, if this world holds the cell's area; else land alone
     if (holder == _body)
     {
@@ -2818,7 +2844,7 @@ static const char* const GT_ROMAN[12] =
 };
 
 // a name of two or three syllables, from a seed and two numbers
-static void
+void
 gt_internal_made_name(uint32_t _seed,
                       int32_t  _a,
                       int32_t  _b,

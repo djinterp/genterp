@@ -32,8 +32,8 @@
 *                                                            revised: 2026.11.11
 *******************************************************************************/
 
-#ifndef GENTERP_C_MODULES_WORLD_DAY_2026_11_11_WORLD_H
-#define GENTERP_C_MODULES_WORLD_DAY_2026_11_11_WORLD_H 1
+#ifndef GENTERP_C_MODULES_WORLD_DAY_2026_11_WORLD_H
+#define GENTERP_C_MODULES_WORLD_DAY_2026_11_WORLD_H 1
 
 #include "names.h"  // the day's names, apart from today's
 
@@ -770,4 +770,4 @@ void gt_world_json(const struct gt_world* _world,
 D_EXTERN_C_END
 
 
-#endif  // GENTERP_C_MODULES_WORLD_DAY_2026_11_11_WORLD_H
+#endif  // GENTERP_C_MODULES_WORLD_DAY_2026_11_WORLD_H

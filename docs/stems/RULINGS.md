@@ -413,6 +413,25 @@ genterp's own; the kit's C form equals uxoxo's algorithm over glibc on all
 refused by the budget's name. PL9 orders the work 4, 6, 7, 5; PL7 is built
 with step 6; HX5 is under way.
 
+**HX5, as built.** Both worlds live in one library, and both are called
+the same way:
+
+| World | Is | How it is grown | Pins |
+|---|---|---|---|
+| 2026-11-13 | hexcourse's genterp of that day (git tree `6d9683e4`), merged into `stems` three ways, so ruling 12's states and ruling 16's field lists hold in it too. Its new code reads its djins through its world | Today's calls, the tool, `tests/pins/module.c`; the stem `world` by default | 19, from hexcourse, in 32 bits; their 64-bit values first taken here, from the same feed |
+| 2026-11-11 | genterp of that day as `stems` had it before the merge, copied whole into `modules/world/day_2026_11_11/`; every function, object and type of its own renamed by a generated `names.h`, so it links beside today's world and neither sees the other | Only the stem `world`, with its row `day` at `2026-11-11` | Genterp's own 12, in 32 and in 64 bits |
+
+The world's hash reads 19 tables now: the 13 it always read, then the six
+the world of 11-13 added, in the order that world fed them. A world of
+11-11 leaves those six empty, and an empty table feeds nothing, so one
+order gives both worlds the hashes they always had.
+
+Measured: every pin of each world holds natively on every rung, in wasm32,
+and on six threads under ThreadSanitizer, the stem turning between the two
+days. hexcourse's suite of 11-13 came in with the merge and passes inside
+genterp's (1,411 checks). The cost is a second copy of the old generator's
+world in the library: 12,681 lines, frozen.
+
 **Run until ruled: what the note on HX5 means here.** hexcourse read it as
 "no code says version": its pins name each world by its day. genterp
 reads it the same way for the two worlds: neither is called version 1 or

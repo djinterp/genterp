@@ -155,6 +155,13 @@ gt_world_init(struct gt_world* _world)
     gt_vec_init(&_world->lanes, (uint32_t)sizeof(struct gt_lane));
     gt_vec_init(&_world->lane_points, (uint32_t)(4u * sizeof(float)));
     gt_vec_init(&_world->asteroids, (uint32_t)sizeof(struct gt_asteroid));
+    gt_vec_init(&_world->slot_hexes, (uint32_t)(2u * sizeof(int32_t)));
+    gt_vec_init(&_world->trails, (uint32_t)sizeof(struct gt_trail));
+    gt_vec_init(&_world->trail_hexes, (uint32_t)(2u * sizeof(int32_t)));
+    gt_vec_init(&_world->levels, (uint32_t)sizeof(float));
+    gt_vec_init(&_world->cell_features, (uint32_t)sizeof(int32_t));
+    gt_vec_init(&_world->features, (uint32_t)sizeof(struct gt_feature));
+    gt_vec_init(&_world->feature_cells, (uint32_t)sizeof(int32_t));
     _world->home = -1;
     (void)gt_hex_map_init(&_world->index, 4096u);
 
@@ -202,6 +209,13 @@ gt_world_free(struct gt_world* _world)
     gt_vec_free(&_world->lanes);
     gt_vec_free(&_world->lane_points);
     gt_vec_free(&_world->asteroids);
+    gt_vec_free(&_world->slot_hexes);
+    gt_vec_free(&_world->trails);
+    gt_vec_free(&_world->trail_hexes);
+    gt_vec_free(&_world->levels);
+    gt_vec_free(&_world->cell_features);
+    gt_vec_free(&_world->features);
+    gt_vec_free(&_world->feature_cells);
     gt_hex_map_free(&_world->index);
     free(_world->place_of);
     _world->place_of = NULL;
@@ -703,6 +717,13 @@ gt_internal_world_clear(struct gt_world* _world)
     gt_vec_clear(&_world->lanes);
     gt_vec_clear(&_world->lane_points);
     gt_vec_clear(&_world->asteroids);
+    gt_vec_clear(&_world->slot_hexes);
+    gt_vec_clear(&_world->trails);
+    gt_vec_clear(&_world->trail_hexes);
+    gt_vec_clear(&_world->levels);
+    gt_vec_clear(&_world->cell_features);
+    gt_vec_clear(&_world->features);
+    gt_vec_clear(&_world->feature_cells);
     _world->home = -1;
     gt_hex_map_clear(&_world->index);
     _world->min_x      = 0.0f;
@@ -819,7 +840,7 @@ gt_world_generate(struct gt_world* _world)
     struct dj_hash hash;
 
     d_hash_start(&hash);
-    gt_world_hash_version1(_world, &hash);
+    gt_world_hash_records(_world, &hash);
     _world->hash = d_hash_value32(&hash);
     ++_world->generation;
 
@@ -838,6 +859,8 @@ gt_world_summary(const struct gt_world* _world,
     uint32_t land  = 0u;
     uint32_t water = 0u;
     uint32_t road  = 0u;
+    uint32_t trail = 0u;
+    uint32_t river = 0u;
 
     for (uint32_t i = 0u; i < _world->cells.count; ++i)
     {
@@ -847,6 +870,8 @@ gt_world_summary(const struct gt_world* _world,
         water += (c->flags & GT_CELL_WATER) ? 1u : 0u;
         land  += (c->flags & GT_CELL_WATER) ? 0u : 1u;
         road  += (c->flags & GT_CELL_ROAD) ? 1u : 0u;
+        trail += (c->flags & GT_CELL_TRAIL) ? 1u : 0u;
+        river += (c->flags & GT_CELL_RIVER) ? 1u : 0u;
     }
 
     uint32_t worlds = 0u;
@@ -862,15 +887,19 @@ gt_world_summary(const struct gt_world* _world,
     }
 
     gt_strbuf_printf(_out,
-                     "cells %u (land %u, water %u, road %u); places %u; "
+                     "cells %u (land %u, water %u, road %u, trail %u, river "
+                     "%u); places %u; trails %u; features %u; "
                      "roads %u; props %u; areas %u; routes %u\n"
                      "cosmos: bodies %u (worlds %u, holding the course %u); "
                      "facets %u; lanes %u; asteroids %u\n"
                      "extent x %.1f..%.1f, z %.1f..%.1f; highest %.2f; "
                      "hash %08x",
                      (unsigned)_world->cells.count, (unsigned)land,
-                     (unsigned)water, (unsigned)road,
+                     (unsigned)water, (unsigned)road, (unsigned)trail,
+                     (unsigned)river,
                      (unsigned)_world->places.count,
+                     (unsigned)_world->trails.count,
+                     (unsigned)_world->features.count,
                      (unsigned)_world->roads.count,
                      (unsigned)_world->props.count,
                      (unsigned)_world->areas.count,

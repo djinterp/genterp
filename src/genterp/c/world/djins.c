@@ -1,7 +1,7 @@
 /*******************************************************************************
 * genterp [c]                                                            djins.c
 *
-*   genterp's schema: the ten djins every stage of generation reads, row by
+*   genterp's schema: the twelve djins every stage of generation reads, row by
 * row. Each row's default is a GT_CFG_* knob (config/c/world/cfg_*.h), so a
 * build sets it and a binding overrides it; each row's meta says how a form
 * files and shows it, a real's range, and whether it reads per instance.
@@ -12,7 +12,7 @@
 * path:      /src/genterp/c/world/djins.c
 * link(s):   TBA
 * author(s): Samuel 'teer' Neal-Blim                         created: 2026.11.10
-*                                                            revised: 2026.11.11
+*                                                            revised: 2026.11.12
 *******************************************************************************/
 
 #include "../../../../inc/genterp/c/world/world.h"  // corresponding header
@@ -27,7 +27,9 @@
 #include "../../../../inc/genterp/c/djin/djin.h"                   // gt_djin
 #include "../../../../inc/genterp/config/c/world/cfg_biome.h"      // knobs
 #include "../../../../inc/genterp/config/c/world/cfg_cosmos.h"     // knobs
+#include "../../../../inc/genterp/config/c/world/cfg_feature.h"    // knobs
 #include "../../../../inc/genterp/config/c/world/cfg_layout.h"     // knobs
+#include "../../../../inc/genterp/config/c/world/cfg_path.h"       // knobs
 #include "../../../../inc/genterp/config/c/world/cfg_road.h"       // knobs
 #include "../../../../inc/genterp/config/c/world/cfg_terrain.h"    // knobs
 #include "../../../../inc/genterp/config/c/world/cfg_water.h"      // knobs
@@ -168,7 +170,7 @@ static const struct dj_option_env_name GT_STAGE_NAMES[] =
     { "water",   GT_STAGE_WATER_BIT   }, { "biome",   GT_STAGE_BIOME_BIT   },
     { "road",    GT_STAGE_ROAD_BIT    }, { "decor",   GT_STAGE_DECOR_BIT   },
     { "route",   GT_STAGE_ROUTE_BIT   }, { "cosmos",  GT_STAGE_COSMOS_BIT  },
-    { "all",     255                  }
+    { "feature", GT_STAGE_FEATURE_BIT }, { "all",     511                  }
 };
 
 static const struct gt_djin_row GT_WORLD_TABLE[] =
@@ -235,7 +237,9 @@ GT_INTERNAL_ROWS_CHECK(GT_GRAPH_TABLE, GT_GRAPH_ROWS);
 
 static const struct dj_option_env_name GT_LAYOUT_KINDS[] =
 {
-    { "layered", 0 }, { "radial", 1 }, { "spiral", 2 }, { "grid", 3 }
+    { "layered", GT_LAYOUT_LAYERED }, { "radial", GT_LAYOUT_RADIAL },
+    { "spiral", GT_LAYOUT_SPIRAL }, { "grid", GT_LAYOUT_GRID },
+    { "trail", GT_LAYOUT_TRAIL }
 };
 
 static const struct dj_option_env_name GT_LAYOUT_UNBUILT[] =
@@ -253,7 +257,8 @@ static const struct gt_djin_row GT_LAYOUT_TABLE[] =
     { GT_INTERNAL_CHOICE_UNBUILT("kind", GT_LAYOUT_KINDS, GT_LAYOUT_UNBUILT,
           1u, GT_CFG_LAYOUT_KIND,
           "layered: ranks in rows, regions side by side; radial: ranks as "
-          "rings; spiral: one winding road; grid: straight rows"),
+          "rings; spiral: one winding road; grid: straight rows; trail: "
+          "every place on trails of hexes, each beside the next (see path)"),
       GT_META("Arrangement", GT_HINT_NONE) },
     { D_OPTION_ENV_INT_RANGE_KNOB_NAMED("seed", GT_CFG_LAYOUT_SEED, 0,
           4294967295LL, GT_SEED_NAMES,
@@ -490,7 +495,14 @@ static const struct gt_djin_row GT_BIOME_TABLE[] =
       GT_META_REAL("Growth", 0.0, 1.0, 0.01, GT_HINT_FRACTION) },
     { D_OPTION_ENV_REAL("cactus", 0.0,
           "the chance a cell grows a cactus"),
-      GT_META_REAL("Growth", 0.0, 1.0, 0.01, GT_HINT_FRACTION) }
+      GT_META_REAL("Growth", 0.0, 1.0, 0.01, GT_HINT_FRACTION) },
+    { D_OPTION_ENV_REAL("reed", 0.0,
+          "the chance a cell grows reeds; wet ground grows more"),
+      GT_META_REAL("Growth", 0.0, 1.0, 0.01, GT_HINT_FRACTION) },
+    { D_OPTION_ENV_TEXT("features", "",
+          "the landforms its wilds grow, kind:weight by commas "
+          "(lake:1,river:0.5): weight-many for each feature.scale cells"),
+      GT_META("Features", GT_HINT_LIST) }
 };
 GT_INTERNAL_ROWS_CHECK(GT_BIOME_TABLE, GT_BIOME_ROWS);
 
@@ -511,8 +523,9 @@ static char* gt_internal_biome_text(struct gt_djin_state* _state);
 /*
 gt_internal_biome_program
   Each built biome's _TABLE knob, `key=value` pairs separated by spaces,
-written as the frame's script: "forest.tree=0.72;". A color starts with '#',
-which a script reads as a comment, so it is quoted.
+written as the frame's script: "forest.tree=0.72;". Anything but a number is
+quoted: a color starts with '#', which a script reads as a comment, and a
+feature list holds ':' and ','.
 */
 static void
 gt_internal_biome_program(struct gt_djin_state* _state)
@@ -562,7 +575,11 @@ gt_internal_biome_program(struct gt_djin_state* _state)
             }
 
             const size_t value_size = (size_t)(p - value);
-            const int    quote      = (value_size > 0u) && (value[0] == '#');
+            const int    quote      = (value_size > 0u) &&
+                                      !( ((value[0] >= '0') &&
+                                          (value[0] <= '9')) ||
+                                         (value[0] == '-') ||
+                                         (value[0] == '.') );
             const int    made       = snprintf(program + w,
                                                GT_INTERNAL_BIOME_PROGRAM - w,
                                                "%s.%.*s=%s%.*s%s;",
@@ -896,10 +913,324 @@ GT_INTERNAL_ROWS_CHECK(GT_COSMOS_TABLE, GT_COSMOS_ROWS);
 
 
 //==============================================================================
+// 6b. PATHS
+//==============================================================================
+
+static const struct dj_option_env_name GT_PATH_BRANCHES[] =
+{
+    { "auto", 0 }, { "main", 1 }, { "side", 2 }
+};
+
+static const struct dj_option_env_name GT_PATH_SIDES[] =
+{
+    { "alternate", 0 }, { "left", 1 }, { "right", 2 }, { "either", 3 }
+};
+
+static const struct dj_option_env_name GT_PATH_FORKS[] =
+{
+    { "forward", 0 }, { "across", 1 }, { "back", 2 }
+};
+
+static const struct dj_option_env_name GT_PATH_CROSSES[] =
+{
+    { "none", 0 }, { "road", 1 }, { "trail", 2 }
+};
+
+static const struct dj_option_env_name GT_PATH_CROSSINGS[] =
+{
+    { "junction", 0 }, { "around", 1 }
+};
+
+static const struct dj_option_env_name GT_PATH_FOOTPRINTS[] =
+{
+    { "cluster", GT_FOOTPRINT_CLUSTER }, { "coil", GT_FOOTPRINT_COIL },
+    { "trail", GT_FOOTPRINT_TRAIL }, { "line", GT_FOOTPRINT_LINE },
+    { "branch", GT_FOOTPRINT_BRANCH }
+};
+
+static const struct gt_djin_row GT_PATH_TABLE[] =
+{
+    // the trail
+    { D_OPTION_ENV_INT_RANGE_KNOB_NAMED("seed", GT_CFG_PATH_SEED, 0,
+          4294967295LL, GT_SEED_NAMES, "the trail's own seed, or world"),
+      GT_META("Trail", GT_HINT_SEED) },
+    { GT_OPTION_ENV_REAL_KNOB("linearity", GT_CFG_PATH_LINEARITY,
+          "the share of the course's forks the trail goes straight on "
+          "through: 1 is one chain, every place beside the next; 0 sends "
+          "each fork down a side path"),
+      GT_META_REAL("Trail", 0.0, 1.0, 0.01, GT_HINT_FRACTION) },
+    { D_OPTION_ENV_CHOICE_KNOB("branch", GT_PATH_BRANCHES, GT_CFG_PATH_BRANCH,
+          "a place's own choice: auto (linearity decides), main (it stays "
+          "on the main way) or side (it goes down a side path)"),
+      GT_META_ON("Trail", GT_HINT_NONE, GT_ON_VERTEX) },
+    { D_OPTION_ENV_INT_RANGE_KNOB("gap", GT_CFG_PATH_GAP, 0, 24,
+          "hexes of trail before a place; 0 lets footprints touch"),
+      GT_META_ON("Trail", GT_HINT_NONE, GT_ON_VERTEX) },
+    { GT_OPTION_ENV_REAL_KNOB("winding", GT_CFG_PATH_WINDING,
+          "how much a trail turns: 0 straight, 1 meandering"),
+      GT_META_REAL_ON("Trail", 0.0, 1.0, 0.01, GT_HINT_FRACTION,
+                      GT_ON_VERTEX) },
+    { GT_OPTION_ENV_REAL_KNOB("drift", GT_CFG_PATH_DRIFT,
+          "how strongly a trail keeps to its way: 0 wanders anywhere"),
+      GT_META_REAL("Trail", 0.0, 1.0, 0.01, GT_HINT_FRACTION) },
+    { GT_OPTION_ENV_REAL_KNOB("follow", GT_CFG_PATH_FOLLOW,
+          "how much a trail's hexes follow the ground's rise and fall: 0 "
+          "an even climb from place to place"),
+      GT_META_REAL("Trail", 0.0, 1.0, 0.01, GT_HINT_FRACTION) },
+    { D_OPTION_ENV_INT_RANGE_KNOB("clearance", GT_CFG_PATH_CLEARANCE, 0, 6,
+          "empty hexes kept between trails and footprints that do not "
+          "join"),
+      GT_META("Trail", GT_HINT_NONE) },
+    // side paths
+    { D_OPTION_ENV_CHOICE_KNOB("side", GT_PATH_SIDES, GT_CFG_PATH_SIDE,
+          "which way a side path leaves: alternate, left, right or either"),
+      GT_META_ON("Side paths", GT_HINT_NONE, GT_ON_VERTEX) },
+    { D_OPTION_ENV_CHOICE_KNOB("fork", GT_PATH_FORKS, GT_CFG_PATH_FORK,
+          "the angle a side path leaves at: forward (60 degrees), across "
+          "(90) or back (120)"),
+      GT_META("Side paths", GT_HINT_NONE) },
+    { D_OPTION_ENV_INT_RANGE_KNOB("side_reach", GT_CFG_PATH_SIDE_REACH, 0,
+          24, "hexes a side path runs before its first place, beyond its "
+          "gap"),
+      GT_META("Side paths", GT_HINT_NONE) },
+    // cross paths, loops and spurs
+    { D_OPTION_ENV_CHOICE_KNOB("cross", GT_PATH_CROSSES, GT_CFG_PATH_CROSS,
+          "the edges the trail does not follow: none; road (the road "
+          "stage finds their way); trail (a trail of their own, crossing "
+          "the others)"),
+      GT_META("Cross paths", GT_HINT_NONE) },
+    { D_OPTION_ENV_CHOICE_KNOB("crossing", GT_PATH_CROSSINGS,
+          GT_CFG_PATH_CROSSING,
+          "where a cross path meets a trail: junction (a crossroads) or "
+          "around (it keeps clear when it can)"),
+      GT_META("Cross paths", GT_HINT_NONE) },
+    { D_OPTION_ENV_INT_RANGE_KNOB("shortcuts", GT_CFG_PATH_SHORTCUTS, 0, 32,
+          "trails joining near places the course does not join: loops"),
+      GT_META("Cross paths", GT_HINT_NONE) },
+    { D_OPTION_ENV_INT_RANGE_KNOB("spurs", GT_CFG_PATH_SPURS, 0, 64,
+          "dead ends off the trail, to lookouts"),
+      GT_META("Cross paths", GT_HINT_NONE) },
+    { D_OPTION_ENV_INT_RANGE_KNOB("spur_length", GT_CFG_PATH_SPUR_LENGTH, 1,
+          16, "how many hexes a spur runs"),
+      GT_META("Cross paths", GT_HINT_NONE) },
+    // a site's own hexes
+    { D_OPTION_ENV_CHOICE_KNOB("footprint", GT_PATH_FOOTPRINTS,
+          GT_CFG_PATH_FOOTPRINT,
+          "how a site's own hexes lie: cluster (a hexagon), coil (the "
+          "hexagon as one chain), trail (a winding chain), line (straight) "
+          "or branch (each hex beside the one it needs)"),
+      GT_META_ON("Footprints", GT_HINT_NONE, GT_ON_VERTEX) }
+};
+GT_INTERNAL_ROWS_CHECK(GT_PATH_TABLE, GT_PATH_ROWS);
+
+
+//==============================================================================
+// 6c. FEATURES
+//==============================================================================
+
+static const char* const GT_FEATURE_KIND_NAMES[GT_FK_KINDS] =
+{
+    "valley", "ridge", "canyon", "mesa", "butte", "plateau", "hill", "peak",
+    "volcano", "dunes", "crater", "lake", "pond", "marsh", "island",
+    "glacier", "river"
+};
+
+static const struct dj_option_env_name GT_FEATURE_PLACES[] =
+{
+    { "none", -1 }, { "valley", GT_FK_VALLEY }, { "ridge", GT_FK_RIDGE },
+    { "canyon", GT_FK_CANYON }, { "mesa", GT_FK_MESA },
+    { "butte", GT_FK_BUTTE }, { "plateau", GT_FK_PLATEAU },
+    { "hill", GT_FK_HILL }, { "peak", GT_FK_PEAK },
+    { "volcano", GT_FK_VOLCANO }, { "dunes", GT_FK_DUNES },
+    { "crater", GT_FK_CRATER }, { "lake", GT_FK_LAKE },
+    { "pond", GT_FK_POND }, { "marsh", GT_FK_MARSH },
+    { "island", GT_FK_ISLAND }, { "glacier", GT_FK_GLACIER },
+    { "river", GT_FK_RIVER }
+};
+
+// a feature's count per area: auto, or how many
+#define GT_INTERNAL_FEATURE_COUNT(name, knob, help, group)                     \
+    { D_OPTION_ENV_INT_RANGE_KNOB_NAMED(name, knob, 0, 64, GT_AUTO_NAMES,     \
+          help), GT_META_ON(group, GT_HINT_NONE, GT_ON_VERTEX) }
+// a feature's size or strength, read at its area or its cell
+#define GT_INTERNAL_FEATURE_REAL(name, knob, help, group, lo, hi, step)       \
+    { GT_OPTION_ENV_REAL_KNOB(name, knob, help),                              \
+      GT_META_REAL_ON(group, lo, hi, step, GT_HINT_NONE,                      \
+                      GT_ON_VERTEX | GT_ON_CELL) }
+#define GT_INTERNAL_FEATURE_LENGTH(name, knob, help, group, hi)                \
+    { D_OPTION_ENV_INT_RANGE_KNOB(name, knob, 2, hi, help),                    \
+      GT_META_ON(group, GT_HINT_NONE, GT_ON_VERTEX | GT_ON_CELL) }
+
+static const struct gt_djin_row GT_FEATURE_TABLE[] =
+{
+    // the wilds
+    { D_OPTION_ENV_INT_RANGE_KNOB_NAMED("seed", GT_CFG_FEATURE_SEED, 0,
+          4294967295LL, GT_SEED_NAMES, "the features' own seed, or world"),
+      GT_META("Wilds", GT_HINT_SEED) },
+    { GT_OPTION_ENV_REAL_KNOB("density", GT_CFG_FEATURE_DENSITY,
+          "a multiplier on how many features an area's biome grows"),
+      GT_META_REAL_ON("Wilds", 0.0, 20.0, 0.05, GT_HINT_NONE,
+                      GT_ON_VERTEX) },
+    { D_OPTION_ENV_INT_RANGE_KNOB("scale", GT_CFG_FEATURE_SCALE, 20, 1000000,
+          "the cells of wild ground a biome's weight counts for"),
+      GT_META("Wilds", GT_HINT_NONE) },
+    { D_OPTION_ENV_INT_RANGE_KNOB("clearance", GT_CFG_FEATURE_CLEARANCE, 0,
+          12, "cells kept between a feature and the course's own hexes"),
+      GT_META("Wilds", GT_HINT_NONE) },
+    { D_OPTION_ENV_CHOICE_KNOB("place", GT_FEATURE_PLACES,
+          GT_CFG_FEATURE_PLACE,
+          "puts a feature on this cell: its size and strength are read "
+          "here"),
+      GT_META_ON("Wilds", GT_HINT_NONE, GT_ON_CELL) },
+    // lines
+    GT_INTERNAL_FEATURE_COUNT("valleys", GT_CFG_FEATURE_VALLEYS,
+        "valleys in an area, or auto", "Valleys"),
+    GT_INTERNAL_FEATURE_REAL("valley_width", GT_CFG_FEATURE_VALLEY_WIDTH,
+        "a valley's half-width, in cells", "Valleys", 0.5, 20.0, 0.1),
+    GT_INTERNAL_FEATURE_REAL("valley_depth", GT_CFG_FEATURE_VALLEY_DEPTH,
+        "how deep a valley sinks", "Valleys", 0.0, 30.0, 0.1),
+    GT_INTERNAL_FEATURE_LENGTH("valley_length", GT_CFG_FEATURE_VALLEY_LENGTH,
+        "a valley's length, in cells", "Valleys", 200),
+    GT_INTERNAL_FEATURE_COUNT("ridges", GT_CFG_FEATURE_RIDGES,
+        "ridges in an area, or auto", "Ridges"),
+    GT_INTERNAL_FEATURE_REAL("ridge_width", GT_CFG_FEATURE_RIDGE_WIDTH,
+        "a ridge's half-width, in cells", "Ridges", 0.5, 20.0, 0.1),
+    GT_INTERNAL_FEATURE_REAL("ridge_height", GT_CFG_FEATURE_RIDGE_HEIGHT,
+        "how high a ridge stands", "Ridges", 0.0, 40.0, 0.1),
+    GT_INTERNAL_FEATURE_LENGTH("ridge_length", GT_CFG_FEATURE_RIDGE_LENGTH,
+        "a ridge's length, in cells", "Ridges", 200),
+    { D_OPTION_ENV_BOOL_KNOB("ridge_borders", GT_CFG_FEATURE_RIDGE_BORDERS,
+          "raises a ridge where two areas meet"),
+      GT_META("Ridges", GT_HINT_NONE) },
+    GT_INTERNAL_FEATURE_COUNT("canyons", GT_CFG_FEATURE_CANYONS,
+        "canyons in an area, or auto: a river runs along each",
+        "Canyons"),
+    GT_INTERNAL_FEATURE_REAL("canyon_width", GT_CFG_FEATURE_CANYON_WIDTH,
+        "a canyon's half-width, in cells", "Canyons", 0.5, 10.0, 0.1),
+    GT_INTERNAL_FEATURE_REAL("canyon_depth", GT_CFG_FEATURE_CANYON_DEPTH,
+        "how deep a canyon cuts", "Canyons", 0.0, 40.0, 0.1),
+    GT_INTERNAL_FEATURE_LENGTH("canyon_length", GT_CFG_FEATURE_CANYON_LENGTH,
+        "a canyon's length, in cells", "Canyons", 200),
+    // raised ground
+    GT_INTERNAL_FEATURE_COUNT("mesas", GT_CFG_FEATURE_MESAS,
+        "mesas in an area, or auto: flat tops, sheer sides", "Mesas"),
+    GT_INTERNAL_FEATURE_REAL("mesa_radius", GT_CFG_FEATURE_MESA_RADIUS,
+        "a mesa's radius, in cells", "Mesas", 0.5, 30.0, 0.1),
+    GT_INTERNAL_FEATURE_REAL("mesa_height", GT_CFG_FEATURE_MESA_HEIGHT,
+        "how high a mesa stands", "Mesas", 0.0, 40.0, 0.1),
+    GT_INTERNAL_FEATURE_COUNT("buttes", GT_CFG_FEATURE_BUTTES,
+        "buttes in an area, or auto: narrow, tall mesas", "Buttes"),
+    GT_INTERNAL_FEATURE_REAL("butte_radius", GT_CFG_FEATURE_BUTTE_RADIUS,
+        "a butte's radius, in cells", "Buttes", 0.5, 10.0, 0.1),
+    GT_INTERNAL_FEATURE_REAL("butte_height", GT_CFG_FEATURE_BUTTE_HEIGHT,
+        "how high a butte stands", "Buttes", 0.0, 40.0, 0.1),
+    GT_INTERNAL_FEATURE_COUNT("plateaus", GT_CFG_FEATURE_PLATEAUS,
+        "plateaus in an area, or auto: broad tablelands", "Plateaus"),
+    GT_INTERNAL_FEATURE_REAL("plateau_radius", GT_CFG_FEATURE_PLATEAU_RADIUS,
+        "a plateau's radius, in cells", "Plateaus", 1.0, 40.0, 0.1),
+    GT_INTERNAL_FEATURE_REAL("plateau_height", GT_CFG_FEATURE_PLATEAU_HEIGHT,
+        "how high a plateau stands", "Plateaus", 0.0, 30.0, 0.1),
+    GT_INTERNAL_FEATURE_COUNT("hills", GT_CFG_FEATURE_HILLS,
+        "hills in an area, or auto", "Hills"),
+    GT_INTERNAL_FEATURE_REAL("hill_radius", GT_CFG_FEATURE_HILL_RADIUS,
+        "a hill's radius, in cells", "Hills", 0.5, 20.0, 0.1),
+    GT_INTERNAL_FEATURE_REAL("hill_height", GT_CFG_FEATURE_HILL_HEIGHT,
+        "how high a hill rises", "Hills", 0.0, 20.0, 0.1),
+    GT_INTERNAL_FEATURE_COUNT("peaks", GT_CFG_FEATURE_PEAKS,
+        "peaks in an area, or auto: lone mountains", "Peaks"),
+    GT_INTERNAL_FEATURE_REAL("peak_radius", GT_CFG_FEATURE_PEAK_RADIUS,
+        "a peak's radius, in cells", "Peaks", 0.5, 30.0, 0.1),
+    GT_INTERNAL_FEATURE_REAL("peak_height", GT_CFG_FEATURE_PEAK_HEIGHT,
+        "how high a peak rises", "Peaks", 0.0, 60.0, 0.1),
+    GT_INTERNAL_FEATURE_COUNT("volcanoes", GT_CFG_FEATURE_VOLCANOES,
+        "volcanoes in an area, or auto", "Volcanoes"),
+    GT_INTERNAL_FEATURE_REAL("volcano_radius", GT_CFG_FEATURE_VOLCANO_RADIUS,
+        "a volcano's radius, in cells", "Volcanoes", 1.0, 30.0, 0.1),
+    GT_INTERNAL_FEATURE_REAL("volcano_height", GT_CFG_FEATURE_VOLCANO_HEIGHT,
+        "how high a volcano rises", "Volcanoes", 0.0, 60.0, 0.1),
+    { D_OPTION_ENV_BOOL_KNOB("lava", GT_CFG_FEATURE_LAVA,
+          "fills a volcano's crater with lava"),
+      GT_META("Volcanoes", GT_HINT_NONE) },
+    GT_INTERNAL_FEATURE_COUNT("dunes", GT_CFG_FEATURE_DUNES,
+        "fields of dunes in an area, or auto", "Dunes"),
+    GT_INTERNAL_FEATURE_REAL("dune_radius", GT_CFG_FEATURE_DUNE_RADIUS,
+        "a dune field's radius, in cells", "Dunes", 1.0, 30.0, 0.1),
+    GT_INTERNAL_FEATURE_REAL("dune_height", GT_CFG_FEATURE_DUNE_HEIGHT,
+        "how high a dune rises", "Dunes", 0.0, 10.0, 0.05),
+    GT_INTERNAL_FEATURE_REAL("dune_spacing", GT_CFG_FEATURE_DUNE_SPACING,
+        "cells from one dune's crest to the next", "Dunes", 1.0, 12.0,
+        0.1),
+    // hollows
+    GT_INTERNAL_FEATURE_COUNT("craters", GT_CFG_FEATURE_CRATERS,
+        "craters in an area, or auto", "Craters"),
+    GT_INTERNAL_FEATURE_REAL("crater_radius", GT_CFG_FEATURE_CRATER_RADIUS,
+        "a crater's radius, in cells", "Craters", 0.5, 30.0, 0.1),
+    GT_INTERNAL_FEATURE_REAL("crater_depth", GT_CFG_FEATURE_CRATER_DEPTH,
+        "how deep a crater sinks", "Craters", 0.0, 30.0, 0.1),
+    { GT_OPTION_ENV_REAL_KNOB("crater_lakes", GT_CFG_FEATURE_CRATER_LAKES,
+          "the chance a crater holds a lake"),
+      GT_META_REAL("Craters", 0.0, 1.0, 0.01, GT_HINT_FRACTION) },
+    // water and ice
+    GT_INTERNAL_FEATURE_COUNT("lakes", GT_CFG_FEATURE_LAKES,
+        "lakes in an area, or auto", "Lakes"),
+    GT_INTERNAL_FEATURE_REAL("lake_radius", GT_CFG_FEATURE_LAKE_RADIUS,
+        "a lake's radius, in cells", "Lakes", 0.5, 30.0, 0.1),
+    GT_INTERNAL_FEATURE_REAL("lake_depth", GT_CFG_FEATURE_LAKE_DEPTH,
+        "how deep a lake's bed lies below its shore", "Lakes", 0.1, 20.0,
+        0.05),
+    GT_INTERNAL_FEATURE_COUNT("ponds", GT_CFG_FEATURE_PONDS,
+        "ponds in an area, or auto", "Ponds"),
+    GT_INTERNAL_FEATURE_REAL("pond_radius", GT_CFG_FEATURE_POND_RADIUS,
+        "a pond's radius, in cells", "Ponds", 0.3, 6.0, 0.05),
+    GT_INTERNAL_FEATURE_REAL("pond_depth", GT_CFG_FEATURE_POND_DEPTH,
+        "how deep a pond is", "Ponds", 0.05, 6.0, 0.05),
+    GT_INTERNAL_FEATURE_COUNT("marshes", GT_CFG_FEATURE_MARSHES,
+        "marshes in an area, or auto: wet ground and reeds", "Marshes"),
+    GT_INTERNAL_FEATURE_REAL("marsh_radius", GT_CFG_FEATURE_MARSH_RADIUS,
+        "a marsh's radius, in cells", "Marshes", 0.5, 30.0, 0.1),
+    { GT_OPTION_ENV_REAL_KNOB("marsh_wet", GT_CFG_FEATURE_MARSH_WET,
+          "the share of a marsh standing in water"),
+      GT_META_REAL("Marshes", 0.0, 1.0, 0.01, GT_HINT_FRACTION) },
+    GT_INTERNAL_FEATURE_COUNT("islands", GT_CFG_FEATURE_ISLANDS,
+        "islands off an area's coast, or auto", "Islands"),
+    GT_INTERNAL_FEATURE_REAL("island_radius", GT_CFG_FEATURE_ISLAND_RADIUS,
+        "an island's radius, in cells", "Islands", 0.5, 20.0, 0.1),
+    GT_INTERNAL_FEATURE_COUNT("glaciers", GT_CFG_FEATURE_GLACIERS,
+        "glaciers in an area, or auto: ice flowing from high ground",
+        "Glaciers"),
+    GT_INTERNAL_FEATURE_REAL("glacier_width", GT_CFG_FEATURE_GLACIER_WIDTH,
+        "a glacier's half-width, in cells", "Glaciers", 0.5, 10.0, 0.1),
+    GT_INTERNAL_FEATURE_LENGTH("glacier_length",
+        GT_CFG_FEATURE_GLACIER_LENGTH,
+        "how far a glacier flows, in cells", "Glaciers", 200),
+    { D_OPTION_ENV_BOOL_KNOB("melt", GT_CFG_FEATURE_MELT,
+          "a river leaves a glacier's foot"),
+      GT_META("Glaciers", GT_HINT_NONE) },
+    GT_INTERNAL_FEATURE_COUNT("rivers", GT_CFG_FEATURE_RIVERS,
+        "rivers rising in an area, or auto", "Rivers"),
+    GT_INTERNAL_FEATURE_LENGTH("river_length", GT_CFG_FEATURE_RIVER_LENGTH,
+        "the most cells a river runs", "Rivers", 2000),
+    GT_INTERNAL_FEATURE_REAL("river_depth", GT_CFG_FEATURE_RIVER_DEPTH,
+        "how far a river's bed lies below its banks", "Rivers", 0.05, 5.0,
+        0.05),
+    { GT_OPTION_ENV_REAL_KNOB("meander", GT_CFG_FEATURE_MEANDER,
+          "how much a river wanders from the steepest way down"),
+      GT_META_REAL("Rivers", 0.0, 1.0, 0.01, GT_HINT_FRACTION) },
+    { GT_OPTION_ENV_REAL_KNOB("falls", GT_CFG_FEATURE_FALLS,
+          "the drop that makes a waterfall"),
+      GT_META_REAL("Rivers", 0.1, 20.0, 0.05, GT_HINT_NONE) },
+    { D_OPTION_ENV_BOOL_KNOB("river_lakes", GT_CFG_FEATURE_RIVER_LAKES,
+          "a river ending in a hollow fills it as a lake"),
+      GT_META("Rivers", GT_HINT_NONE) }
+};
+GT_INTERNAL_ROWS_CHECK(GT_FEATURE_TABLE, GT_FEATURE_ROWS);
+
+
+//==============================================================================
 // 7.  THE DJINS
 //==============================================================================
 
-// The ten djins, what each is made over, and the biome djin's script: all
+// The twelve djins, what each is made over, and the biome djin's script: all
 // that this file kept at file scope. It is one block for each state of the
 // djins (djin.h, gt_djin_state), made when the djins are registered in it.
 D_OPTION_ENV_DECLARE(gt_internal_world_storage, GT_CFG_DJIN_BINDINGS,
@@ -922,6 +1253,10 @@ D_OPTION_ENV_DECLARE(gt_internal_route_storage, GT_CFG_DJIN_BINDINGS,
                      GT_ROUTE_ROWS, GT_CFG_DJIN_TEXT);
 D_OPTION_ENV_DECLARE(gt_internal_cosmos_storage, GT_CFG_DJIN_BINDINGS,
                      GT_COSMOS_ROWS, GT_CFG_DJIN_TEXT);
+D_OPTION_ENV_DECLARE(gt_internal_path_storage, GT_CFG_DJIN_BINDINGS,
+                     GT_PATH_ROWS, GT_CFG_DJIN_TEXT);
+D_OPTION_ENV_DECLARE(gt_internal_feature_storage, GT_CFG_DJIN_BINDINGS,
+                     GT_FEATURE_ROWS, GT_CFG_DJIN_TEXT);
 
 struct gt_internal_djins
 {
@@ -935,6 +1270,8 @@ struct gt_internal_djins
     struct gt_internal_decor_storage decor;
     struct gt_internal_route_storage route;
     struct gt_internal_cosmos_storage cosmos;
+    struct gt_internal_path_storage path;
+    struct gt_internal_feature_storage feature;
     struct gt_djin djin[GT_DJINS];
     char           biome_program[GT_INTERNAL_BIOME_PROGRAM];
 };
@@ -1010,6 +1347,8 @@ gt_register_in(struct gt_djin_state*          _state,
     D_OPTION_ENV_VIEW(&d->djin[GT_DJIN_DECOR].frame, d->decor);
     D_OPTION_ENV_VIEW(&d->djin[GT_DJIN_ROUTE].frame, d->route);
     D_OPTION_ENV_VIEW(&d->djin[GT_DJIN_COSMOS].frame, d->cosmos);
+    D_OPTION_ENV_VIEW(&d->djin[GT_DJIN_PATH].frame, d->path);
+    D_OPTION_ENV_VIEW(&d->djin[GT_DJIN_FEATURE].frame, d->feature);
 
     gt_internal_djin_describe(&d->djin[GT_DJIN_WORLD], "world", "World",
         "what runs, and the seed every stage draws from",
@@ -1044,6 +1383,16 @@ gt_register_in(struct gt_djin_state*          _state,
         "the land wrapped onto worlds: a planet and its moons, a star "
         "system, or many; orbits, scenery, landings",
         GT_COSMOS_TABLE, GT_COSMOS_ROWS, GT_STAGE_WORLD,
+        GT_SCOPING_INSTANCES);
+    gt_internal_djin_describe(&d->djin[GT_DJIN_PATH], "path", "Paths",
+        "how linear the course is: trails where every hex borders the "
+        "next, side paths, cross paths, and how a site's own hexes lie",
+        GT_PATH_TABLE, GT_PATH_ROWS, GT_STAGE_WORLD, GT_SCOPING_INSTANCES);
+    gt_internal_djin_describe(&d->djin[GT_DJIN_FEATURE], "feature", "Features",
+        "the wilds' landforms: valleys, ridges, canyons, mesas, buttes, "
+        "plateaus, hills, peaks, volcanoes, dunes, craters, lakes, ponds, "
+        "marshes, islands, glaciers and rivers",
+        GT_FEATURE_TABLE, GT_FEATURE_ROWS, GT_STAGE_WORLD,
         GT_SCOPING_INSTANCES);
 
     d->djin[GT_DJIN_BIOME].scope_names = GT_BIOME_NAMES;
@@ -1104,4 +1453,11 @@ gt_biome_built(int32_t _biome)
 {
     return ( (_biome < 0) ||
              (_biome >= GT_BIOMES) ) ? 0 : GT_BIOME_BUILT[_biome];
+}
+
+const char*
+gt_feature_kind_name(int32_t _kind)
+{
+    return ( (_kind < 0) ||
+             (_kind >= GT_FK_KINDS) ) ? NULL : GT_FEATURE_KIND_NAMES[_kind];
 }

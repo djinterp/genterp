@@ -358,7 +358,7 @@ test_djins(void)
     clear_all();
 
     // registered, their defaults the knobs
-    CHECK(gt_djin_count() == 10u);
+    CHECK(gt_djin_count() == 12u);
     CHECK(real_of(GT_DJIN_TERRAIN, GT_TERRAIN_SIGMA, NULL, 0u) ==
           GT_CFG_TERRAIN_SIGMA);
     CHECK(strcmp(T->rows[GT_TERRAIN_SIGMA].var.knob,
@@ -542,12 +542,16 @@ test_worlds(void)
     CHECK(gt_world_generate(&g_world) == GT_OK);
     CHECK(g_world.props.count == 0u);
 
+    // no sea: lakes and rivers are the features'
     uint32_t water = 0u;
 
     for (uint32_t i = 0u; i < g_world.cells.count; ++i)
     {
-        water += (((const struct gt_cell*)gt_vec_at(&g_world.cells, i))->flags &
-                  GT_CELL_WATER) ? 1u : 0u;
+        const uint32_t f = ((const struct gt_cell*)gt_vec_at(&g_world.cells,
+                                                             i))->flags;
+
+        water += ( (f & GT_CELL_WATER) &&
+                   !(f & (GT_CELL_LAKE | GT_CELL_RIVER)) ) ? 1u : 0u;
     }
 
     CHECK(water == 0u);
@@ -854,11 +858,702 @@ test_console(void)
     CHECK(says(&con, "instances checkpoint", GT_CONSOLE_OK,
                "linear_checkpoint"));
     CHECK(says(&con, "djins", GT_CONSOLE_OK, "terrain"));
-    CHECK(says(&con, "reset", GT_CONSOLE_OK, "10 djins"));
+    CHECK(says(&con, "reset", GT_CONSOLE_OK, "12 djins"));
     CHECK(says(&con, "settings water", GT_CONSOLE_OK, "water.kind = island"));
     CHECK(says(&con, "frobnicate", GT_CONSOLE_UNKNOWN, NULL));
     CHECK(says(&con, "set nope.x=1", GT_CONSOLE_FAILED, "no setting"));
     CHECK(says(&con, "help set", GT_CONSOLE_OK, "djin.variable"));
+
+    clear_all();
+
+    return;
+}
+
+
+//==============================================================================
+// 5a. PATHS
+//==============================================================================
+
+// whether two hexes touch
+static int
+touching(const int32_t* _a,
+         const int32_t* _b)
+{
+    return gt_hex_distance(_a[0], _a[1], _b[0], _b[1]) == 1;
+}
+
+static const int32_t*
+slot_hex(int32_t _place,
+         int32_t _slot)
+{
+    const struct gt_place* p = (const struct gt_place*)gt_vec_at(
+                                   &g_world.places, (uint32_t)_place);
+
+    return (const int32_t*)gt_vec_at(&g_world.slot_hexes,
+                                     (uint32_t)(p->first_slot + _slot));
+}
+
+// whether a hex is one of a place's
+static int
+in_footprint(int32_t        _place,
+             const int32_t* _h)
+{
+    const struct gt_place* p = (const struct gt_place*)gt_vec_at(
+                                   &g_world.places, (uint32_t)_place);
+
+    for (int32_t k = 0; k < p->slot_count; ++k)
+    {
+        const int32_t* s = slot_hex(_place, k);
+
+        if ( (s[0] == _h[0]) &&
+             (s[1] == _h[1]) )
+        {
+            return 1;
+        }
+    }
+
+    return 0;
+}
+
+// every trail a chain from the footprint it leaves to the one it reaches
+static int
+trails_chained(void)
+{
+    for (uint32_t t = 0u; t < g_world.trails.count; ++t)
+    {
+        const struct gt_trail* tr = (const struct gt_trail*)gt_vec_at(
+                                        &g_world.trails, t);
+        const int32_t from[2] = { tr->from_q, tr->from_r };
+        const int32_t to[2]   = { tr->to_q, tr->to_r };
+
+        if ( (tr->from >= 0) &&
+             !in_footprint(tr->from, from) &&
+             (tr->kind != GT_TRAIL_SPUR) )
+        {
+            return 0;
+        }
+
+        if ( (tr->to >= 0) &&
+             !in_footprint(tr->to, to) )
+        {
+            return 0;
+        }
+
+        if (tr->hex_count == 0)
+        {
+            if ( (tr->to >= 0) &&
+                 !touching(from, to) )
+            {
+                return 0;
+            }
+
+            continue;
+        }
+
+        const int32_t* first = (const int32_t*)gt_vec_at(
+                                   &g_world.trail_hexes,
+                                   (uint32_t)tr->first_hex);
+        const int32_t* last  = (const int32_t*)gt_vec_at(
+                                   &g_world.trail_hexes,
+                                   (uint32_t)(tr->first_hex +
+                                              tr->hex_count - 1));
+
+        if ( !touching(from, first) ||
+             ( (tr->to >= 0) &&
+               !touching(last, to) ) )
+        {
+            return 0;
+        }
+
+        for (int32_t i = 0; i + 1 < tr->hex_count; ++i)
+        {
+            if (!touching((const int32_t*)gt_vec_at(
+                              &g_world.trail_hexes,
+                              (uint32_t)(tr->first_hex + i)),
+                          (const int32_t*)gt_vec_at(
+                              &g_world.trail_hexes,
+                              (uint32_t)(tr->first_hex + i + 1))))
+            {
+                return 0;
+            }
+        }
+    }
+
+    return 1;
+}
+
+// how many trails of a kind
+static uint32_t
+trails_of(int32_t _kind)
+{
+    uint32_t n = 0u;
+
+    for (uint32_t t = 0u; t < g_world.trails.count; ++t)
+    {
+        n += (((const struct gt_trail*)gt_vec_at(&g_world.trails, t))->kind ==
+              _kind) ? 1u : 0u;
+    }
+
+    return n;
+}
+
+// whether every hex the layout planned -- footprints and trails -- is
+// reached from the first by steps between touching hexes
+static int
+plan_connected(void)
+{
+    const uint32_t    ns = g_world.slot_hexes.count;
+    const uint32_t    n  = ns + g_world.trail_hexes.count;
+    int32_t*          q  = (int32_t*)malloc(sizeof(int32_t) * (n + 1u) * 3u);
+    struct gt_hex_map at;
+    uint32_t          reached = 0u;
+
+    if ( (q == NULL) ||
+         (gt_hex_map_init(&at, n * 2u + 16u) != GT_OK) )
+    {
+        free(q);
+
+        return 0;
+    }
+
+    int32_t* r    = q + n + 1u;
+    int32_t* seen = r + n + 1u;
+
+    for (uint32_t i = 0u; i < n; ++i)
+    {
+        const int32_t* h = (i < ns) ? (const int32_t*)gt_vec_at(
+                                          &g_world.slot_hexes, i)
+                                    : (const int32_t*)gt_vec_at(
+                                          &g_world.trail_hexes, i - ns);
+
+        q[i]    = h[0];
+        r[i]    = h[1];
+        seen[i] = 0;
+        gt_hex_map_put(&at, h[0], h[1], (int32_t)i);
+    }
+
+    // breadth first from the first hex, through the queue in seen order
+    int32_t* queue = (int32_t*)malloc(sizeof(int32_t) * (n + 1u));
+    uint32_t head  = 0u;
+    uint32_t tail  = 0u;
+
+    if ( (queue != NULL) &&
+         (n > 0u) )
+    {
+        queue[tail++] = 0;
+        seen[0]       = 1;
+
+        while (head < tail)
+        {
+            const int32_t i = queue[head++];
+
+            ++reached;
+
+            for (int32_t d = 0; d < 6; ++d)
+            {
+                const int32_t j = gt_hex_map_get(
+                                      &at, q[i] + GT_HEX_DIRECTIONS[d][0],
+                                      r[i] + GT_HEX_DIRECTIONS[d][1]);
+
+                if ( (j >= 0) &&
+                     !seen[j] )
+                {
+                    seen[j]       = 1;
+                    queue[tail++] = j;
+                }
+            }
+        }
+    }
+
+    // a hex listed twice (a junction) counts once
+    uint32_t distinct = 0u;
+
+    for (uint32_t i = 0u; i < n; ++i)
+    {
+        distinct += (gt_hex_map_get(&at, q[i], r[i]) == (int32_t)i) ? 1u : 0u;
+    }
+
+    free(queue);
+    free(q);
+    gt_hex_map_free(&at);
+
+    return reached == distinct;
+}
+
+// whether every footprint of more than one hex that a chain shape makes is
+// one: each slot beside the next
+static int
+footprints_chained(void)
+{
+    for (uint32_t p = 0u; p < g_world.places.count; ++p)
+    {
+        const struct gt_place* pl = (const struct gt_place*)gt_vec_at(
+                                        &g_world.places, p);
+
+        if (pl->gate)
+        {
+            continue;
+        }
+
+        for (int32_t k = 0; k + 1 < pl->slot_count; ++k)
+        {
+            if (!touching(slot_hex((int32_t)p, k),
+                          slot_hex((int32_t)p, k + 1)))
+            {
+                return 0;
+            }
+        }
+    }
+
+    return 1;
+}
+
+static void
+test_paths(void)
+{
+    clear_all();
+    CHECK(gt_world_generate(&g_world) == GT_OK);
+
+    // any layout: footprints are planned, a slot a hex
+    CHECK(g_world.slot_hexes.count == g_world.slots.count);
+    CHECK(g_world.trails.count == 0u);
+    CHECK( (place_named("counting")->q == slot_hex(
+                                              g_world.place_of[
+                                                  vertex_named("counting")],
+                                              0)[0]) );
+
+    // coils: the hexagon as one chain
+    CHECK(put("path.footprint=coil", D_OPTION_ENV_SOURCE_OVERRIDE));
+    CHECK(gt_world_generate(&g_world) == GT_OK);
+    CHECK(footprints_chained());
+
+    // lines in a layered layout: chains too, with room kept for them
+    CHECK(put("path.footprint=line", D_OPTION_ENV_SOURCE_OVERRIDE));
+    CHECK(gt_world_generate(&g_world) == GT_OK);
+    CHECK(footprints_chained());
+    CHECK(place_named("counting")->slot_count == 7);
+
+    // the sketch: one chain, every hex beside the next
+    clear_all();
+    CHECK(put("layout.kind=trail", D_OPTION_ENV_SOURCE_OVERRIDE));
+    CHECK(put("path.footprint=trail", D_OPTION_ENV_SOURCE_OVERRIDE));
+    CHECK(put("path.gap=0", D_OPTION_ENV_SOURCE_OVERRIDE));
+    CHECK(put("path.linearity=1", D_OPTION_ENV_SOURCE_OVERRIDE));
+    CHECK(put("path.cross=none", D_OPTION_ENV_SOURCE_OVERRIDE));
+    CHECK(gt_world_generate(&g_world) == GT_OK);
+    CHECK(g_world.trails.count == g_world.places.count - 1u);
+    CHECK(trails_of(GT_TRAIL_TRUNK) == g_world.places.count - 1u);
+    CHECK(footprints_chained());
+    CHECK(trails_chained());
+    CHECK(plan_connected());
+
+    // footprints are plazas; trails are trails
+    uint32_t plazas = 0u;
+
+    for (uint32_t i = 0u; i < g_world.slots.count; ++i)
+    {
+        const int32_t c = ((const int32_t*)g_world.slots.data)[i];
+
+        plazas += ( (c >= 0) &&
+                    (((const struct gt_cell*)gt_vec_at(
+                          &g_world.cells, (uint32_t)c))->flags &
+                     GT_CELL_PLAZA) ) ? 1u : 0u;
+    }
+
+    CHECK(plazas == g_world.slots.count);
+
+    const uint32_t sketch = g_world.hash;
+
+    CHECK(gt_world_generate(&g_world) == GT_OK);
+    CHECK(g_world.hash == sketch);
+
+    // a place forced down a side path
+    CHECK(put("path.negatives.branch=side", D_OPTION_ENV_SOURCE_OVERRIDE));
+    CHECK(gt_world_generate(&g_world) == GT_OK);
+    CHECK(trails_of(GT_TRAIL_SIDE) >= 1u);
+    CHECK(trails_chained());
+
+    // the defaults: gaps of trail, forks, cross paths, junctions
+    clear_all();
+    CHECK(put("layout.kind=trail", D_OPTION_ENV_SOURCE_OVERRIDE));
+    CHECK(gt_world_generate(&g_world) == GT_OK);
+    CHECK(trails_chained());
+    CHECK(plan_connected());
+    CHECK(trails_of(GT_TRAIL_CROSS) >= 1u);
+
+    uint32_t trail_cells = 0u;
+    int      apart       = 1;
+
+    for (uint32_t i = 0u; i < g_world.cells.count; ++i)
+    {
+        const struct gt_cell* c = (const struct gt_cell*)gt_vec_at(
+                                      &g_world.cells, i);
+
+        trail_cells += (c->flags & GT_CELL_TRAIL) ? 1u : 0u;
+        apart        = apart && ( !(c->flags & GT_CELL_TRAIL) ||
+                                  !(c->flags & GT_CELL_PLAZA) );
+    }
+
+    CHECK(trail_cells > 0u);
+    CHECK(apart);
+
+    // every edge between places has a road, along its trail
+    uint32_t edges = 0u;
+
+    for (uint32_t e = 0u; e < gt_graph_edge_count(&g_world.graph); ++e)
+    {
+        const struct gt_edge* edge = gt_graph_edge(&g_world.graph, (int32_t)e);
+
+        edges += ( (g_world.place_of[edge->from] >= 0) &&
+                   (g_world.place_of[edge->to] >= 0) ) ? 1u : 0u;
+    }
+
+    CHECK(g_world.roads.count == edges);
+
+    // linear: no side paths; branching: some
+    CHECK(put("path.linearity=1", D_OPTION_ENV_SOURCE_OVERRIDE));
+    CHECK(gt_world_generate(&g_world) == GT_OK);
+    CHECK(trails_of(GT_TRAIL_SIDE) == 0u);
+    CHECK(put("path.linearity=0", D_OPTION_ENV_SOURCE_OVERRIDE));
+    CHECK(gt_world_generate(&g_world) == GT_OK);
+    CHECK(trails_of(GT_TRAIL_SIDE) >= 3u);
+    CHECK(trails_chained());
+    CHECK(plan_connected());
+
+    // loops and spurs
+    CHECK(put("path.shortcuts=2", D_OPTION_ENV_SOURCE_OVERRIDE));
+    CHECK(put("path.spurs=3", D_OPTION_ENV_SOURCE_OVERRIDE));
+    CHECK(gt_world_generate(&g_world) == GT_OK);
+    CHECK(trails_of(GT_TRAIL_SHORTCUT) == 2u);
+    CHECK(trails_of(GT_TRAIL_SPUR) == 3u);
+    CHECK(trails_chained());
+
+    // a site's own edges make a branch: its hexes touch, each its parent's
+    CHECK(put("path.footprint=branch", D_OPTION_ENV_SOURCE_OVERRIDE));
+    CHECK(gt_world_generate(&g_world) == GT_OK);
+    CHECK(trails_chained());
+
+    {
+        // linear/strategies' siblings: twostep beside onestep, bothsides
+        // and fractions both beside twostep
+        const int32_t          p  = g_world.place_of[vertex_named("linear")];
+        const struct gt_place* pl = (const struct gt_place*)gt_vec_at(
+                                        &g_world.places, (uint32_t)p);
+        int                    together = 1;
+
+        for (int32_t k = 1; k < pl->slot_count; ++k)
+        {
+            int beside = 0;
+
+            for (int32_t j = 0; (j < k) && !beside; ++j)
+            {
+                beside = touching(slot_hex(p, k), slot_hex(p, j));
+            }
+
+            together = together && beside;
+        }
+
+        CHECK(together);
+    }
+
+    // a cross path that keeps around its crossings still arrives
+    CHECK(put("path.crossing=around", D_OPTION_ENV_SOURCE_OVERRIDE));
+    CHECK(put("path.cross=trail", D_OPTION_ENV_SOURCE_OVERRIDE));
+    CHECK(gt_world_generate(&g_world) == GT_OK);
+    CHECK(trails_chained());
+
+    // pinned, the place stands where it is told, joined by a trail
+    {
+        static const int32_t AT[2] = { 30, -30 };
+
+        CHECK(put("layout.negatives.at=30,-30",
+                  D_OPTION_ENV_SOURCE_OVERRIDE));
+        CHECK(gt_world_generate(&g_world) == GT_OK);
+        CHECK(trails_chained());
+        CHECK(in_footprint(g_world.place_of[vertex_named("negatives")], AT));
+    }
+
+    clear_all();
+
+    return;
+}
+
+
+//==============================================================================
+// 5b. FEATURES
+//==============================================================================
+
+static const struct gt_cell*
+cell_of(int32_t _c)
+{
+    return (const struct gt_cell*)gt_vec_at(&g_world.cells, (uint32_t)_c);
+}
+
+static float
+level_of(int32_t _c)
+{
+    return ((const float*)g_world.levels.data)[_c];
+}
+
+static uint32_t
+features_of(int32_t _kind)
+{
+    uint32_t n = 0u;
+
+    for (uint32_t f = 0u; f < g_world.features.count; ++f)
+    {
+        n += (((const struct gt_feature*)gt_vec_at(&g_world.features,
+                                                    f))->kind == _kind)
+                 ? 1u : 0u;
+    }
+
+    return n;
+}
+
+static uint32_t
+cells_flagged(uint32_t _flags)
+{
+    uint32_t n = 0u;
+
+    for (uint32_t i = 0u; i < g_world.cells.count; ++i)
+    {
+        n += (cell_of((int32_t)i)->flags & _flags) ? 1u : 0u;
+    }
+
+    return n;
+}
+
+// whether the water and the course hold: water at or above its floor, dry
+// ground at its own height, no feature on a footprint, a trail only under
+// a bridge, a lake held by its shores, a river never climbing
+static int
+waters_hold(void)
+{
+    for (uint32_t i = 0u; i < g_world.cells.count; ++i)
+    {
+        const struct gt_cell* c     = cell_of((int32_t)i);
+        const float           level = level_of((int32_t)i);
+        const int32_t         f     = ((const int32_t*)
+                                           g_world.cell_features.data)[i];
+
+        if ( (c->flags & GT_CELL_WATER) &&
+             (level < c->height - 1e-4f) )
+        {
+            printf("  water below its floor: cell %u\n", (unsigned)i);
+            return 0;
+        }
+
+        if ( !(c->flags & (GT_CELL_WATER | GT_CELL_LAVA | GT_CELL_BRIDGE)) &&
+             (level != c->height) )
+        {
+            printf("  dry cell %u's level %g is not its height %g (%x)\n",
+                   (unsigned)i, (double)level, (double)c->height,
+                   (unsigned)c->flags);
+            return 0;
+        }
+
+        if ( (f >= 0) &&
+             (c->flags & GT_CELL_PLAZA) )
+        {
+            printf("  a feature on footprint cell %u\n", (unsigned)i);
+            return 0;
+        }
+
+        if ( (c->flags & GT_CELL_BRIDGE) &&
+             (c->flags & GT_CELL_RIVER) &&
+             (c->flags & GT_CELL_TRAIL) &&
+             (level > c->height - 0.4f) )
+        {
+            printf("  a bridge's deck in the water: cell %u\n", (unsigned)i);
+            return 0;
+        }
+
+        if (c->flags & GT_CELL_LAKE)
+        {
+            for (int32_t d = 0; d < 6; ++d)
+            {
+                const int32_t j = gt_world_cell_at(
+                                      &g_world, c->q + GT_HEX_DIRECTIONS[d][0],
+                                      c->r + GT_HEX_DIRECTIONS[d][1]);
+
+                if ( (j >= 0) &&
+                     !(cell_of(j)->flags & (GT_CELL_WATER | GT_CELL_LAVA)) &&
+                     (cell_of(j)->height < level - 0.13f) )
+                {
+                    printf("  lake cell %u spills to %d (%g < %g, %x)\n",
+                           (unsigned)i, (int)j, (double)cell_of(j)->height,
+                           (double)level, (unsigned)cell_of(j)->flags);
+                    return 0;
+                }
+            }
+        }
+    }
+
+    for (uint32_t f = 0u; f < g_world.features.count; ++f)
+    {
+        const struct gt_feature* ft = (const struct gt_feature*)gt_vec_at(
+                                          &g_world.features, f);
+        float                    last = 1e30f;
+
+        if (ft->kind != GT_FK_RIVER)
+        {
+            continue;
+        }
+
+        for (int32_t k = 0; k < ft->cell_count; ++k)
+        {
+            const int32_t c = ((const int32_t*)g_world.feature_cells.data)
+                                  [ft->first_cell + k];
+
+            if (!(cell_of(c)->flags & GT_CELL_RIVER))
+            {
+                continue;
+            }
+
+            if (level_of(c) > last + 1e-4f)
+            {
+                printf("  river %u climbs at cell %d: %g after %g (hash %08x)"
+                       "\n", (unsigned)f, (int)c, (double)level_of(c),
+                       (double)last, (unsigned)g_world.hash);
+
+                for (int32_t m = 0; m < ft->cell_count; ++m)
+                {
+                    const int32_t x = ((const int32_t*)
+                                           g_world.feature_cells.data)
+                                          [ft->first_cell + m];
+
+                    printf("    %d (%d,%d) %x h %g level %g\n", (int)x,
+                           (int)cell_of(x)->q, (int)cell_of(x)->r,
+                           (unsigned)cell_of(x)->flags,
+                           (double)cell_of(x)->height, (double)level_of(x));
+                }
+
+                return 0;
+            }
+
+            last = level_of(c);
+        }
+    }
+
+    return 1;
+}
+
+static void
+test_features(void)
+{
+    char name[96];
+
+    clear_all();
+    CHECK(gt_world_generate(&g_world) == GT_OK);
+    CHECK(g_world.features.count > 0u);
+    CHECK(g_world.levels.count == g_world.cells.count);
+    CHECK(g_world.cell_features.count == g_world.cells.count);
+    CHECK(waters_hold());
+    CHECK(gt_world_feature_name(&g_world, 0, name, sizeof(name)) > 3u);
+    CHECK(strcmp(gt_feature_kind_name(GT_FK_GLACIER), "glacier") == 0);
+
+    // the course's own ground is the same with or without the wilds
+    const uint32_t nslots = g_world.slots.count;
+    float*         before = (float*)malloc(sizeof(float) * (nslots + 1u));
+
+    for (uint32_t i = 0u; i < nslots; ++i)
+    {
+        const int32_t c = ((const int32_t*)g_world.slots.data)[i];
+
+        before[i] = (c >= 0) ? cell_of(c)->height : 0.0f;
+    }
+
+    CHECK(put("world.stages=-feature", D_OPTION_ENV_SOURCE_OVERRIDE));
+    CHECK(gt_world_generate(&g_world) == GT_OK);
+    CHECK(g_world.features.count == 0u);
+    CHECK(cells_flagged(GT_CELL_RIVER | GT_CELL_LAKE | GT_CELL_ICE) == 0u);
+
+    int same = (g_world.slots.count == nslots);
+
+    for (uint32_t i = 0u; same && (i < nslots); ++i)
+    {
+        const int32_t c = ((const int32_t*)g_world.slots.data)[i];
+
+        same = (c < 0) || (cell_of(c)->height == before[i]);
+    }
+
+    CHECK(same);
+    free(before);
+
+    // each kind, asked for by count in every area
+    static const char* const ASK[] =
+    {
+        "feature.valleys=1", "feature.ridges=1", "feature.canyons=1",
+        "feature.mesas=1", "feature.buttes=1", "feature.plateaus=1",
+        "feature.hills=2", "feature.peaks=1", "feature.volcanoes=1",
+        "feature.dunes=1", "feature.craters=2", "feature.lakes=2",
+        "feature.ponds=2", "feature.marshes=1", "feature.glaciers=1",
+        "feature.rivers=3"
+    };
+
+    clear_all();
+    CHECK(put("feature.density=0", D_OPTION_ENV_SOURCE_OVERRIDE));
+    CHECK(gt_world_generate(&g_world) == GT_OK);
+    CHECK(g_world.features.count == 0u);
+
+    for (size_t k = 0u; k < sizeof(ASK) / sizeof(ASK[0]); ++k)
+    {
+        CHECK(put(ASK[k], D_OPTION_ENV_SOURCE_OVERRIDE));
+    }
+
+    CHECK(put("water.kind=none", D_OPTION_ENV_SOURCE_OVERRIDE));
+    CHECK(gt_world_generate(&g_world) == GT_OK);
+
+    for (int32_t kind = 0; kind < GT_FK_KINDS; ++kind)
+    {
+        if (kind == GT_FK_ISLAND)
+        {
+            continue;
+        }
+
+        if (features_of(kind) == 0u)
+        {
+            printf("  no %s made\n", gt_feature_kind_name(kind));
+        }
+
+        CHECK(features_of(kind) > 0u);
+    }
+
+    CHECK(cells_flagged(GT_CELL_RIVER) > 0u);
+    CHECK(cells_flagged(GT_CELL_LAKE) > 0u);
+    CHECK(cells_flagged(GT_CELL_ICE) > 0u);
+    CHECK(cells_flagged(GT_CELL_MARSH) > 0u);
+    CHECK(cells_flagged(GT_CELL_LAVA) > 0u);
+    CHECK(waters_hold());
+
+    const uint32_t many = g_world.hash;
+
+    CHECK(gt_world_generate(&g_world) == GT_OK);
+    CHECK(g_world.hash == many);
+
+    // a feature's own seed moves them; the course stays
+    CHECK(put("feature.seed=99", D_OPTION_ENV_SOURCE_OVERRIDE));
+    CHECK(gt_world_generate(&g_world) == GT_OK);
+    CHECK(g_world.hash != many);
+    CHECK(waters_hold());
+
+    // islands off a coast
+    clear_all();
+    CHECK(put("feature.islands=2", D_OPTION_ENV_SOURCE_OVERRIDE));
+    CHECK(gt_world_generate(&g_world) == GT_OK);
+    CHECK(features_of(GT_FK_ISLAND) > 0u);
+
+    // on a trail: rivers pass under bridges
+    clear_all();
+    CHECK(put("layout.kind=trail", D_OPTION_ENV_SOURCE_OVERRIDE));
+    CHECK(put("feature.rivers=4", D_OPTION_ENV_SOURCE_OVERRIDE));
+    CHECK(gt_world_generate(&g_world) == GT_OK);
+    CHECK(waters_hold());
+
+    // ridges along the areas' borders
+    CHECK(put("feature.ridge_borders=true", D_OPTION_ENV_SOURCE_OVERRIDE));
+    CHECK(gt_world_generate(&g_world) == GT_OK);
+    CHECK(features_of(GT_FK_RIDGE) > 0u);
 
     clear_all();
 
@@ -945,8 +1640,8 @@ test_carry(void)
 // one pinned world: the console lines that set it, and its hash
 struct pin
 {
-    const char* lines[4];
-    uint32_t    hash;  // version 1's, in 32 bits: what every pin has been
+    const char* lines[6];
+    uint32_t    hash;  // the world's own, in 32 bits: what every pin has been
     uint64_t    wide;  // the same feed's value in 64 bits
 };
 
@@ -991,7 +1686,7 @@ bytes_hash(const struct gt_world* _world,
         struct dj_hash lists;
 
         d_hash_start(&lists);
-        gt_world_hash_version1(_world, &lists);
+        gt_world_hash_records(_world, &lists);
         *_wide = d_hash_value64(&lists);
 
         return _world->hash;
@@ -1006,9 +1701,10 @@ bytes_hash(const struct gt_world* _world,
         bytes_fnv(&hash, &wide, &c, sizeof(c));
     }
 
-    for (int32_t t = GT_WORLD_TABLE_PLACES; t < GT_WORLD_TABLES_HASHED; ++t)
+    for (int32_t h = 1; h < GT_WORLD_TABLES_HASHED; ++h)
     {
-        const struct gt_vec* rows = gt_world_table_rows(_world, t);
+        const struct gt_vec* rows =
+            gt_world_table_rows(_world, gt_world_table_hashed(h));
 
         bytes_fnv(&hash, &wide, rows->data,
                   (size_t)rows->count * rows->element);
@@ -1092,7 +1788,7 @@ test_tables(void)
                            gt_world_table_record(GT_WORLD_TABLE_PROPS),
                            "scale"));
         d_hash_start(&hash);
-        gt_world_hash_version1(&g_world, &hash);
+        gt_world_hash_records(&g_world, &hash);
         CHECK(d_hash_refused(&hash));
         prop->scale = kept;
         CHECK(!gt_world_refusal(&g_world, NULL, NULL, NULL));
@@ -1140,19 +1836,19 @@ test_states(void)
     gt_strbuf_free(&reply);
     CHECK(gt_world_rebuild(&other) == GT_OK);
     CHECK(gt_world_generate(&other) == GT_OK);
-    CHECK(other.hash == 0x9c53bdfau);
+    CHECK(other.hash == 0x2e1c1c3cu);
 
     // the process's own, untouched by it
     CHECK(gt_djin_state_use(NULL) == state);
     clear_all();
     CHECK(gt_world_rebuild(&g_world) == GT_OK);
     CHECK(gt_world_generate(&g_world) == GT_OK);
-    CHECK(g_world.hash == 0x3edd878bu);
+    CHECK(g_world.hash == 0xc715f102u);
 
     // and the second still holds its setting
     (void)gt_djin_state_use(state);
     CHECK(gt_world_generate(&other) == GT_OK);
-    CHECK(other.hash == 0x9c53bdfau);
+    CHECK(other.hash == 0x2e1c1c3cu);
 
     // each world reads its own state, whichever is in use: the second
     // grown while the first's is in use, and the first while the second's
@@ -1162,11 +1858,11 @@ test_states(void)
     CHECK(gt_world_djins(&g_world) != state);
     CHECK(gt_world_rebuild(&other) == GT_OK);
     CHECK(gt_world_generate(&other) == GT_OK);
-    CHECK(other.hash == 0x9c53bdfau);
+    CHECK(other.hash == 0x2e1c1c3cu);
     (void)gt_djin_state_use(state);
     CHECK(gt_world_rebuild(&g_world) == GT_OK);
     CHECK(gt_world_generate(&g_world) == GT_OK);
-    CHECK(g_world.hash == 0x3edd878bu);
+    CHECK(g_world.hash == 0xc715f102u);
 
     // and a console over a world reads that world's state: a setting made
     // through the first's console, with the second's state in use, reaches
@@ -1183,14 +1879,14 @@ test_states(void)
         gt_strbuf_free(&said);
         CHECK(gt_world_rebuild(&g_world) == GT_OK);
         CHECK(gt_world_generate(&g_world) == GT_OK);
-        CHECK(g_world.hash == 0x077a47ebu);
+        CHECK(g_world.hash == 0x702aefaau);
         CHECK(gt_world_generate(&other) == GT_OK);
-        CHECK(other.hash == 0x9c53bdfau);
+        CHECK(other.hash == 0x2e1c1c3cu);
         (void)gt_djin_state_use(NULL);
         clear_all();
         CHECK(gt_world_rebuild(&g_world) == GT_OK);
         CHECK(gt_world_generate(&g_world) == GT_OK);
-        CHECK(g_world.hash == 0x3edd878bu);
+        CHECK(g_world.hash == 0xc715f102u);
         (void)gt_djin_state_use(state);
     }
 
@@ -1201,13 +1897,83 @@ test_states(void)
     // and the process's own is whole after the other is gone
     CHECK(gt_djin_count() == (uint32_t)GT_DJINS);
     CHECK(gt_world_generate(&g_world) == GT_OK);
-    CHECK(g_world.hash == 0x3edd878bu);
+    CHECK(g_world.hash == 0xc715f102u);
 
     return;
 }
 
-// the twelve pinned worlds: the lines that make each, and its hashes
+// the nineteen pinned worlds of 2026-11-13, the world genterp grows today:
+// the lines that make each, and its hashes. The 32-bit values are
+// hexcourse's (tests/pins/pins.json); the 64-bit, the same feed's
 static const struct pin PINS[] =
+{
+    { { NULL },
+      0xc715f102u, UINT64_C(0x86d5a50bb404bf02) },  // defaults
+    { { "set terrain.sigma=4" },
+      0x2e1c1c3cu, UINT64_C(0x8fbff0c6bc27207c) },  // sigma
+    { { "set world.seed=99" },
+      0x702aefaau, UINT64_C(0xe5fa79187712af0a) },  // seed-99
+    { { "set layout.kind=radial" },
+      0x9b0949bau, UINT64_C(0x4d28d1fa3fd72b1a) },  // radial
+    { { "set layout.kind=spiral", "set world.stages=-decor" },
+      0x4e6bb69cu, UINT64_C(0xb47de1f41177bd9c) },  // spiral-no-decor
+    { { "set water.kind=lakes",
+        "set terrain.ladder=\"tundra swamp|savanna mesa alpine\"" },
+      0x12290897u, UINT64_C(0x9fa91c5d12c619b7) },  // lakes-ladder
+    { { "set terrain.algebra.relief=3", "set layout.calculus.at=4,-60" },
+      0x343bb757u, UINT64_C(0x75fdddca8cc3fc37) },  // by-instance
+    { { "set terrain.c3_m40.lift=6", "set water.c10_m10.state=sea" },
+      0xead275d8u, UINT64_C(0xb644b8c51aeff798) },  // by-cell
+    { { "set graph.gate_types=nothing", "set road.kind=straight" },
+      0xdb018944u, UINT64_C(0x1271aa49ecbe0844) },  // gates-straight
+    { { "set cosmos.form=system",
+        "set cosmos.algebra.holder=moon",
+        "set cosmos.geometry.tessellation=voxel" },
+      0x0d3a7525u, UINT64_C(0xb73a5dd26e6ae065) },  // system-moon-voxel
+    { { "set cosmos.form=systems",
+        "set cosmos.group=area",
+        "set cosmos.tessellation=quad" },
+      0x6c4392e6u, UINT64_C(0x3f311112d349be06) },  // systems-area-quad
+    { { "set cosmos.tessellation=points",
+        "set cosmos.resolution=12",
+        "set cosmos.binary=1",
+        "set cosmos.star=blue" },
+      0xf4089dc6u, UINT64_C(0x30d0ccae048db5e6) },  // points-binary-blue
+    { { "set layout.kind=trail" },
+      0x45bc8d0bu, UINT64_C(0x1394ba35b1135feb) },  // trail
+    { { "set layout.kind=trail",
+        "set path.footprint=trail",
+        "set path.gap=0",
+        "set path.linearity=1",
+        "set path.cross=none" },
+      0x4c25d10bu, UINT64_C(0x6c1bf2743cb1fdeb) },  // trail-strict
+    { { "set layout.kind=trail",
+        "set path.linearity=0",
+        "set path.shortcuts=3",
+        "set path.spurs=5",
+        "set path.footprint=branch",
+        "set path.crossing=around" },
+      0xfc037645u, UINT64_C(0x47a9498c83532d05) },  // trail-forks
+    { { "set path.footprint=coil", "set path.operations.footprint=line" },
+      0x7f89226bu, UINT64_C(0x041a4552853716cb) },  // footprints
+    { { "set water.kind=none",
+        "set feature.density=3",
+        "set feature.volcanoes=1",
+        "set feature.glaciers=1",
+        "set feature.canyons=1" },
+      0x8038f180u, UINT64_C(0x739c5c6f24ae7060) },  // wilds
+    { { "set layout.kind=trail",
+        "set feature.rivers=4",
+        "set feature.ridge_borders=true",
+        "set feature.c0_m30.place=lake" },
+      0xb8fbf906u, UINT64_C(0xc064007666547366) },  // trail-rivers
+    { { "set world.stages=-feature" },
+      0xa2ae67eeu, UINT64_C(0xca692994f86d8c0e) },  // no-feature-stage
+};
+
+// the twelve pinned worlds of 2026-11-11, the world the redo began from,
+// grown by the stem `world` with its row `day` at 2026-11-11
+static const struct pin PINS_2026_11_11[] =
 {
     { { NULL, NULL, NULL, NULL },                          0x3edd878bu,
       UINT64_C(0x58de7068b6970beb) },
@@ -1265,7 +2031,7 @@ test_pins(void)
         clear_all();
         gt_console_init(&con, &g_reg, &g_world);
 
-        for (uint32_t l = 0u; (l < 4u) && (PINS[p].lines[l] != NULL); ++l)
+        for (uint32_t l = 0u; (l < 6u) && (PINS[p].lines[l] != NULL); ++l)
         {
             CHECK(says(&con, PINS[p].lines[l], GT_CONSOLE_OK, NULL));
         }
@@ -1288,7 +2054,7 @@ test_pins(void)
             struct dj_hash wide;
 
             d_hash_start(&wide);
-            gt_world_hash_version1(&g_world, &wide);
+            gt_world_hash_records(&g_world, &wide);
             CHECK(d_hash_value32(&wide) == PINS[p].hash);
             CHECK(d_hash_value64(&wide) == PINS[p].wide);
             CHECK(!d_hash_refused(&wide));
@@ -1346,7 +2112,7 @@ test_world_stem(void)
     {
         size_t at = 0u;
 
-        for (int l = 0; (l < 4) && (PINS[p].lines[l] != NULL); ++l)
+        for (int l = 0; (l < 6) && (PINS[p].lines[l] != NULL); ++l)
         {
             const size_t n = strlen(PINS[p].lines[l]);
 
@@ -1370,6 +2136,47 @@ test_world_stem(void)
                    (unsigned)hash32);
         }
     }
+
+    // the world of 2026-11-11, by the row `day`: every one of its twelve
+    // as it always was
+    CHECK(gt_instance_set_choice(world, "day", "2026-11-12") == GT_ERR_ROW);
+    CHECK(gt_instance_set_choice(world, "day", "2026-11-11") == GT_OK);
+    CHECK(((const struct gt_world_stem_rows*)gt_instance_values(world))->day
+          == (int32_t)GT_WORLD_DAY_2026_11_11);
+
+    for (size_t p = 0u;
+         p < sizeof(PINS_2026_11_11) / sizeof(PINS_2026_11_11[0]);
+         ++p)
+    {
+        size_t at = 0u;
+
+        for (int l = 0; (l < 6) && (PINS_2026_11_11[p].lines[l] != NULL); ++l)
+        {
+            const size_t n = strlen(PINS_2026_11_11[p].lines[l]);
+
+            memcpy(lines + at, PINS_2026_11_11[p].lines[l], n);
+            lines[at + n] = '\n';
+            at           += n + 1u;
+        }
+
+        CHECK(gt_instance_give_text(world, "settings", lines, at) == GT_OK);
+        CHECK(gt_context_grow(context) == GT_OK);
+        CHECK(gt_instance_hash(world, &hash32, &hash64) == GT_OK);
+        CHECK(hash32 == PINS_2026_11_11[p].hash);
+        CHECK(hash64 == PINS_2026_11_11[p].wide);
+        CHECK(gt_context_hash(context, &hash32, &hash64) == GT_OK);
+        CHECK(hash32 == PINS_2026_11_11[p].hash);
+        CHECK(hash64 == PINS_2026_11_11[p].wide);
+
+        if (hash32 != PINS_2026_11_11[p].hash)
+        {
+            printf("  pin %u of 2026-11-11 through the stem: %08x\n",
+                   (unsigned)p,
+                   (unsigned)hash32);
+        }
+    }
+
+    CHECK(gt_instance_set_choice(world, "day", "2026-11-13") == GT_OK);
 
     // the defaults again, and the tables against the world's own
     CHECK(gt_instance_give_text(world, "settings", "", 0u) == GT_OK);
@@ -1434,7 +2241,7 @@ test_world_stem(void)
         CHECK(gt_instance_give_text(world, "settings", "", 0u) == GT_OK);
         CHECK(gt_context_grow(context) == GT_OK);
         CHECK(gt_instance_hash(world, &hash32, NULL) == GT_OK);
-        CHECK(hash32 == 0x3edd878bu);
+        CHECK(hash32 == 0xc715f102u);
         CHECK(gt_session_spent(session, GT_BUDGET_CELLS) == made);
 
         CHECK(gt_session_set_int(session, "budget.cells",
@@ -1455,7 +2262,7 @@ test_world_stem(void)
         CHECK(gt_instance_give_text(world, "settings", "", 0u) == GT_OK);
         CHECK(gt_context_grow(context) == GT_OK);
         CHECK(gt_instance_hash(world, &hash32, NULL) == GT_OK);
-        CHECK(hash32 == 0x3edd878bu);
+        CHECK(hash32 == 0xc715f102u);
     }
 
     // a settings line the console refuses is the stem's refusal, by line
@@ -1479,7 +2286,7 @@ test_world_stem(void)
     // the process's own djins are untouched by all of it
     CHECK(gt_djin_count() == (uint32_t)GT_DJINS);
     CHECK(gt_world_generate(&g_world) == GT_OK);
-    CHECK(g_world.hash == 0x3edd878bu);
+    CHECK(g_world.hash == 0xc715f102u);
 
     gt_session_free(session);
 
@@ -1533,6 +2340,8 @@ main(int    _argc,
     test_djins();
     test_worlds();
     test_cosmos();
+    test_paths();
+    test_features();
     test_console();
     test_carry();
     test_tables();

@@ -9,20 +9,24 @@
 * author(s): Samuel 'teer' Neal-Blim                         created: 2026.11.17
 *******************************************************************************/
 
-#include "../../../../../../inc/genterp/c/modules/world/day_2026_11_11/names.h"  // the day's names, apart from today's
-#include "../../../../../../inc/genterp/c/modules/world/day_2026_11_11/stem.h"
+// the day's names, apart from today's
+#include "genterp/c/modules/world/day_2026_11_11/names.h"
+#include "genterp/c/modules/world/day_2026_11_11/stem.h"
 
 // std
 #include <stdio.h>   // snprintf
 #include <stdlib.h>  // malloc, free
 #include <string.h>  // memcpy
 // genterp
-#include "../../../../../../inc/genterp/c/modules/world/day_2026_11_11/console.h"        // gt_console
+// gt_console
+#include "genterp/c/modules/world/day_2026_11_11/console.h"
 #include "../../../../../../inc/genterp/c/core/strbuf.h"            // gt_strbuf
 #include "../../../../../../inc/genterp/c/djin/djin.h"              // state
-#include "../../../../../../inc/genterp/c/modules/world/day_2026_11_11/records.h"  // tables
+// tables
+#include "genterp/c/modules/world/day_2026_11_11/records.h"
 #include "../../../../../../inc/genterp/c/session.h"                // budgets
-#include "../../../../../../inc/genterp/c/modules/world/day_2026_11_11/world.h"            // gt_world
+// gt_world
+#include "genterp/c/modules/world/day_2026_11_11/world.h"
 
 
 // the longest settings line

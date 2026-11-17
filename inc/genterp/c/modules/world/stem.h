@@ -1,13 +1,19 @@
 /*******************************************************************************
 * genterp [c/modules/world]                                               stem.h
 *
-*   The old generator as one stem of the core: `world`, version 1, wrapped
-* whole (ruling 9b). It needs a template's text, and may be given settings
-* as console lines (`set terrain.sigma=4`, one a line); it gives the
-* world's eighteen tables (records.h). Its hash is version 1's
-* (gt_world_hash_tables), so a context of one `world` instance has the
-* hash the world has always had (ruling 15), and every pinned world keeps
-* its value.
+*   The old generator as one stem of the core: `world`, wrapped whole
+* (ruling 9b). It needs a template's text, and may be given settings as
+* console lines (`set terrain.sigma=4`, one a line); it gives the world's
+* tables (records.h). Its hash is the world's own (gt_world_hash_tables),
+* so a context of one `world` instance has the hash the world has always
+* had (ruling 15), and every pinned world keeps its value.
+*   ITS DAYS. One row, `day`, says which world it grows, each named by the
+* day of the genterp that grew it (HX5 C): `2026-11-13`, the default, is
+* the world genterp grows today, with hexcourse's trails and features; and
+* `2026-11-11` is the world the redo began from, kept whole beside it
+* (modules/world/day_2026_11_11). The first gives all of records.h's
+* tables; the second gives the first eighteen, and its hash is the one it
+* always had.
 *   Each growing makes its own djins' state, registry and world, and gives
 * them back before it returns: the stem keeps nothing between two calls,
 * and two instances grow apart, on threads or not.
@@ -30,7 +36,8 @@ TABLE OF CONTENTS
 1.  THE STEM
     --------
     1.  gt_world_stem_detail
-    2.  gt_world_stem
+    2.  gt_world_day, gt_world_stem_rows
+    3.  gt_world_stem
 */
 
 // genterp
@@ -57,12 +64,30 @@ enum gt_world_stem_detail
     GT_WORLD_STEM_GROW     = 4   // the old generator refused to grow
 };
 
-// 1.2    gt_world_stem
+// 1.2    gt_world_day, gt_world_stem_rows
+//------------------------------------------------------------------------------
+
+// gt_world_day
+//   enum: the row `day`'s values: which world the stem grows.
+enum gt_world_day
+{
+    GT_WORLD_DAY_2026_11_13 = 0,  // today's: trails, features (the default)
+    GT_WORLD_DAY_2026_11_11 = 1   // the world the redo began from
+};
+
+// gt_world_stem_rows
+//   struct: the stem's rows, as their plain struct.
+struct gt_world_stem_rows
+{
+    int32_t day;  // `day`: enum gt_world_day
+};
+
+// 1.3    gt_world_stem
 //------------------------------------------------------------------------------
 
 /**
- * The stem `world`, version 1: needs `template` (text) and `settings`
- * (text, optional); gives the eighteen tables of records.h.
+ * The stem `world`: one row, `day`; needs `template` (text) and
+ * `settings` (text, optional); gives the tables of records.h.
  */
 const struct gt_stem* gt_world_stem(void);
 

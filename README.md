@@ -33,9 +33,9 @@ knows a shape or a domain is a module on top of it.
 
 | Part | State |
 |---|---|
-| The world generator (a template to a graph to a world, and a system of bodies round it) | Works. It is the generator this repository began with, and is now also the stem `world` at version 1: grown through a session, every pinned world keeps its hash |
+| The world generator (a template to a graph to a world, and a system of bodies round it) | Works, as two worlds named by their day (HX5 C). The world of 2026-11-13, with hexcourse's trails, paths and landforms, is what today's calls and the tool grow, and the stem `world`'s default. The world of 2026-11-11, which this repository began with, is kept whole as a day of its own and grown by the stem's row `day`. Every pin of each keeps its hash |
 | The kit: the hash, seeds, two generators, draws, a record's field list, a table of rows, a set of tables and texts that link to each other | Built and tested on branch `stems` |
-| The world's tables by field list, and its hash taken through them | Built: the twelve pinned hashes unchanged, natively and in wasm32 |
+| The world's tables by field list, and its hash taken through them | Built: twenty-five tables; every pin of both worlds holds, natively and in wasm32 |
 | The core: sessions, the stem registry, contexts, instances, artifacts, budgets | Built, and proven by stems that live only in the suite. Budgets are the three rows every project shares and genterp's own `budget.cells`, each default a knob |
 | The pins: worlds genterp must go on growing, as data, with a runner and a kit | `tests/pins/`, from hexcourse (HX2). The ladder holds every build to them |
 | The old generator's state in a session (ruling 12) | Built: one struct, and every call takes it. Six worlds grow on six threads at once (`make threads`) |
@@ -71,7 +71,7 @@ holds djinterp's `inc/` and `src/`). The style checker needs Python 3.
 
 ```sh
 make DJINTERP_ROOT=../../djinterp            # out/libgenterp.a, out/genterp, the suites
-make test DJINTERP_ROOT=../../djinterp       # 978 checks, the kit's 867, the core's 449
+make test DJINTERP_ROOT=../../djinterp       # 1411 checks, the kit's 867, the core's 449
 make threads DJINTERP_ROOT=../../djinterp    # worlds on threads at once; TSAN=1 to check for races
 make json_suite JSONTESTSUITE=../JSONTestSuite  # the JSON kit against JSONTestSuite's cases
 make glue_reals                              # the wasm glue's printf of a real against C's
@@ -97,14 +97,17 @@ out/genterp tests/data/course.uxo
 ```
 
 ```
-cells 3570 (land 2025, water 1545, road 191); places 27; roads 36; props 989; areas 5; routes 36
+cells 3570 (land 1980, water 1590, road 191, trail 0, river 4); places 27; trails 0; features 10; roads 36; props 945; areas 5; routes 36
 cosmos: bodies 15 (worlds 8, holding the course 1); facets 7826; lanes 36; asteroids 600
-extent x -37.2..39.0, z -151.5..7.5; highest 27.25; hash 3edd878b
+extent x -37.2..39.0, z -151.5..7.5; highest 30.00; hash c715f102
 ```
 
 A template becomes a graph, and the graph becomes a world in stages: layout,
-terrain, water, biome, road, decor, route, and cosmos. `--preview` shows the
-land as text (the first lines of `--preview 60`):
+terrain, water, biome, road, decor, route, cosmos, and feature, the wilds'
+landforms (valleys, ridges, mesas, volcanoes, lakes, rivers, glaciers and
+the rest). The djin `path` says how linear the course is: trails where every
+hex borders the next, side and cross paths, and how a site's own hexes lie.
+`--preview` shows the land as text (the first lines of `--preview 60`):
 
 ```
               ~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -112,14 +115,18 @@ land as text (the first lines of `--preview 60`):
             ~~~~~~~a~~~~~.aaa*****aaaa~~~~~
           ~~~~~~~~a*******************a~~~~~~
             ~~~~..a*******************a~~~~
-             ~~~~~a*****************aa.~~~~
-              ~~~.aa***************aa.~~~~~
-               ~~~.aa**************a.~~~~~
-               ~~~~~aaa**********aaa~~~~~~
-               ~~~~~..aa**aaaaaaaaa~~~~~~
-                ~~~~~~.aaa##A#aaaaa~~~~~~
-               ~~~~~aaaaaa==a=aaaaaa~~~~~~
+             ~~~~~a********ooo*o****aa.~~~~
+              ~~~.aa******ooooooo**aa.~~~~~
+               ~~~.a^**^^oooooooo**a.~~~~~
+               ~~~~~^^^^^*oooooo*aaa~~~~~~
+               ~~~~~^^^a**aaaaaaaaa~~~~~~
+                ~~~~~~^^aa##A#aaaaa~~~~~~
+               ~~~~~^^^^aa==a=aaaaaa~~~~~~
 ```
+
+The paths and the landforms were written by the session on hexcourse on
+2026-11-12 and 11-13, in hexcourse's copy of genterp, at the owner's request;
+they came into this repository as that copy, merged (HX5 C).
 
 Every parameter of every stage is a row with a name, a default, a range and
 a line of help. A row takes its value from one of four places:
@@ -142,13 +149,13 @@ changes:
 
 ```
 > get -v terrain.sigma
-terrain.sigma = 6 (default)
-  default 6 (GT_CFG_TERRAIN_SIGMA)
+terrain.sigma = 6.0 (default)
+  default 6.0 (GT_CFG_TERRAIN_SIGMA)
   takes a number from 0.5 to 64
   how far, in cells, a place's weights reach: larger is gentler
 > set terrain.sigma=4
 terrain.sigma = 4
-world 9c53bdfa
+world 2e1c1c3c
 ```
 
 `--list` prints every setting with its value and source, `--schema` every
@@ -157,10 +164,20 @@ setting's schema as JSON, and `--help` the rest.
 
 ## Determinism
 
-A world's hash is a function of its template and its settings. The suite
-pins twelve worlds by value: the default, `3edd878b`, and eleven made by
-other settings. A change to the generator that moves any of them fails the
-suite, on every compiler and at every language level the ladder runs.
+A world's hash is a function of its template, its settings and its day.
+The suite pins nineteen worlds of 2026-11-13 by value (the default,
+`c715f102`, and eighteen made by other settings, six of them trails and
+landforms) and the twelve of 2026-11-11 (the default, `3edd878b`, and
+eleven more), each in 32 and in 64 bits. `tests/pins/pins.json` holds the
+same in 32 bits for any host. A change to the generator that moves any of
+them fails the suite, on every compiler and at every language level the
+ladder runs.
+
+The world of 2026-11-11 is a copy of its own sources
+(`modules/world/day_2026_11_11/`), every name of its own renamed by a
+generated header, so it links beside today's world and neither can change
+the other. It is reached only through the stem `world` with `day` set to
+`2026-11-11`.
 
 What makes that hold:
 
@@ -175,7 +192,7 @@ What makes that hold:
   found.
 - A NaN is refused, not hashed, and is found by table, row and field.
 
-The twelve hold on Linux on x86-64 and, as wasm32, in node. Not yet run:
+Every pin holds on Linux on x86-64 and, as wasm32, in node. Not yet run:
 MSVC, and a big-endian host.
 
 
@@ -310,21 +327,22 @@ level below, with `-Wall -Wextra -Wpedantic -Wshadow -Werror`:
 | wasm32, in node | C11 | Clang 18.1, node 22 |
 
 That is fifteen rungs, and the pins after them. A native rung passes when genterp's suite, the
-kit's and the core's report no failure and the tool prints `3edd878b`. A C++
+kit's and the core's report no failure and the tool prints `c715f102`. A C++
 rung also builds the kit's compile-time suite, which holds the kit's
 kernels, a field list, a table of rows and a set of tables by static
 assertion. The wasm32 rung passes when the kit's and the core's suites
-report no failure there, each of the twelve pinned worlds has the hash
-it has natively, in 32 and in 64 bits, and the wasm glue's printf of a real
+report no failure there, each of the thirty-one pinned worlds has the
+hash it has natively, in 32 and in 64 bits, and the wasm glue's printf of a real
 writes what the C library's does on 200,000 cases. Last, the pins' own kit
 builds genterp's tool and genterp alone as a wasm32 module and holds both to
 every pin.
 
-Measured on 2026-11-17: on each of the fourteen native rungs 978 passed in
-genterp's suite, 867 in the kit's and 449 in the core's, with 0 failed; on
-wasm32 the kit's 867 and the core's 449 passed, all twelve worlds matched,
-grown directly and through the stem `world`, and the glue matched glibc's
-printf on every case; the pins held, natively and in wasm32.
+Measured on 2026-11-17: on each of the fourteen native rungs 1,411 passed
+in genterp's suite, 867 in the kit's and 449 in the core's, with 0 failed;
+on wasm32 the kit's 867 and the core's 449 passed, the nineteen worlds of
+2026-11-13 matched, grown directly and through the stem `world`, and the
+twelve of 2026-11-11 through the stem's day; the glue matched glibc's printf
+on every case; the pins held, natively and in wasm32.
 
 The C++ face will stand on C++17, with a C++20 form beside it wherever the
 level has one: `snake_case` types in `namespace genterp`. A C++
@@ -340,7 +358,8 @@ Today:
 | Path | What |
 |---|---|
 | `inc/genterp/c/kit/` | The kit: `hash.h`, `random.h`, `record.h`, `row.h`, `table.h`, `real.h`, `json.h` |
-| `inc/genterp/c/modules/world/` | The world's tables (a name, the rows and a field list for each, and version 1's hash through them), and the stem `world` |
+| `inc/genterp/c/modules/world/` | The world's tables (a name, the rows and a field list for each, and the world's hash through them), and the stem `world` |
+| `inc/genterp/c/modules/world/day_2026_11_11/`, `src/…/day_2026_11_11/` | The world of 2026-11-11, kept whole under names of its own (`names.h`); reached only through the stem's row `day` |
 | `inc/genterp/config/` | `cfg_genterp.h` and one `cfg_*.h` a stage: every `GT_CFG_*` knob |
 | `inc/genterp/c/core/` | Portable math, the old stream and noise in two and three dimensions, hex grids, arenas, string buffers |
 | `inc/genterp/c/template/` | The template's reader |
@@ -374,7 +393,7 @@ files go there from the first, and the old ones move in one commit.
 | 2 | The kit: the hash, the generators and their draws, a record's field list, a table of rows | Done |
 | 3 | The session; the stem record and registry; instances, their seeds drawn from the context; artifacts as tables, text and links; the old generator's state in a session | Done |
 | 4 | `world` at version 1: the old generator wrapped whole, the twelve hashes unchanged | Done |
-| 4b | The world of 11-13 (hexcourse's paths and features) beside the world of 11-11, both callable, held to their pins (HX5 C) | In progress |
+| 4b | The world of 11-13 (hexcourse's paths and features) beside the world of 11-11, both callable, held to their pins (HX5 C) | Done |
 | 6 | The context document in its two forms, comments kept; reals read and written exactly; the file of tables; drivers (PL7) | Next. The JSON reader and the real writer are built |
 | 7 | The journal; undo by replay, then checkpoints | |
 | 5 | The C++ face at 17, 20 and 23, with the parity suite | After 7 (PL9 A) |

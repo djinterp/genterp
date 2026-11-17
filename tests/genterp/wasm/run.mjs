@@ -2,9 +2,10 @@
 //  genterp [tests]                                                     run.mjs
 //
 //  Runs the wasm32 harness in node: the kit's suite and the core's whole,
-//  then the twelve pinned worlds, grown directly and through the core as
-//  the stem `world`, each held to the value it has natively, in 32 and in 64
-//  bits. Prints `passed: N   failed: 0` last, as the native suites do.
+//  then the nineteen pinned worlds of 2026-11-13, grown directly and
+//  through the core as the stem `world`, and the twelve of 2026-11-11,
+//  through the stem by its day, each held to the value it has natively, in
+//  32 and in 64 bits. Prints `passed: N   failed: 0` last, as the native suites do.
 //
 //      node tests/genterp/wasm/run.mjs HARNESS.wasm TEMPLATE
 //
@@ -21,8 +22,51 @@ if (!wasmPath || !templatePath) {
   process.exit(2);
 }
 
-// the lines of each pinned world, and its hash in 32 and in 64 bits
+// the lines of each pinned world of 2026-11-13, the world genterp grows
+// today, and its hash in 32 and in 64 bits
 const PINS = [
+  [[],
+    'c715f102', '86d5a50bb404bf02'],
+  [["set terrain.sigma=4"],
+    '2e1c1c3c', '8fbff0c6bc27207c'],
+  [["set world.seed=99"],
+    '702aefaa', 'e5fa79187712af0a'],
+  [["set layout.kind=radial"],
+    '9b0949ba', '4d28d1fa3fd72b1a'],
+  [["set layout.kind=spiral", "set world.stages=-decor"],
+    '4e6bb69c', 'b47de1f41177bd9c'],
+  [["set water.kind=lakes", "set terrain.ladder=\"tundra swamp|savanna mesa alpine\""],
+    '12290897', '9fa91c5d12c619b7'],
+  [["set terrain.algebra.relief=3", "set layout.calculus.at=4,-60"],
+    '343bb757', '75fdddca8cc3fc37'],
+  [["set terrain.c3_m40.lift=6", "set water.c10_m10.state=sea"],
+    'ead275d8', 'b644b8c51aeff798'],
+  [["set graph.gate_types=nothing", "set road.kind=straight"],
+    'db018944', '1271aa49ecbe0844'],
+  [["set cosmos.form=system", "set cosmos.algebra.holder=moon", "set cosmos.geometry.tessellation=voxel"],
+    '0d3a7525', 'b73a5dd26e6ae065'],
+  [["set cosmos.form=systems", "set cosmos.group=area", "set cosmos.tessellation=quad"],
+    '6c4392e6', '3f311112d349be06'],
+  [["set cosmos.tessellation=points", "set cosmos.resolution=12", "set cosmos.binary=1", "set cosmos.star=blue"],
+    'f4089dc6', '30d0ccae048db5e6'],
+  [["set layout.kind=trail"],
+    '45bc8d0b', '1394ba35b1135feb'],
+  [["set layout.kind=trail", "set path.footprint=trail", "set path.gap=0", "set path.linearity=1", "set path.cross=none"],
+    '4c25d10b', '6c1bf2743cb1fdeb'],
+  [["set layout.kind=trail", "set path.linearity=0", "set path.shortcuts=3", "set path.spurs=5", "set path.footprint=branch", "set path.crossing=around"],
+    'fc037645', '47a9498c83532d05'],
+  [["set path.footprint=coil", "set path.operations.footprint=line"],
+    '7f89226b', '041a4552853716cb'],
+  [["set water.kind=none", "set feature.density=3", "set feature.volcanoes=1", "set feature.glaciers=1", "set feature.canyons=1"],
+    '8038f180', '739c5c6f24ae7060'],
+  [["set layout.kind=trail", "set feature.rivers=4", "set feature.ridge_borders=true", "set feature.c0_m30.place=lake"],
+    'b8fbf906', 'c064007666547366'],
+  [["set world.stages=-feature"],
+    'a2ae67ee', 'ca692994f86d8c0e'],
+];
+
+// the world of 2026-11-11's twelve, grown through the stem by its day
+const PINS_2026_11_11 = [
   [[], '3edd878b', '58de7068b6970beb'],
   [['set terrain.sigma=4'], '9c53bdfa', '60c277bb56df507a'],
   [['set world.seed=99'], '077a47eb', 'b9d2bd39a1c1766b'],
@@ -112,14 +156,25 @@ for (const [lines, hash, wide] of PINS) {
   check(gotWide === wide, `${name}: ${gotWide}, not ${wide}`);
 
   // and through the core, as the stem `world`
-  const viaStem = host.withStrings([lines.join('\n')],
-                                   (p) => x.gt_test_pin_stem(p));
+  const viaStem = host.withStrings([lines.join('\n'), ''],
+                                   (p, d) => x.gt_test_pin_stem(p, d));
   const viaWide = hex(x.gt_test_wide_high(), 8) + hex(x.gt_test_wide_low(), 8);
 
   check(hex(viaStem, 8) === hash,
         `${name} through the stem: ${hex(viaStem, 8)}, not ${hash}`);
   check(viaWide === wide,
         `${name} through the stem: ${viaWide}, not ${wide}`);
+}
+
+// the world of 2026-11-11, by its day
+for (const [lines, hash, wide] of PINS_2026_11_11) {
+  const name = (lines.length ? lines.join('; ') : 'defaults') + ', 2026-11-11';
+  const viaDay = host.withStrings([lines.join('\n'), '2026-11-11'],
+                                  (p, d) => x.gt_test_pin_stem(p, d));
+  const dayWide = hex(x.gt_test_wide_high(), 8) + hex(x.gt_test_wide_low(), 8);
+
+  check(hex(viaDay, 8) === hash, `${name}: ${hex(viaDay, 8)}, not ${hash}`);
+  check(dayWide === wide, `${name}: ${dayWide}, not ${wide}`);
 }
 
 x.free(at);

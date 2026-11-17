@@ -22,8 +22,8 @@
 *                                                            revised: 2026.11.10
 *******************************************************************************/
 
-#ifndef GENTERP_C_MODULES_WORLD_DAY_2026_11_11_CONFIG_CFG_TERRAIN_H
-#define GENTERP_C_MODULES_WORLD_DAY_2026_11_11_CONFIG_CFG_TERRAIN_H 1
+#ifndef GENTERP_C_MODULES_WORLD_DAY_2026_11_CONFIG_CFG_TERRAIN_H
+#define GENTERP_C_MODULES_WORLD_DAY_2026_11_CONFIG_CFG_TERRAIN_H 1
 
 #include "../names.h"  // the day's names, apart from today's
 
@@ -245,4 +245,4 @@ TABLE OF CONTENTS
 #endif
 
 
-#endif  // GENTERP_C_MODULES_WORLD_DAY_2026_11_11_CONFIG_CFG_TERRAIN_H
+#endif  // GENTERP_C_MODULES_WORLD_DAY_2026_11_CONFIG_CFG_TERRAIN_H

@@ -19,8 +19,8 @@
 * author(s): Samuel 'teer' Neal-Blim                         created: 2026.11.16
 *******************************************************************************/
 
-#ifndef GENTERP_C_MODULES_WORLD_DAY_2026_11_11_RECORDS_H
-#define GENTERP_C_MODULES_WORLD_DAY_2026_11_11_RECORDS_H 1
+#ifndef GENTERP_C_MODULES_WORLD_DAY_2026_11_RECORDS_H
+#define GENTERP_C_MODULES_WORLD_DAY_2026_11_RECORDS_H 1
 
 #include "names.h"  // the day's names, apart from today's
 
@@ -217,4 +217,4 @@ bool gt_world_refusal(const struct gt_world* _world,
                       uint32_t*              _field);
 
 
-#endif  // GENTERP_C_MODULES_WORLD_DAY_2026_11_11_RECORDS_H
+#endif  // GENTERP_C_MODULES_WORLD_DAY_2026_11_RECORDS_H

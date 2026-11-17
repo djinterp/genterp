@@ -11,13 +11,15 @@
 *                                                            revised: 2026.11.10
 *******************************************************************************/
 
-#ifndef SRC_GENTERP_C_MODULES_WORLD_DAY_2026_11_11_WORLD_INTERNAL_H
-#define SRC_GENTERP_C_MODULES_WORLD_DAY_2026_11_11_WORLD_INTERNAL_H 1
+#ifndef GENTERP_SRC_GENTERP_C_MODULES_WORLD_DAY_2026_11_WORLD_INTERNAL_H
+#define GENTERP_SRC_GENTERP_C_MODULES_WORLD_DAY_2026_11_WORLD_INTERNAL_H 1
 
-#include "../../../../../../inc/genterp/c/modules/world/day_2026_11_11/names.h"  // the day's names, apart from today's
+// the day's names, apart from today's
+#include "genterp/c/modules/world/day_2026_11_11/names.h"
 
 // genterp
-#include "../../../../../../inc/genterp/c/modules/world/day_2026_11_11/world.h"  // the world
+// the world
+#include "genterp/c/modules/world/day_2026_11_11/world.h"
 
 
 // the deepest chain a vertex has
@@ -57,4 +59,4 @@ int32_t  gt_internal_world_fail(struct gt_world* _world,
                                 const char*      _message);
 
 
-#endif  // SRC_GENTERP_C_MODULES_WORLD_DAY_2026_11_11_WORLD_INTERNAL_H
+#endif  // GENTERP_SRC_GENTERP_C_MODULES_WORLD_DAY_2026_11_WORLD_INTERNAL_H

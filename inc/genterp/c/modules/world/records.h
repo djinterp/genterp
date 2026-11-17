@@ -10,7 +10,7 @@
 * after another with no count between them, in the order of
 * gt_world_table's first thirteen names; a cell's `instance` is fed as -1,
 * being a name's place and no part of the land. That is the value every
-* pinned world has, and it is what gt_world_hash_version1 feeds. The five
+* pinned world has, and it is what gt_world_hash_records feeds. The five
 * tables after them are outside it.
 *
 *
@@ -36,7 +36,7 @@ TABLE OF CONTENTS
     7.  gt_world_gifts, gt_world_as_tables
 2.  THE HASH
     --------
-    1.  gt_world_hash_version1, gt_world_hash_tables
+    1.  gt_world_hash_records, gt_world_hash_tables
     2.  gt_world_refusal
 */
 
@@ -84,15 +84,32 @@ enum gt_world_table
     GT_WORLD_TABLE_AREAS         = 15,
     GT_WORLD_TABLE_ROUTES        = 16,
     GT_WORLD_TABLE_STATIONS      = 17,  // x, z: one for each place
-    GT_WORLD_TABLE_COUNT         = 18
+    GT_WORLD_TABLE_SLOT_HEXES    = 18,  // q, r: a footprint's hexes
+    GT_WORLD_TABLE_TRAILS        = 19,
+    GT_WORLD_TABLE_TRAIL_HEXES   = 20,  // q, r
+    GT_WORLD_TABLE_LEVELS        = 21,  // a cell's water level
+    GT_WORLD_TABLE_CELL_FEATURES = 22,  // a cell's feature, or -1
+    GT_WORLD_TABLE_FEATURES      = 23,
+    GT_WORLD_TABLE_FEATURE_CELLS = 24,  // a feature's cells
+    GT_WORLD_TABLE_COUNT         = 25
 };
 
 // 1.2    GT_WORLD_TABLES_HASHED
 //------------------------------------------------------------------------------
 
 // GT_WORLD_TABLES_HASHED
-//   constant: how many tables, from the first, version 1's hash reads.
-#define GT_WORLD_TABLES_HASHED 13
+//   constant: how many tables the world's hash reads, in the order of
+// gt_world_table_hashed: the first thirteen, which are all the world of
+// 2026-11-11 has, then the six the world of 2026-11-13 added. A world of
+// 2026-11-11 has those six empty, and an empty table feeds nothing, so one
+// order gives both worlds their hashes.
+#define GT_WORLD_TABLES_HASHED 19
+
+/**
+ * The table the world's hash reads _i-th, for _i below
+ * GT_WORLD_TABLES_HASHED; -1 past them.
+ */
+int32_t gt_world_table_hashed(int32_t _i);
 
 // 1.3    gt_world_table_name
 //------------------------------------------------------------------------------
@@ -170,7 +187,7 @@ void gt_world_as_tables(const struct gt_world* _world,
 //==============================================================================
 
 
-// 2.1    gt_world_hash_version1, gt_world_hash_tables
+// 2.1    gt_world_hash_records, gt_world_hash_tables
 //------------------------------------------------------------------------------
 
 /**
@@ -182,12 +199,12 @@ void gt_world_as_tables(const struct gt_world* _world,
  * @param  _world The world, generated.
  * @param  _state A hash, started.
  */
-void gt_world_hash_version1(const struct gt_world* _world,
+void gt_world_hash_records(const struct gt_world* _world,
                             struct dj_hash*        _state);
 
 /**
  * Feeds what version 1's hash reads of a set of a world's tables, found by
- * name: what gt_world_hash_version1 feeds of the world they came from. It
+ * name: what gt_world_hash_records feeds of the world they came from. It
  * is the stem `world`'s hash.
  *
  * @param  _made  The tables, as the stem `world` gives them.

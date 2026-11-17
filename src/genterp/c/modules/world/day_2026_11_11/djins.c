@@ -15,8 +15,10 @@
 *                                                            revised: 2026.11.11
 *******************************************************************************/
 
-#include "../../../../../../inc/genterp/c/modules/world/day_2026_11_11/names.h"  // the day's names, apart from today's
-#include "../../../../../../inc/genterp/c/modules/world/day_2026_11_11/world.h"  // corresponding header
+// the day's names, apart from today's
+#include "genterp/c/modules/world/day_2026_11_11/names.h"
+// corresponding header
+#include "genterp/c/modules/world/day_2026_11_11/world.h"
 
 // std
 #include <stdio.h>   // snprintf
@@ -25,14 +27,22 @@
 // djinterp
 #include <djinterp/c/option/option_env.h>  // D_OPTION_ENV_* rows
 // genterp
-#include "../../../../../../inc/genterp/c/djin/djin.h"                   // gt_djin
-#include "../../../../../../inc/genterp/c/modules/world/day_2026_11_11/config/cfg_biome.h"      // knobs
-#include "../../../../../../inc/genterp/c/modules/world/day_2026_11_11/config/cfg_cosmos.h"     // knobs
-#include "../../../../../../inc/genterp/c/modules/world/day_2026_11_11/config/cfg_layout.h"     // knobs
-#include "../../../../../../inc/genterp/c/modules/world/day_2026_11_11/config/cfg_road.h"       // knobs
-#include "../../../../../../inc/genterp/c/modules/world/day_2026_11_11/config/cfg_terrain.h"    // knobs
-#include "../../../../../../inc/genterp/c/modules/world/day_2026_11_11/config/cfg_water.h"      // knobs
-#include "../../../../../../inc/genterp/c/modules/world/day_2026_11_11/config/cfg_world.h"      // knobs
+// gt_djin
+#include "../../../../../../inc/genterp/c/djin/djin.h"
+// knobs
+#include "genterp/c/modules/world/day_2026_11_11/config/cfg_biome.h"
+// knobs
+#include "genterp/c/modules/world/day_2026_11_11/config/cfg_cosmos.h"
+// knobs
+#include "genterp/c/modules/world/day_2026_11_11/config/cfg_layout.h"
+// knobs
+#include "genterp/c/modules/world/day_2026_11_11/config/cfg_road.h"
+// knobs
+#include "genterp/c/modules/world/day_2026_11_11/config/cfg_terrain.h"
+// knobs
+#include "genterp/c/modules/world/day_2026_11_11/config/cfg_water.h"
+// knobs
+#include "genterp/c/modules/world/day_2026_11_11/config/cfg_world.h"
 
 
 //==============================================================================

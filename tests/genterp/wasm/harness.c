@@ -206,18 +206,20 @@ gt_test_pin(const char* _lines)
     }
 
     d_hash_start(&g_wide);
-    gt_world_hash_version1(&g_world, &g_wide);
+    gt_world_hash_records(&g_world, &g_wide);
 
     return g_world.hash;
 }
 
 // gt_test_pin_stem
 //   the same world grown through the core, as the stem `world` in a
-// session of its own: the instance's hash, or 0 when any step failed. Its
-// 64-bit hash is left for gt_test_wide_high and gt_test_wide_low.
+// session of its own, on the day _day names ("" for the stem's default):
+// the instance's hash, or 0 when any step failed. Its 64-bit hash is left
+// for gt_test_wide_high and gt_test_wide_low.
 GT_EXPORT(gt_test_pin_stem)
 uint32_t
-gt_test_pin_stem(const char* _lines)
+gt_test_pin_stem(const char* _lines,
+                 const char* _day)
 {
     struct gt_session*  session = gt_session_new();
     struct gt_context*  context = NULL;
@@ -241,6 +243,8 @@ gt_test_pin_stem(const char* _lines)
                                 g_template_size) != GT_OK)               ||
          (gt_instance_give_text(world, "settings", _lines,
                                 strlen(_lines)) != GT_OK)                ||
+         ( (_day[0] != '\0') &&
+           (gt_instance_set_choice(world, "day", _day) != GT_OK) )       ||
          (gt_context_grow(context) != GT_OK)                              ||
          (gt_instance_hash(world, &hash32, &hash64) != GT_OK) )
     {

@@ -13,8 +13,8 @@
 * author(s): Samuel 'teer' Neal-Blim                         created: 2026.11.17
 *******************************************************************************/
 
-#ifndef GENTERP_C_MODULES_WORLD_DAY_2026_11_11_NAMES_H
-#define GENTERP_C_MODULES_WORLD_DAY_2026_11_11_NAMES_H 1
+#ifndef GENTERP_C_MODULES_WORLD_DAY_2026_11_NAMES_H
+#define GENTERP_C_MODULES_WORLD_DAY_2026_11_NAMES_H 1
 
 #define GT_WORLD_GIFTS GT_DAY_2026_11_11_WORLD_GIFTS
 #define gt_area gt_day_2026_11_11_area
@@ -103,4 +103,4 @@
 #define gt_world_vertex_chain gt_day_2026_11_11_world_vertex_chain
 
 
-#endif  // GENTERP_C_MODULES_WORLD_DAY_2026_11_11_NAMES_H
+#endif  // GENTERP_C_MODULES_WORLD_DAY_2026_11_NAMES_H

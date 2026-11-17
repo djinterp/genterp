@@ -10,8 +10,9 @@
 * author(s): Samuel 'teer' Neal-Blim                         created: 2026.11.16
 *******************************************************************************/
 
-#include "../../../../../../inc/genterp/c/modules/world/day_2026_11_11/names.h"  // the day's names, apart from today's
-#include "../../../../../../inc/genterp/c/modules/world/day_2026_11_11/records.h"
+// the day's names, apart from today's
+#include "genterp/c/modules/world/day_2026_11_11/names.h"
+#include "genterp/c/modules/world/day_2026_11_11/records.h"
 
 // std
 #include <stddef.h>  // offsetof
