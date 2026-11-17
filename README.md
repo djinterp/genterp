@@ -36,7 +36,8 @@ knows a shape or a domain is a module on top of it.
 | The world generator (a template to a graph to a world, and a system of bodies round it) | Works. It is the generator this repository began with, and is now also the stem `world` at version 1: grown through a session, every pinned world keeps its hash |
 | The kit: the hash, seeds, two generators, draws, a record's field list, a table of rows, a set of tables and texts that link to each other | Built and tested on branch `stems` |
 | The world's tables by field list, and its hash taken through them | Built: the twelve pinned hashes unchanged, natively and in wasm32 |
-| The core: sessions, the stem registry, contexts, instances, artifacts, budgets | Built, and proven by stems that live only in the suite |
+| The core: sessions, the stem registry, contexts, instances, artifacts, budgets | Built, and proven by stems that live only in the suite. Budgets are the three rows every project shares and genterp's own `budget.cells`, each default a knob |
+| The pins: worlds genterp must go on growing, as data, with a runner and a kit | `tests/pins/`, from hexcourse (HX2). The ladder holds every build to them |
 | The old generator's state in a session (ruling 12) | Built: one struct, and every call takes it. Six worlds grow on six threads at once (`make threads`) |
 | The C++ face in `namespace genterp` | Not built. The C sources already compile and pass as C++17, 20 and 23 |
 | The context document (a brace text form and JSON, both sources), the journal, undo | Not built |
@@ -70,8 +71,11 @@ holds djinterp's `inc/` and `src/`). The style checker needs Python 3.
 
 ```sh
 make DJINTERP_ROOT=../../djinterp            # out/libgenterp.a, out/genterp, the suites
-make test DJINTERP_ROOT=../../djinterp       # 957 checks, the kit's 789, the core's 433
+make test DJINTERP_ROOT=../../djinterp       # 978 checks, the kit's 867, the core's 449
 make threads DJINTERP_ROOT=../../djinterp    # worlds on threads at once; TSAN=1 to check for races
+make json_suite JSONTESTSUITE=../JSONTestSuite  # the JSON kit against JSONTestSuite's cases
+make glue_reals                              # the wasm glue's printf of a real against C's
+tests/pins/build.sh . ../../djinterp /tmp/pins 2026-11-11   # every pin, natively and in wasm32
 make DJINTERP_ROOT=../../djinterp CC=clang   # with another compiler
 tools/ladder.sh ../../djinterp               # every level, as C, as C++ and as wasm32
 python3 tools/check_style.py                 # banners, guards, 80 columns
@@ -191,7 +195,8 @@ move to djinterp, where genterp will forward to it.
 | `record.h` | A record type as one list of fields. Derived from it: the check that the list covers its struct with no padding, the hash, equality, the place of a NaN, and reading and writing any field without the struct's header | The same model; and the world's own tables, whose hashes it gives unchanged |
 | `row.h` | A thing's parameters as a plain struct and one table of rows: kind, default, range, step, choices, unit, group, help. Derived from it: the defaults, setting with refusal, the check of a struct filled by other hands, and the parameters' hash | The same model |
 | `table.h` | Tables and texts that point at each other: a link is a row's place in a named table, a span a stretch of a named text. Checked before and after anything is made; hashed by name | The core's suite |
-| `real.h` | A double as the fewest digits that read back to it, in JavaScript's form, with no printf | node's `String()` on 1.4 million doubles; djinterp's exact reader reads every one back to the same bits |
+| `real.h` | A double as the fewest digits that read back to it, with no printf: in JavaScript's form, or in C's `%g` form, a whole number with `.0`, as uxoxo and djinterp's option_env write (HX15) | node's `String()` on 1.4 million doubles; uxoxo's algorithm over glibc on 4 million; djinterp's exact reader reads every one back to the same bits |
+| `json.h` | Strict JSON (RFC 8259) read into a flat array of nodes the caller gives: no allocation, a depth limit, a refusal by kind and byte; strings checked as UTF-8; numbers through djinterp's reader, and as exact integers | JSONTestSuite: all 95 files to accept accepted, all 188 to refuse refused |
 
 ```c
 #include <inttypes.h>
@@ -304,18 +309,22 @@ level below, with `-Wall -Wextra -Wpedantic -Wshadow -Werror`:
 | C++, from the same sources | C++17, C++20, C++23 | GCC 13.3, Clang 18.1 |
 | wasm32, in node | C11 | Clang 18.1, node 22 |
 
-That is fifteen rungs. A native rung passes when genterp's suite, the
+That is fifteen rungs, and the pins after them. A native rung passes when genterp's suite, the
 kit's and the core's report no failure and the tool prints `3edd878b`. A C++
 rung also builds the kit's compile-time suite, which holds the kit's
 kernels, a field list, a table of rows and a set of tables by static
 assertion. The wasm32 rung passes when the kit's and the core's suites
-report no failure there and each of the twelve pinned worlds has the hash
-it has natively, in 32 and in 64 bits.
+report no failure there, each of the twelve pinned worlds has the hash
+it has natively, in 32 and in 64 bits, and the wasm glue's printf of a real
+writes what the C library's does on 200,000 cases. Last, the pins' own kit
+builds genterp's tool and genterp alone as a wasm32 module and holds both to
+every pin.
 
-Measured on 2026-11-17: on each of the fourteen native rungs 957 passed in
-genterp's suite, 789 in the kit's and 433 in the core's, with 0 failed; on
-wasm32 the kit's 789 and the core's 433 passed and all twelve worlds
-matched, grown directly and through the stem `world`.
+Measured on 2026-11-17: on each of the fourteen native rungs 978 passed in
+genterp's suite, 867 in the kit's and 449 in the core's, with 0 failed; on
+wasm32 the kit's 867 and the core's 449 passed, all twelve worlds matched,
+grown directly and through the stem `world`, and the glue matched glibc's
+printf on every case; the pins held, natively and in wasm32.
 
 The C++ face will stand on C++17, with a C++20 form beside it wherever the
 level has one: `snake_case` types in `namespace genterp`. A C++
@@ -330,7 +339,7 @@ Today:
 
 | Path | What |
 |---|---|
-| `inc/genterp/c/kit/` | The kit: `hash.h`, `random.h`, `record.h`, `row.h`, `table.h`, `real.h` |
+| `inc/genterp/c/kit/` | The kit: `hash.h`, `random.h`, `record.h`, `row.h`, `table.h`, `real.h`, `json.h` |
 | `inc/genterp/c/modules/world/` | The world's tables (a name, the rows and a field list for each, and version 1's hash through them), and the stem `world` |
 | `inc/genterp/config/` | `cfg_genterp.h` and one `cfg_*.h` a stage: every `GT_CFG_*` knob |
 | `inc/genterp/c/core/` | Portable math, the old stream and noise in two and three dimensions, hex grids, arenas, string buffers |
@@ -340,7 +349,7 @@ Today:
 | `inc/genterp/c/world/` | The world, its stages and its records |
 | `inc/genterp/c/console/` | The console |
 | `src/genterp/c/` | The sources of the above, directory for directory |
-| `tests/` | `genterp_tests.c`; `genterp/c/kit/` and `genterp/cpp/kit/`, the kit's suites; `genterp/wasm/`, the harness and its runner; `data/` |
+| `tests/` | `genterp_tests.c`; `genterp/c/kit/` and `genterp/cpp/kit/`, the kit's suites; `genterp/wasm/`, the harness, its runner and the glue's check; `genterp/posix/`, threads and the JSON corpus; `pins/`, the pins; `data/` |
 | `tools/` | The `genterp` tool, the ladder, the style checker |
 | `platform/wasm/` | The wasm32 build, its C library and its host glue |
 | `docs/stems/` | The rulings, and the tree read against the design |
@@ -365,9 +374,10 @@ files go there from the first, and the old ones move in one commit.
 | 2 | The kit: the hash, the generators and their draws, a record's field list, a table of rows | Done |
 | 3 | The session; the stem record and registry; instances, their seeds drawn from the context; artifacts as tables, text and links; the old generator's state in a session | Done |
 | 4 | `world` at version 1: the old generator wrapped whole, the twelve hashes unchanged | Done |
-| 5 | The C++ face at 17, 20 and 23, with the parity suite | Next, unless PL9 moves it after 7 |
-| 6 | The context document in its two forms, comments kept; reals read and written exactly; the file of tables | |
+| 4b | The world of 11-13 (hexcourse's paths and features) beside the world of 11-11, both callable, held to their pins (HX5 C) | In progress |
+| 6 | The context document in its two forms, comments kept; reals read and written exactly; the file of tables; drivers (PL7) | Next. The JSON reader and the real writer are built |
 | 7 | The journal; undo by replay, then checkpoints | |
+| 5 | The C++ face at 17, 20 and 23, with the parity suite | After 7 (PL9 A) |
 | 8 | The old files move; their words are made neutral; a check enforces what genterp may depend on | |
 | 9 | The seam for couplings; `couplings/simterp/`; the first audit | Waits on simterp |
 | 10 | `world` split by algorithm at version 2; roles, and swapping one stem for another | |

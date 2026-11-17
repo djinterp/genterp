@@ -266,6 +266,11 @@ All 46 decisions are ruled. None is open.
 | `0a3b70c` | The stem `world`, version 1: the old generator wrapped whole, grown through a session; the twelve hashes unchanged, natively and in wasm32 | 9b, 15, step 4 |
 | `0c245a7` | `kit/real.h`: a double as the fewest digits that read back to it, in JavaScript's form | 20 |
 | `c0affe3` | A template's reals read by djinterp's reader; every real genterp writes, by the kit | 20 |
+| `2277ef9` | `kit/json.h`: strict JSON into a flat array of nodes; JSONTestSuite's 95 and 188 | 19 |
+| `8ed5811` | `tests/pins` from hexcourse, the pins rung; these rulings | HX2 |
+| `c926829` | `D_REAL_G`: C's form from exact digits; genterp writes it | HX15 C |
+| `bb552cd` | The wasm glue's printf from a real's exact value, ties to even; held to glibc | HX8 A |
+| `af4a5a3` | Every budget's default a knob; `budget.cells`; the world stem bounded by it | PL13 C |
 
 Measured on 2026-11-16:
 
@@ -399,6 +404,14 @@ hexcourse's hand-back put. Each is built here as ruled.
 | HX5 | Which genterp the redo stands on | **C** | "Let's not make any mention of versions in the code (yet)." | The world of 11-13 comes in beside the world of 11-11, both callable, held to their pins, each named by the day of its genterp |
 | HX8 | A real's text on an exact tie, in `glue.js` | **A** | | `formatReal` decides a tie from the double's exact value, to the even digit |
 | HX15 | How genterp writes a real | **C** | | One form, uxoxo's and djinterp's (the fewest digits that read back, a whole number with `.0`), its digits made exactly; `kit/real.h` already makes them exactly |
+
+Built on 2026-11-17: HX2 (`8ed5811`), HX15 (`c926829`), HX8 (`bb552cd`),
+PL13 (`af4a5a3`). Measured: the twelve pins of hexcourse's file are
+genterp's own; the kit's C form equals uxoxo's algorithm over glibc on all
+3,999,480 doubles tried; the glue equals glibc's printf on 300,000 of
+300,000 cases (before, 1,855 differed); a world past `budget.cells` is
+refused by the budget's name. PL9 orders the work 4, 6, 7, 5; PL7 is built
+with step 6; HX5 is under way.
 
 **Run until ruled: what the note on HX5 means here.** hexcourse read it as
 "no code says version": its pins name each world by its day. genterp

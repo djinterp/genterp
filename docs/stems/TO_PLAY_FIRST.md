@@ -22,9 +22,9 @@ kept.
 |---|---|
 | PL6: stay with terrain | **Ruled**; recorded in `RULINGS.md`, section 8. Nothing is undone |
 | wasm32 as a rung, now | **Done** at `f5d21ae`, before the note arrived. Section 2 |
-| Budgets at step 3 (PL13) | Runs as recommended (A) until ruled. Section 3 |
-| Drivers at step 6 (PL7) | Not built until ruled. They fit. Section 4 |
-| Step 5 after step 7 (PL9) | The order stands until ruled. It can move. Section 5 |
+| Budgets at step 3 (PL13) | **Ruled C**, 2026-11-17; built at `af4a5a3`: the shared three and `budget.cells`, each default a knob. Section 3 |
+| Drivers at step 6 (PL7) | **Ruled A**, 2026-11-17, configurable by knobs and rows; built with step 6. Section 4 |
+| Step 5 after step 7 (PL9) | **Ruled A**, 2026-11-17: the order is 4, 6, 7, 5. Section 5 |
 | A tie registered by name | Taken into step 9's design. No second tie is built |
 
 
@@ -75,7 +75,11 @@ What it comes to in genterp at step 3:
 * A refusal is a status and its fields (the stem, the budget, the amount
   asked), not a sentence. That is item 8 of the eight: messages by key.
 
-If PL13 is ruled B, only the rows' names change.
+**Ruled C** on 2026-11-17 and built (`af4a5a3`): a budget row's default
+is a knob (`config/c/cfg_budget.h`), `budget.bytes` begins at 2 GiB in
+wasm32 and at no bound natively, and genterp adds a row of its own,
+`budget.cells`, which the stem `world` honours by bounding each stage
+before it begins.
 
 
 ## 4. Drivers (PL7): what `world` does today, and whether they fit
@@ -141,7 +145,7 @@ C++14, and the compile-time suite grows with it. A kernel written
 otherwise would be rewritten at step 5. The condition is kept today and
 costs nothing.
 
-Until PL9 is ruled, the order stands: 3, 4, 5, 6, 7.
+**Ruled A** on 2026-11-17: the order is 3, 4, 6, 7, 5.
 
 
 ## 6. For the first host's agent
