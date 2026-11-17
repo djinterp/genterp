@@ -262,10 +262,11 @@ All 46 decisions are ruled. None is open.
 | `f5d21ae` | The wasm32 rung: the kit's suite and the twelve pinned worlds, in node | 5 |
 | `8cefa1f` | The core: `kit/table.h` (links and spans), `stem.h`, `session.h`; sessions, the registry, contexts, instances, artifacts, budgets; the core's suite | 1, 2, 9a, 10, 10a, 11b, 13, 15, 17, 18a, 28, 28a; PL13 run as A |
 | `763f578` | The old generator's state in one struct, put in use around a call | 12, first stage |
+| `685ebd4` | Every call takes its state; a world reads its djins through its own; six worlds on six threads at once | 12, second stage |
 
 Measured on 2026-11-16:
 
-- On each of the fourteen native rungs at `763f578` (2026-11-17): 767
+- On each of the fourteen native rungs at `685ebd4` (2026-11-17): 785
   passed in genterp's suite, 701 in the kit's and 433 in the core's, 0
   failed, hash `3edd878b`. On the six C++ rungs the kit's compile-time
   suite builds, so its 34 static assertions hold, and its 8 checks at run
@@ -275,6 +276,9 @@ Measured on 2026-11-16:
   natively, in 32 and in 64 bits.
 - The kit, the core and genterp's suite are clean under the address and
   undefined-behaviour sanitizers.
+- Six of the pinned worlds grown on six threads at once, six times each,
+  each over its own state: every growing gives its pin's hash, and
+  ThreadSanitizer reports no race (`make threads TSAN=1`).
 - The tool, timed over 40 runs each way before and after the hash moved to
   the field lists: 25 and 27 ms before, 26 and 24 ms after.
 
@@ -343,24 +347,28 @@ genterp's answers are in `docs/stems/TO_PLAY_FIRST.md`.
 
 ## 9. Open: what building ruling 12 left
 
-**32. The calls of today, once every call takes its state.** Put
-2026-11-17.
+**32. The calls of today, now that every call takes its state.** Put
+2026-11-17, and narrowed the same day as ruling 12's second stage was
+built.
 
 Ruling 12 C moves the old generator's globals into a session, one regime.
-The first stage is built (`763f578`): the djins' state is one struct,
-`gt_djin_state`, and every function acts on the state in use. Two objects
-remain at file scope: the process's own state, and which state is in use.
-So two threads cannot each grow a world at once, and a call made with the
-wrong state in use acts on another world without a word. The second stage
-passes the state to every call; 21 calls of `djin.h` and 2 of `world.h`
-take neither a djin nor a world, and gain a parameter. That is ruled. What
-is not: whether the calls of today stay beside the new ones.
+Both stages are built. The djins' state is one struct, `gt_djin_state`
+(`763f578`); every function that reaches it has a form that names it,
+ending in `_in`, and a world reads its djins through the state it was
+attached in (`685ebd4`). Six worlds grow on six threads at once with no
+race.
+
+The calls of today are kept beside the new forms: 26 of them, acting on
+the state in use. They are why two objects remain at file scope, the
+process's own state and which state is in use. A program that calls them
+can still act on the wrong world, and cannot use threads. What becomes of
+them is the question.
 
 | | Option | Advantages | Disadvantages |
 |---|---|---|---|
-| A | Keep them, over the process's own state, for good (runs until ruled) | Nothing a program does today breaks | Two forms of 23 calls; one regime never quite reached; the two forms can be mixed |
-| **B** | Keep them until the old files move (step 8), and remove them in that commit | A host changes once, where its include paths change anyway (ruling 30); ends at one regime | 23 calls written twice until step 8 |
-| C | Remove them in the second stage | One regime at once | Every host changes now and again at step 8 |
+| A | Keep them for good (runs until ruled) | Nothing a program does today breaks | 26 calls kept twice; two objects at file scope for good; the two forms can be mixed |
+| **B** | Keep them until the old files move (step 8), and remove them in that commit, with the two objects | A host changes once, where its include paths change anyway (ruling 30); ends with nothing at file scope | 26 calls kept twice until step 8 |
+| C | Remove them now | Nothing at file scope at once | Every host changes now, and again at step 8 |
 
 Recommended: **B**. The page `decisions_2026-11-17.html` puts it with
 PL7, PL9 and PL13 of the plan, which also decide genterp's order of work.

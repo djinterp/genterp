@@ -37,7 +37,7 @@ knows a shape or a domain is a module on top of it.
 | The kit: the hash, seeds, two generators, draws, a record's field list, a table of rows, a set of tables and texts that link to each other | Built and tested on branch `stems` |
 | The world's tables by field list, and its hash taken through them | Built: the twelve pinned hashes unchanged, natively and in wasm32 |
 | The core: sessions, the stem registry, contexts, instances, artifacts, budgets | Built, and proven by stems that live only in the suite |
-| The old generator's state in a session (ruling 12) | First stage built: one struct, put in use around a call. Next: every call takes its state |
+| The old generator's state in a session (ruling 12) | Built: one struct, and every call takes it. Six worlds grow on six threads at once (`make threads`) |
 | The C++ face in `namespace genterp` | Not built. The C sources already compile and pass as C++17, 20 and 23 |
 | The context document (a brace text form and JSON, both sources), the journal, undo | Not built |
 | The opt-in coupling to simterp, the optional tools, genterp.js | Not built |
@@ -70,7 +70,8 @@ holds djinterp's `inc/` and `src/`). The style checker needs Python 3.
 
 ```sh
 make DJINTERP_ROOT=../../djinterp            # out/libgenterp.a, out/genterp, the suites
-make test DJINTERP_ROOT=../../djinterp       # 767 checks, the kit's 701, the core's 433
+make test DJINTERP_ROOT=../../djinterp       # 785 checks, the kit's 701, the core's 433
+make threads DJINTERP_ROOT=../../djinterp    # worlds on threads at once; TSAN=1 to check for races
 make DJINTERP_ROOT=../../djinterp CC=clang   # with another compiler
 tools/ladder.sh ../../djinterp               # every level, as C, as C++ and as wasm32
 python3 tools/check_style.py                 # banners, guards, 80 columns
@@ -309,7 +310,7 @@ assertion. The wasm32 rung passes when the kit's and the core's suites
 report no failure there and each of the twelve pinned worlds has the hash
 it has natively, in 32 and in 64 bits.
 
-Measured on 2026-11-17: on each of the fourteen native rungs 767 passed in
+Measured on 2026-11-17: on each of the fourteen native rungs 785 passed in
 genterp's suite, 701 in the kit's and 433 in the core's, with 0 failed; on
 wasm32 the kit's 701 and the core's 433 passed and all twelve worlds
 matched.
@@ -360,8 +361,8 @@ files go there from the first, and the old ones move in one commit.
 |---|---|---|
 | 1 | The repository, the baseline, the ladder, the twelve pins | Done |
 | 2 | The kit: the hash, the generators and their draws, a record's field list, a table of rows | Done |
-| 3 | The session; the stem record and registry; instances, their seeds drawn from the context; artifacts as tables, text and links | Built; the old generator's state is in its second stage |
-| 4 | `world` at version 1: the old generator wrapped whole, the twelve hashes unchanged. Its records are on the kit's hash already | Part done |
+| 3 | The session; the stem record and registry; instances, their seeds drawn from the context; artifacts as tables, text and links; the old generator's state in a session | Done |
+| 4 | `world` at version 1: the old generator wrapped whole, the twelve hashes unchanged. Its records are on the kit's hash already | Next |
 | 5 | The C++ face at 17, 20 and 23, with the parity suite | |
 | 6 | The context document in its two forms, comments kept; reals read and written exactly; the file of tables | |
 | 7 | The journal; undo by replay, then checkpoints | |
