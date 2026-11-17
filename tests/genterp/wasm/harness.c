@@ -35,6 +35,8 @@
 #include "../../../inc/genterp/c/core/strbuf.h"            // gt_strbuf
 #include "../../../inc/genterp/c/djin/djin.h"              // gt_djin_*
 #include "../../../inc/genterp/c/modules/world/records.h"  // the hash
+#include "../../../inc/genterp/c/modules/world/stem.h"     // gt_world_stem
+#include "../../../inc/genterp/c/session.h"                // the core
 #include "../../../inc/genterp/c/world/world.h"            // gt_world
 
 
@@ -113,6 +115,8 @@ gt_test_core(void)
 static struct dj_option_env_registry g_registry;
 static struct gt_world               g_world;
 static struct dj_hash                g_wide;
+static const char*                   g_template      = NULL;
+static uint32_t                      g_template_size = 0u;
 
 // gt_test_load
 //   registers the djins and loads a template; GT_OK, or what failed.
@@ -134,6 +138,8 @@ gt_test_load(const char* _text,
 
     gt_world_init(&g_world);
     gt_world_attach(&g_world);
+    g_template      = _text;
+    g_template_size = _size;
 
     return gt_world_load(&g_world, _text, (size_t)_size);
 }
@@ -203,6 +209,49 @@ gt_test_pin(const char* _lines)
     gt_world_hash_version1(&g_world, &g_wide);
 
     return g_world.hash;
+}
+
+// gt_test_pin_stem
+//   the same world grown through the core, as the stem `world` in a
+// session of its own: the instance's hash, or 0 when any step failed. Its
+// 64-bit hash is left for gt_test_wide_high and gt_test_wide_low.
+GT_EXPORT(gt_test_pin_stem)
+uint32_t
+gt_test_pin_stem(const char* _lines)
+{
+    struct gt_session*  session = gt_session_new();
+    struct gt_context*  context = NULL;
+    struct gt_instance* world   = NULL;
+    uint32_t            hash32  = 0u;
+    uint64_t            hash64  = 0u;
+
+    if (session == NULL)
+    {
+        return 0u;
+    }
+
+    context = gt_context_new(session, 1u);
+    world   = ( (context != NULL) &&
+                (gt_session_register(session, gt_world_stem()) == GT_OK) )
+                  ? gt_context_add(context, "world", "world", 1u, NULL)
+                  : NULL;
+
+    if ( (world == NULL)                                                  ||
+         (gt_instance_give_text(world, "template", g_template,
+                                g_template_size) != GT_OK)               ||
+         (gt_instance_give_text(world, "settings", _lines,
+                                strlen(_lines)) != GT_OK)                ||
+         (gt_context_grow(context) != GT_OK)                              ||
+         (gt_instance_hash(world, &hash32, &hash64) != GT_OK) )
+    {
+        hash32 = 0u;
+    }
+
+    d_hash_start(&g_wide);
+    g_wide.h64 = hash64;
+    gt_session_free(session);
+
+    return hash32;
 }
 
 // gt_test_wide_high, gt_test_wide_low

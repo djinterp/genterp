@@ -33,9 +33,10 @@ TABLE OF CONTENTS
     4.  gt_world_table_record
     5.  gt_world_table_rows
     6.  gt_world_tables_check
+    7.  gt_world_gifts, gt_world_as_tables
 2.  THE HASH
     --------
-    1.  gt_world_hash_version1
+    1.  gt_world_hash_version1, gt_world_hash_tables
     2.  gt_world_refusal
 */
 
@@ -45,6 +46,8 @@ TABLE OF CONTENTS
 // genterp
 #include "../../kit/hash.h"     // dj_hash
 #include "../../kit/record.h"   // dj_record
+#include "../../kit/table.h"    // dj_table, dj_tables
+#include "../../stem.h"         // gt_gift
 #include "../../world/world.h"  // gt_world, gt_vec
 // re_std
 #include <re_std/c/cstdint/dstdint.h>  // int32_t, uint32_t
@@ -141,13 +144,33 @@ const struct gt_vec* gt_world_table_rows(const struct gt_world* _world,
 int32_t gt_world_tables_check(int32_t*  _table,
                               uint32_t* _field);
 
+// 1.7    gt_world_gifts, gt_world_as_tables
+//------------------------------------------------------------------------------
+
+// GT_WORLD_GIFTS
+//   constant: the eighteen tables as what the stem `world` gives, in the
+// order of enum gt_world_table.
+extern const struct gt_gift GT_WORLD_GIFTS[GT_WORLD_TABLE_COUNT];
+
+/**
+ * A world's tables as a set (kit/table.h): one table a gift, over the
+ * world's own rows, with nothing copied.
+ *
+ * @param  _world  The world.
+ * @param  _tables Room for GT_WORLD_TABLE_COUNT tables.
+ * @param  _set    The set, over _tables.
+ */
+void gt_world_as_tables(const struct gt_world* _world,
+                        struct dj_table*       _tables,
+                        struct dj_tables*      _set);
+
 
 //==============================================================================
 // 2.  THE HASH
 //==============================================================================
 
 
-// 2.1    gt_world_hash_version1
+// 2.1    gt_world_hash_version1, gt_world_hash_tables
 //------------------------------------------------------------------------------
 
 /**
@@ -161,6 +184,17 @@ int32_t gt_world_tables_check(int32_t*  _table,
  */
 void gt_world_hash_version1(const struct gt_world* _world,
                             struct dj_hash*        _state);
+
+/**
+ * Feeds what version 1's hash reads of a set of a world's tables, found by
+ * name: what gt_world_hash_version1 feeds of the world they came from. It
+ * is the stem `world`'s hash.
+ *
+ * @param  _made  The tables, as the stem `world` gives them.
+ * @param  _state A hash, started.
+ */
+void gt_world_hash_tables(const struct dj_tables* _made,
+                          struct dj_hash*         _state);
 
 // 2.2    gt_world_refusal
 //------------------------------------------------------------------------------

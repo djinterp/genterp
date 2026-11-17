@@ -32,6 +32,8 @@
 #include "../inc/genterp/c/kit/hash.h"         // d_hash_*
 #include "../inc/genterp/c/kit/random.h"       // d_random_*
 #include "../inc/genterp/c/modules/world/records.h"  // gt_world_table_*
+#include "../inc/genterp/c/modules/world/stem.h"     // gt_world_stem
+#include "../inc/genterp/c/session.h"                // the core
 #include "../inc/genterp/c/world/world.h"      // gt_world
 #include "../inc/genterp/config/c/world/cfg_terrain.h"  // the knobs
 
@@ -1204,6 +1206,48 @@ test_states(void)
     return;
 }
 
+// the twelve pinned worlds: the lines that make each, and its hashes
+static const struct pin PINS[] =
+{
+    { { NULL, NULL, NULL, NULL },                          0x3edd878bu,
+      UINT64_C(0x58de7068b6970beb) },
+    { { "set terrain.sigma=4", NULL, NULL, NULL },         0x9c53bdfau,
+      UINT64_C(0x60c277bb56df507a) },
+    { { "set world.seed=99", NULL, NULL, NULL },           0x077a47ebu,
+      UINT64_C(0xb9d2bd39a1c1766b) },
+    { { "set layout.kind=radial", NULL, NULL, NULL },      0x87172de2u,
+      UINT64_C(0x15d0094b6da5ad22) },
+    { { "set layout.kind=spiral",
+        "set world.stages=-decor", NULL, NULL },           0x66f83616u,
+      UINT64_C(0xd6b699a545c10336) },
+    { { "set water.kind=lakes",
+        "set terrain.ladder=\"tundra swamp|savanna mesa alpine\"",
+        NULL, NULL },                                      0xe30a11deu,
+      UINT64_C(0xe275a07bf3ad807e) },
+    { { "set terrain.algebra.relief=3",
+        "set layout.calculus.at=4,-60", NULL, NULL },      0x909b2ba1u,
+      UINT64_C(0xdac2934cc58fd821) },
+    { { "set terrain.c3_m40.lift=6",
+        "set water.c10_m10.state=sea", NULL, NULL },       0x53ec71a9u,
+      UINT64_C(0x96f421cdaf14e1a9) },
+    { { "set graph.gate_types=nothing",
+        "set road.kind=straight", NULL, NULL },            0x6e5119fdu,
+      UINT64_C(0xd31be30b9c41c75d) },
+    { { "set cosmos.form=system",
+        "set cosmos.algebra.holder=moon",
+        "set cosmos.geometry.tessellation=voxel", NULL },  0x15276ff5u,
+      UINT64_C(0xe1f72ab15bedaff5) },
+    { { "set cosmos.form=systems",
+        "set cosmos.group=area",
+        "set cosmos.tessellation=quad", NULL },            0x74cdca7cu,
+      UINT64_C(0x9111dff733c11c1c) },
+    { { "set cosmos.tessellation=points",
+        "set cosmos.resolution=12",
+        "set cosmos.binary=1",
+        "set cosmos.star=blue" },                          0xef8a0f3bu,
+      UINT64_C(0x66ed21c52a5a7cdb) }
+};
+
 // test_pins
 //   the twelve worlds whose hashes are held, as values, measured on
 // 2026.11.15 under GCC and Clang: the defaults, and eleven sets of console
@@ -1213,46 +1257,6 @@ test_states(void)
 static void
 test_pins(void)
 {
-    static const struct pin PINS[] =
-    {
-        { { NULL, NULL, NULL, NULL },                          0x3edd878bu,
-          UINT64_C(0x58de7068b6970beb) },
-        { { "set terrain.sigma=4", NULL, NULL, NULL },         0x9c53bdfau,
-          UINT64_C(0x60c277bb56df507a) },
-        { { "set world.seed=99", NULL, NULL, NULL },           0x077a47ebu,
-          UINT64_C(0xb9d2bd39a1c1766b) },
-        { { "set layout.kind=radial", NULL, NULL, NULL },      0x87172de2u,
-          UINT64_C(0x15d0094b6da5ad22) },
-        { { "set layout.kind=spiral",
-            "set world.stages=-decor", NULL, NULL },           0x66f83616u,
-          UINT64_C(0xd6b699a545c10336) },
-        { { "set water.kind=lakes",
-            "set terrain.ladder=\"tundra swamp|savanna mesa alpine\"",
-            NULL, NULL },                                      0xe30a11deu,
-          UINT64_C(0xe275a07bf3ad807e) },
-        { { "set terrain.algebra.relief=3",
-            "set layout.calculus.at=4,-60", NULL, NULL },      0x909b2ba1u,
-          UINT64_C(0xdac2934cc58fd821) },
-        { { "set terrain.c3_m40.lift=6",
-            "set water.c10_m10.state=sea", NULL, NULL },       0x53ec71a9u,
-          UINT64_C(0x96f421cdaf14e1a9) },
-        { { "set graph.gate_types=nothing",
-            "set road.kind=straight", NULL, NULL },            0x6e5119fdu,
-          UINT64_C(0xd31be30b9c41c75d) },
-        { { "set cosmos.form=system",
-            "set cosmos.algebra.holder=moon",
-            "set cosmos.geometry.tessellation=voxel", NULL },  0x15276ff5u,
-          UINT64_C(0xe1f72ab15bedaff5) },
-        { { "set cosmos.form=systems",
-            "set cosmos.group=area",
-            "set cosmos.tessellation=quad", NULL },            0x74cdca7cu,
-          UINT64_C(0x9111dff733c11c1c) },
-        { { "set cosmos.tessellation=points",
-            "set cosmos.resolution=12",
-            "set cosmos.binary=1",
-            "set cosmos.star=blue" },                          0xef8a0f3bu,
-          UINT64_C(0x66ed21c52a5a7cdb) }
-    };
     const uint32_t    count = (uint32_t)(sizeof(PINS) / sizeof(PINS[0]));
     struct gt_console con;
 
@@ -1313,6 +1317,138 @@ test_pins(void)
 }
 
 
+// test_world_stem
+//   the old generator as one stem of the core (step 4): every pinned world
+// grown through a session has the hash it has always had, in 32 and in 64
+// bits, as an instance's hash and as its context's (ruling 15); and its
+// tables are the world's, byte for byte.
+static void
+test_world_stem(void)
+{
+    struct gt_session*  session = gt_session_new();
+    struct gt_context*  context = gt_context_new(session, 1u);
+    struct gt_instance* world   = NULL;
+    char                lines[512];
+    uint32_t            hash32  = 0u;
+    uint64_t            hash64  = 0u;
+
+    CHECK(gt_session_register(session, gt_world_stem()) == GT_OK);
+    CHECK(gt_session_stem(session, "world", 0u) == gt_world_stem());
+    world = gt_context_add(context, "world", "world", 1u, NULL);
+    CHECK(world != NULL);
+
+    // a template must be given
+    CHECK(gt_context_grow(context) == GT_ERR_NEED);
+    CHECK(strcmp(gt_session_report(session)->what, "template") == 0);
+    CHECK(gt_instance_give_text(world, "template", g_text, g_size) == GT_OK);
+
+    for (size_t p = 0u; p < sizeof(PINS) / sizeof(PINS[0]); ++p)
+    {
+        size_t at = 0u;
+
+        for (int l = 0; (l < 4) && (PINS[p].lines[l] != NULL); ++l)
+        {
+            const size_t n = strlen(PINS[p].lines[l]);
+
+            memcpy(lines + at, PINS[p].lines[l], n);
+            lines[at + n] = '\n';
+            at           += n + 1u;
+        }
+
+        CHECK(gt_instance_give_text(world, "settings", lines, at) == GT_OK);
+        CHECK(gt_context_grow(context) == GT_OK);
+        CHECK(gt_instance_hash(world, &hash32, &hash64) == GT_OK);
+        CHECK(hash32 == PINS[p].hash);
+        CHECK(hash64 == PINS[p].wide);
+        CHECK(gt_context_hash(context, &hash32, &hash64) == GT_OK);
+        CHECK(hash32 == PINS[p].hash);
+        CHECK(hash64 == PINS[p].wide);
+
+        if (hash32 != PINS[p].hash)
+        {
+            printf("  pin %u through the stem: %08x\n", (unsigned)p,
+                   (unsigned)hash32);
+        }
+    }
+
+    // the defaults again, and the tables against the world's own
+    CHECK(gt_instance_give_text(world, "settings", "", 0u) == GT_OK);
+    CHECK(gt_context_grow(context) == GT_OK);
+    clear_all();
+    CHECK(gt_world_rebuild(&g_world) == GT_OK);
+    CHECK(gt_world_generate(&g_world) == GT_OK);
+
+    for (int32_t t = 0; t < (int32_t)GT_WORLD_TABLE_COUNT; ++t)
+    {
+        const struct gt_vec*    rows   = gt_world_table_rows(&g_world, t);
+        const struct dj_record* record = NULL;
+        size_t                  count  = 0u;
+        const void*             made   =
+            gt_instance_rows(world, gt_world_table_name(t), &count, &record);
+
+        CHECK(count == rows->count);
+        CHECK(record == gt_world_table_record(t));
+        if (t != GT_WORLD_TABLE_CELLS)
+        {
+            CHECK( (count == 0u) ||
+                   ( (made != NULL) &&
+                     (memcmp(made, rows->data,
+                             (size_t)rows->count * rows->element) == 0) ) );
+
+            continue;
+        }
+
+        // a cell's instance is the place of a name the world's settings
+        // used, which this suite's world has collected from earlier tests;
+        // it is no part of the land, and the hash feeds it as -1. Every
+        // other field is the same.
+        {
+            bool same = (made != NULL);
+
+            for (size_t c = 0u; same && (c < count); ++c)
+            {
+                struct gt_cell a = ((const struct gt_cell*)made)[c];
+                struct gt_cell b =
+                    *(const struct gt_cell*)gt_vec_at(rows, (uint32_t)c);
+
+                a.instance = -1;
+                b.instance = -1;
+                same       = (memcmp(&a, &b, sizeof(a)) == 0);
+            }
+
+            CHECK(same);
+        }
+    }
+
+    // a settings line the console refuses is the stem's refusal, by line
+    CHECK(gt_instance_give_text(world, "settings",
+                                "set terrain.sigma=4\nset terrain.sigma=999\n",
+                                42u) == GT_OK);
+    CHECK(gt_context_grow(context) == GT_ERR_STEM);
+    CHECK(gt_session_report(session)->detail ==
+          (int32_t)GT_WORLD_STEM_SETTING);
+    CHECK(gt_session_report(session)->amount == 2);
+    CHECK(!gt_instance_grown(world));
+
+    // and a template that is not one
+    CHECK(gt_instance_give_text(world, "settings", "", 0u) == GT_OK);
+    CHECK(gt_instance_give_text(world, "template", "{ nothing", 9u)
+          == GT_OK);
+    CHECK(gt_context_grow(context) == GT_ERR_STEM);
+    CHECK(gt_session_report(session)->detail ==
+          (int32_t)GT_WORLD_STEM_TEMPLATE);
+
+    // the process's own djins are untouched by all of it
+    CHECK(gt_djin_count() == (uint32_t)GT_DJINS);
+    CHECK(gt_world_generate(&g_world) == GT_OK);
+    CHECK(g_world.hash == 0x3edd878bu);
+
+    gt_session_free(session);
+
+    return;
+}
+
+
 int
 main(int    _argc,
      char** _argv)
@@ -1364,6 +1500,7 @@ main(int    _argc,
     test_tables();
     test_states();
     test_pins();
+    test_world_stem();
 
     gt_world_free(&g_world);
     free(g_text);

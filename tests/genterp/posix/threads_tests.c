@@ -5,8 +5,10 @@
 * (ruling 12, second stage). Each thread registers the djins in its own
 * state and registry, attaches a world in that state, sets one of the
 * pinned worlds' lines through its own console, and grows it again and
-* again; every growing must give that pin's hash. No thread ever puts a
-* state in use, so nothing it does reads what another thread does.
+* again; then grows the same world through a session of its own, as the
+* stem `world` (step 4). Every growing must give that pin's hash. No
+* thread ever puts a state in use, so nothing it does reads what another
+* thread does.
 *   It needs POSIX threads, so it is no rung of the ladder; `make
 * threads` builds and runs it, and under ThreadSanitizer
 * (`make threads TSAN=1`) a race between two worlds is reported as one.
@@ -29,6 +31,8 @@
 #include "../../../inc/genterp/c/console/console.h"  // gt_console
 #include "../../../inc/genterp/c/core/strbuf.h"      // gt_strbuf
 #include "../../../inc/genterp/c/djin/djin.h"        // gt_djin_state
+#include "../../../inc/genterp/c/modules/world/stem.h"  // gt_world_stem
+#include "../../../inc/genterp/c/session.h"             // the core
 #include "../../../inc/genterp/c/world/world.h"      // gt_world
 
 
@@ -161,6 +165,60 @@ grow(void* _job)
     gt_world_free(&world);
     gt_djin_state_free(state);
 
+    // the same world through the core
+    {
+        struct gt_session*  session = gt_session_new();
+        struct gt_context*  context = NULL;
+        struct gt_instance* stem    = NULL;
+        char                lines[512];
+        size_t              at      = 0u;
+        uint32_t            hash    = 0u;
+
+        for (int i = 0; (i < 3) && (job->lines[i] != NULL); ++i)
+        {
+            const size_t n = strlen(job->lines[i]);
+
+            memcpy(lines + at, job->lines[i], n);
+            lines[at + n] = '\n';
+            at           += n + 1u;
+        }
+
+        context = (session != NULL) ? gt_context_new(session, 1u) : NULL;
+        stem    = ( (context != NULL) &&
+                    (gt_session_register(session, gt_world_stem()) == GT_OK) )
+                      ? gt_context_add(context, "world", "world", 1u, NULL)
+                      : NULL;
+
+        if ( (stem == NULL)                                                ||
+             (gt_instance_give_text(stem, "template", g_text, g_size)
+              != GT_OK)                                                    ||
+             (gt_instance_give_text(stem, "settings", lines, at) != GT_OK) )
+        {
+            ++job->failed;
+        }
+
+        for (int n = 0; (stem != NULL) && (n < GROWINGS / 2); ++n)
+        {
+            gt_instance_set_seed(stem, gt_instance_seed(stem));
+
+            if ( (gt_context_grow(context) == GT_OK)                 &&
+                 (gt_instance_hash(stem, &hash, NULL) == GT_OK)      &&
+                 (hash == job->hash) )
+            {
+                ++job->passed;
+            }
+            else
+            {
+                ++job->failed;
+                printf("FAIL: through the stem, %s gave %08x\n",
+                       (job->lines[0] != NULL) ? job->lines[0] : "defaults",
+                       (unsigned)hash);
+            }
+        }
+
+        gt_session_free(session);
+    }
+
     return NULL;
 }
 
@@ -216,8 +274,8 @@ main(int    _argc,
     }
 
     free(g_text);
-    printf("threads: %d, each growing its world %d times\n", count,
-           GROWINGS);
+    printf("threads: %d, each growing its world %d times, and %d through "
+           "the core\n", count, GROWINGS, GROWINGS / 2);
     printf("passed: %d   failed: %d\n", passed, failed);
 
     return (failed == 0) ? 0 : 1;

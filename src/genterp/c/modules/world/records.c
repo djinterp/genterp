@@ -316,6 +316,29 @@ D_STATIC_ASSERT( (sizeof(GT_INTERNAL_TABLES) /
                   sizeof(GT_INTERNAL_TABLES[0])) == GT_WORLD_TABLE_COUNT,
                  "a record type for every table");
 
+// what the stem `world` gives: a table for each, in the same order
+const struct gt_gift GT_WORLD_GIFTS[GT_WORLD_TABLE_COUNT] =
+{
+    { "cells", GT_SHAPE_TABLE, &GT_INTERNAL_TABLES[0].record },
+    { "places", GT_SHAPE_TABLE, &GT_INTERNAL_TABLES[1].record },
+    { "points", GT_SHAPE_TABLE, &GT_INTERNAL_TABLES[2].record },
+    { "props", GT_SHAPE_TABLE, &GT_INTERNAL_TABLES[3].record },
+    { "route_points", GT_SHAPE_TABLE, &GT_INTERNAL_TABLES[4].record },
+    { "bodies", GT_SHAPE_TABLE, &GT_INTERNAL_TABLES[5].record },
+    { "facets", GT_SHAPE_TABLE, &GT_INTERNAL_TABLES[6].record },
+    { "corners", GT_SHAPE_TABLE, &GT_INTERNAL_TABLES[7].record },
+    { "landings", GT_SHAPE_TABLE, &GT_INTERNAL_TABLES[8].record },
+    { "landing_slots", GT_SHAPE_TABLE, &GT_INTERNAL_TABLES[9].record },
+    { "lanes", GT_SHAPE_TABLE, &GT_INTERNAL_TABLES[10].record },
+    { "lane_points", GT_SHAPE_TABLE, &GT_INTERNAL_TABLES[11].record },
+    { "asteroids", GT_SHAPE_TABLE, &GT_INTERNAL_TABLES[12].record },
+    { "slots", GT_SHAPE_TABLE, &GT_INTERNAL_TABLES[13].record },
+    { "roads", GT_SHAPE_TABLE, &GT_INTERNAL_TABLES[14].record },
+    { "areas", GT_SHAPE_TABLE, &GT_INTERNAL_TABLES[15].record },
+    { "routes", GT_SHAPE_TABLE, &GT_INTERNAL_TABLES[16].record },
+    { "stations", GT_SHAPE_TABLE, &GT_INTERNAL_TABLES[17].record },
+};
+
 const char*
 gt_world_table_name(int32_t _table)
 {
@@ -401,39 +424,88 @@ gt_world_tables_check(int32_t*  _table,
 //==============================================================================
 
 void
-gt_world_hash_version1(const struct gt_world* _world,
-                       struct dj_hash*        _state)
+gt_world_as_tables(const struct gt_world* _world,
+                   struct dj_table*       _tables,
+                   struct dj_tables*      _set)
 {
-    const struct dj_record* cell =
-        &GT_INTERNAL_TABLES[GT_WORLD_TABLE_CELLS].record;
-    const uint32_t          instance = d_record_find(cell, "instance");
-
-    // a cell's instance is a name's place, not the land: fed as -1
-    for (uint32_t i = 0u; i < _world->cells.count; ++i)
+    for (int32_t t = 0; t < (int32_t)GT_WORLD_TABLE_COUNT; ++t)
     {
-        const void* row = ((const unsigned char*)_world->cells.data) +
-                          ((size_t)i * cell->size);
+        const struct gt_vec* rows = gt_world_table_rows(_world, t);
 
-        for (uint32_t f = 0u; f < cell->field_count; ++f)
+        _tables[t].name   = GT_INTERNAL_TABLES[t].name;
+        _tables[t].record = &GT_INTERNAL_TABLES[t].record;
+        _tables[t].rows   = rows->data;
+        _tables[t].count  = rows->count;
+    }
+
+    _set->tables      = _tables;
+    _set->table_count = (uint32_t)GT_WORLD_TABLE_COUNT;
+    _set->texts       = NULL;
+    _set->text_count  = 0u;
+
+    return;
+}
+
+void
+gt_world_hash_tables(const struct dj_tables* _made,
+                     struct dj_hash*         _state)
+{
+    for (int32_t t = 0; t < GT_WORLD_TABLES_HASHED; ++t)
+    {
+        const uint32_t at =
+            d_tables_find_table(_made, GT_INTERNAL_TABLES[t].name);
+        const struct dj_record* record = &GT_INTERNAL_TABLES[t].record;
+        const unsigned char*    rows   = NULL;
+        size_t                  count  = 0u;
+
+        if (at < _made->table_count)
         {
-            if (f == instance)
+            rows  = (const unsigned char*)_made->tables[at].rows;
+            count = _made->tables[at].count;
+        }
+
+        if (t != GT_WORLD_TABLE_CELLS)
+        {
+            d_record_hash_rows(_state, record, rows, count);
+
+            continue;
+        }
+
+        // a cell's instance is a name's place, not the land: fed as -1
+        {
+            const uint32_t instance = d_record_find(record, "instance");
+
+            for (size_t i = 0u; i < count; ++i)
             {
-                d_hash_i32(_state, -1);
-            }
-            else
-            {
-                d_field_hash(_state, &cell->fields[f], row);
+                const void* row = rows + (i * record->size);
+
+                for (uint32_t f = 0u; f < record->field_count; ++f)
+                {
+                    if (f == instance)
+                    {
+                        d_hash_i32(_state, -1);
+                    }
+                    else
+                    {
+                        d_field_hash(_state, &record->fields[f], row);
+                    }
+                }
             }
         }
     }
 
-    for (int32_t t = GT_WORLD_TABLE_PLACES; t < GT_WORLD_TABLES_HASHED; ++t)
-    {
-        const struct gt_vec* rows = gt_world_table_rows(_world, t);
+    return;
+}
 
-        d_record_hash_rows(_state, &GT_INTERNAL_TABLES[t].record, rows->data,
-                           rows->count);
-    }
+void
+gt_world_hash_version1(const struct gt_world* _world,
+                       struct dj_hash*        _state)
+{
+    struct dj_table  tables[GT_WORLD_TABLE_COUNT];
+    struct dj_tables set;
+
+    gt_world_as_tables(_world, tables, &set);
+    gt_world_hash_tables(&set, _state);
 
     return;
 }

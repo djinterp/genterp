@@ -2,7 +2,8 @@
 //  genterp [tests]                                                     run.mjs
 //
 //  Runs the wasm32 harness in node: the kit's suite and the core's whole,
-//  then the twelve pinned worlds, each held to the value it has natively, in 32 and in 64
+//  then the twelve pinned worlds, grown directly and through the core as
+//  the stem `world`, each held to the value it has natively, in 32 and in 64
 //  bits. Prints `passed: N   failed: 0` last, as the native suites do.
 //
 //      node tests/genterp/wasm/run.mjs HARNESS.wasm TEMPLATE
@@ -109,6 +110,16 @@ for (const [lines, hash, wide] of PINS) {
 
   check(hex(got, 8) === hash, `${name}: ${hex(got, 8)}, not ${hash}`);
   check(gotWide === wide, `${name}: ${gotWide}, not ${wide}`);
+
+  // and through the core, as the stem `world`
+  const viaStem = host.withStrings([lines.join('\n')],
+                                   (p) => x.gt_test_pin_stem(p));
+  const viaWide = hex(x.gt_test_wide_high(), 8) + hex(x.gt_test_wide_low(), 8);
+
+  check(hex(viaStem, 8) === hash,
+        `${name} through the stem: ${hex(viaStem, 8)}, not ${hash}`);
+  check(viaWide === wide,
+        `${name} through the stem: ${viaWide}, not ${wide}`);
 }
 
 x.free(at);
