@@ -1420,6 +1420,44 @@ test_world_stem(void)
         }
     }
 
+    // budget.cells (PL13 C): the default world's cells and facets exactly
+    // grow it with its hash; one fewer is refused by the budget's name,
+    // before the land is made, and none is the same; the system of points
+    // is refused at its facets
+    {
+        const uint64_t made = (uint64_t)g_world.cells.count +
+                              (uint64_t)g_world.facets.count;
+
+        CHECK(gt_session_set_int(session, "budget.cells", (int64_t)made)
+              == GT_OK);
+        CHECK(gt_context_grow(context) == GT_OK);
+        CHECK(gt_instance_give_text(world, "settings", "", 0u) == GT_OK);
+        CHECK(gt_context_grow(context) == GT_OK);
+        CHECK(gt_instance_hash(world, &hash32, NULL) == GT_OK);
+        CHECK(hash32 == 0x3edd878bu);
+        CHECK(gt_session_spent(session, GT_BUDGET_CELLS) == made);
+
+        CHECK(gt_session_set_int(session, "budget.cells",
+                                 (int64_t)g_world.cells.count - 1) == GT_OK);
+        CHECK(gt_instance_give_text(world, "settings", "", 0u) == GT_OK);
+        CHECK(gt_context_grow(context) == GT_ERR_BUDGET);
+        CHECK(strcmp(gt_session_report(session)->what, "budget.cells") == 0);
+        CHECK(!gt_instance_grown(world));
+
+        CHECK(gt_session_set_int(session, "budget.cells", 5000) == GT_OK);
+        CHECK(gt_instance_give_text(world, "settings",
+                                    "set cosmos.resolution=512\n", 26u)
+              == GT_OK);
+        CHECK(gt_context_grow(context) == GT_ERR_BUDGET);
+        CHECK(strcmp(gt_session_report(session)->what, "budget.cells") == 0);
+
+        CHECK(gt_session_set_int(session, "budget.cells", 0) == GT_OK);
+        CHECK(gt_instance_give_text(world, "settings", "", 0u) == GT_OK);
+        CHECK(gt_context_grow(context) == GT_OK);
+        CHECK(gt_instance_hash(world, &hash32, NULL) == GT_OK);
+        CHECK(hash32 == 0x3edd878bu);
+    }
+
     // a settings line the console refuses is the stem's refusal, by line
     CHECK(gt_instance_give_text(world, "settings",
                                 "set terrain.sigma=4\nset terrain.sigma=999\n",

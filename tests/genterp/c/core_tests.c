@@ -26,6 +26,7 @@
 #include <string.h>  // strlen, strcmp, memcmp
 // genterp
 #include "../../../inc/genterp/c/session.h"  // the core
+#include "../../../inc/genterp/config/c/cfg_budget.h"  // GT_CFG_BUDGET_*
 
 
 static int g_passed = 0;
@@ -124,6 +125,12 @@ tree_grow_as(struct gt_grow* _grow,
         int32_t           depth  = 0;
         int32_t           status = gt_grow_spend(_grow, 1u);
         char              label[16];
+
+        // a node is a step and a cell
+        if (status == GT_OK)
+        {
+            status = gt_grow_cells(_grow, 1u);
+        }
 
         if (status != GT_OK)
         {
@@ -676,10 +683,18 @@ test_registry(void)
     CHECK(gt_session_stem(session, "test.other", 0u) == NULL);
 
     // the session's own rows are a table like any other
-    CHECK(d_rows_check_table(gt_session_rows(&count), 3u,
+    CHECK(d_rows_check_table(gt_session_rows(&count), 4u,
                              sizeof(struct gt_session_values), NULL)
           == D_ROW_OK);
-    CHECK(count == 3u);
+    CHECK(count == 4u);
+
+    // each begins at its knob (config/c/cfg_budget.h)
+    CHECK(gt_session_get(session)->budget_bytes ==
+          (uint64_t)GT_CFG_BUDGET_BYTES);
+    CHECK(gt_session_get(session)->budget_output ==
+          (uint64_t)GT_CFG_BUDGET_OUTPUT);
+    CHECK(gt_session_get(session)->budget_cells ==
+          (uint64_t)GT_CFG_BUDGET_CELLS);
     CHECK(d_rows_check_table(gt_context_rows(&count), 2u,
                              sizeof(struct gt_context_values), NULL)
           == D_ROW_OK);
@@ -1258,6 +1273,25 @@ test_budgets(void)
     CHECK(gt_session_set_int(session, "budget.bytes", 0) == GT_OK);
     CHECK(gt_context_grow(context) == GT_OK);
     CHECK(gt_session_spent(session, 9) == 0u);
+
+    // cells: what one growing makes, counted before each is made. Trees of
+    // 4,999 and 8 nodes to grow: with 5,000 the first by name is grown and
+    // the second refused at its second cell, which is not counted
+    CHECK(gt_instance_set_int(a, "count", 4999) == GT_OK);
+    CHECK(gt_instance_set_int(b, "count", 8) == GT_OK);
+    CHECK(gt_session_set_int(session, "budget.cells", 5000) == GT_OK);
+    CHECK(gt_context_grow(context) == GT_ERR_BUDGET);
+    CHECK(is_text(report(session)->what, "budget.cells"));
+    CHECK(is_text(report(session)->instance, "b"));
+    CHECK(report(session)->amount == 1);
+    CHECK(gt_instance_grown(a));
+    CHECK(!gt_instance_grown(b));
+    CHECK(gt_session_spent(session, GT_BUDGET_CELLS) == 5000u);
+
+    // and the count begins again with each growing
+    CHECK(gt_context_grow(context) == GT_OK);
+    CHECK(gt_session_spent(session, GT_BUDGET_CELLS) == 8u);
+    CHECK(gt_session_set_int(session, "budget.cells", 0) == GT_OK);
 
     // a context given back gives back all it held
     gt_context_free(context);

@@ -12,6 +12,7 @@
 #include "../../../../../inc/genterp/c/modules/world/stem.h"
 
 // std
+#include <stdio.h>   // snprintf
 #include <stdlib.h>  // malloc, free
 #include <string.h>  // memcpy
 // genterp
@@ -19,6 +20,7 @@
 #include "../../../../../inc/genterp/c/core/strbuf.h"            // gt_strbuf
 #include "../../../../../inc/genterp/c/djin/djin.h"              // state
 #include "../../../../../inc/genterp/c/modules/world/records.h"  // tables
+#include "../../../../../inc/genterp/c/session.h"                // budgets
 #include "../../../../../inc/genterp/c/world/world.h"            // gt_world
 
 
@@ -103,6 +105,9 @@ gt_internal_stem_grow_in(struct gt_grow*               _grow,
     const char* settings = gt_grow_need_text(_grow, "settings", &given);
     char        message[256];
     int32_t     status   = GT_OK;
+    uint64_t    room     = 0u;
+    uint64_t    limit    = 0u;
+    int         bounded  = 0;
 
     (void)d_option_env_registry_init(&_work->registry, "genterp");
     status = gt_register_in(_state, &_work->registry, message,
@@ -135,6 +140,37 @@ gt_internal_stem_grow_in(struct gt_grow*               _grow,
         }
     }
 
+    // budget.cells: the old generator cannot count as it goes, so each of
+    // its stages is bounded by what the budget leaves, before it begins
+    room = gt_grow_room(_grow, GT_BUDGET_CELLS);
+
+    if (room == 0u)
+    {
+        return gt_grow_cells(_grow, 1u);
+    }
+
+    limit = (uint64_t)gt_djin_int(gt_world_djin(&_work->world,
+                                                GT_DJIN_WORLD),
+                                  GT_WORLD_CELL_LIMIT,
+                                  NULL,
+                                  0u);
+    bounded = (room < limit);
+
+    if (bounded)
+    {
+        (void)snprintf(_work->line, sizeof(_work->line),
+                       "set world.cell_limit=%llu",
+                       (unsigned long long)room);
+        gt_strbuf_clear(&_work->reply);
+
+        if (gt_console_run(&_work->console, _work->line, &_work->reply) !=
+            GT_CONSOLE_OK)
+        {
+            return gt_grow_refuse(_grow, GT_WORLD_STEM_SETTING, "settings",
+                                  0);
+        }
+    }
+
     status = gt_world_rebuild(&_work->world);
 
     if (status == GT_OK)
@@ -142,9 +178,26 @@ gt_internal_stem_grow_in(struct gt_grow*               _grow,
         status = gt_world_generate(&_work->world);
     }
 
+    // a stage that met a limit the budget set is the budget's refusal
+    if ( bounded &&
+         (status == GT_ERR_CAPACITY) )
+    {
+        return gt_grow_cells(_grow, room + 1u);
+    }
+
     if (status != GT_OK)
     {
         return gt_grow_refuse(_grow, GT_WORLD_STEM_GROW, "world", status);
+    }
+
+    // the cells made, land and facets together
+    status = gt_grow_cells(_grow,
+                           (uint64_t)_work->world.cells.count +
+                           (uint64_t)_work->world.facets.count);
+
+    if (status != GT_OK)
+    {
+        return status;
     }
 
     // a step a cell

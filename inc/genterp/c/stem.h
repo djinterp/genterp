@@ -41,7 +41,7 @@ TABLE OF CONTENTS
 2.  WHAT A STEM GROWS THROUGH
     -------------------------
     1.  gt_grow_seed, gt_grow_random, gt_grow_scale
-    2.  gt_grow_spend
+    2.  gt_grow_spend, gt_grow_cells, gt_grow_room
     3.  gt_grow_rows, gt_grow_table
     4.  gt_grow_text
     5.  gt_grow_need_rows, gt_grow_need_text
@@ -186,7 +186,7 @@ struct dj_random* gt_grow_random(struct gt_grow* _grow);
 int32_t gt_grow_scale(struct gt_grow* _grow,
                       double*         _metres);
 
-// 2.2    gt_grow_spend
+// 2.2    gt_grow_spend, gt_grow_cells, gt_grow_room
 //------------------------------------------------------------------------------
 
 /**
@@ -199,6 +199,28 @@ int32_t gt_grow_scale(struct gt_grow* _grow,
  */
 int32_t gt_grow_spend(struct gt_grow* _grow,
                       uint64_t        _steps);
+
+/**
+ * Counts cells a stem is about to make against `budget.cells`, before it
+ * makes them. A stem that makes cells (land, facets, a board's squares)
+ * calls this with each batch.
+ *
+ * @return GT_OK, the cells counted; GT_ERR_BUDGET, with nothing counted,
+ *         when they are more than the budget leaves, which the stem
+ *         returns at once.
+ */
+int32_t gt_grow_cells(struct gt_grow* _grow,
+                      uint64_t        _cells);
+
+/**
+ * What a budget leaves this growing: its bound less what is spent, 0 when
+ * it has run out, or UINT64_MAX when it has no bound. A stem that cannot
+ * count as it goes bounds itself by this before it begins.
+ *
+ * @param  _budget enum gt_budget (session.h); 0 for one unknown.
+ */
+uint64_t gt_grow_room(const struct gt_grow* _grow,
+                      int32_t               _budget);
 
 // 2.3    gt_grow_rows, gt_grow_table
 //------------------------------------------------------------------------------

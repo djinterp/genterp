@@ -15,10 +15,13 @@
 *   EVERY REFUSAL IS A KEY AND ITS FIELDS (gt_report): a status, and the
 * stem, the instance, the row or table, the place and the amount it is
 * about. No sentence is made here; a host has a table for that.
-*   BUDGETS are three rows of a session. `budget.bytes` bounds what the
-* session holds; `budget.output` what its instances have made;
-* `budget.steps` the work of one call to gt_context_grow. Each is 0 for no
-* bound. One that runs out refuses by name.
+*   BUDGETS are rows of a session (PL13 C). Three are shared with every
+* project: `budget.bytes` bounds what the session holds, checked before
+* each allocation; `budget.output` what its instances have made;
+* `budget.steps` the work of one call to gt_context_grow. One is genterp's
+* own: `budget.cells`, the cells one call to gt_context_grow may make. Each
+* is 0 for no bound, and begins at its knob's default
+* (config/c/cfg_budget.h). The first that runs out refuses, by name.
 *
 *
 * path:      /inc/genterp/c/session.h
@@ -142,6 +145,7 @@ struct gt_session_values
     uint64_t budget_steps;   // `budget.steps`
     uint64_t budget_bytes;   // `budget.bytes`
     uint64_t budget_output;  // `budget.output`
+    uint64_t budget_cells;   // `budget.cells`
 };
 
 // gt_budget
@@ -150,12 +154,13 @@ enum gt_budget
 {
     GT_BUDGET_STEPS  = 0,
     GT_BUDGET_BYTES  = 1,
-    GT_BUDGET_OUTPUT = 2
+    GT_BUDGET_OUTPUT = 2,
+    GT_BUDGET_CELLS  = 3
 };
 
 /**
  * The table of a session's rows: `budget.steps`, `budget.bytes`,
- * `budget.output`, over gt_session_values.
+ * `budget.output`, `budget.cells`, over gt_session_values.
  */
 const struct dj_row* gt_session_rows(uint32_t* _count);
 
@@ -176,7 +181,7 @@ int32_t gt_session_set_int(struct gt_session* _session,
 
 /**
  * What a budget stands at: the bytes the session holds, the bytes its
- * instances have made, or the steps of the last gt_context_grow.
+ * instances have made, or the steps or cells of the last gt_context_grow.
  *
  * @param  _budget enum gt_budget.
  */

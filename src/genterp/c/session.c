@@ -11,6 +11,7 @@
 *******************************************************************************/
 
 #include "../../../inc/genterp/c/session.h"
+#include "../../../inc/genterp/config/c/cfg_budget.h"  // GT_CFG_BUDGET_*
 
 // std
 #include <stdlib.h>  // malloc, realloc, free
@@ -89,7 +90,7 @@ struct gt_session
     char                     report_instance[GT_INTERNAL_NAME];
     char                     report_what[GT_INTERNAL_NAME];
     struct gt_session_values values;
-    uint64_t                 spent[3];
+    uint64_t                 spent[4];
     const struct gt_stem**   stems;
     uint32_t                 stem_count;
     uint32_t                 stem_capacity;
@@ -109,14 +110,21 @@ static const char* const GT_INTERNAL_GENERATORS[] = { "xoshiro256", "pcg64" };
 static const struct dj_row GT_INTERNAL_SESSION_ROWS[] =
 {
     D_ROW_INT_NAMED("budget.steps", struct gt_session_values, budget_steps,
-                    D_FIELD_U64, 0, 0, INT64_MAX, "steps", "Budgets",
+                    D_FIELD_U64, GT_CFG_BUDGET_STEPS, 0, INT64_MAX, "steps",
+                    "Budgets",
                     "the work one growing may take; 0 for no bound"),
     D_ROW_INT_NAMED("budget.bytes", struct gt_session_values, budget_bytes,
-                    D_FIELD_U64, 0, 0, INT64_MAX, "bytes", "Budgets",
+                    D_FIELD_U64, GT_CFG_BUDGET_BYTES, 0, INT64_MAX, "bytes",
+                    "Budgets",
                     "the memory a session may hold; 0 for no bound"),
     D_ROW_INT_NAMED("budget.output", struct gt_session_values, budget_output,
-                    D_FIELD_U64, 0, 0, INT64_MAX, "bytes", "Budgets",
-                    "what a session's instances may make; 0 for no bound")
+                    D_FIELD_U64, GT_CFG_BUDGET_OUTPUT, 0, INT64_MAX, "bytes",
+                    "Budgets",
+                    "what a session's instances may make; 0 for no bound"),
+    D_ROW_INT_NAMED("budget.cells", struct gt_session_values, budget_cells,
+                    D_FIELD_U64, GT_CFG_BUDGET_CELLS, 0, INT64_MAX, "cells",
+                    "Budgets",
+                    "the cells one growing may make; 0 for no bound")
 };
 
 static const struct dj_row GT_INTERNAL_CONTEXT_ROWS[] =
@@ -491,7 +499,7 @@ gt_session_spent(const struct gt_session* _session,
                  int32_t                  _budget)
 {
     return ( (_budget < 0) ||
-             (_budget > (int32_t)GT_BUDGET_OUTPUT) )
+             (_budget > (int32_t)GT_BUDGET_CELLS) )
                ? 0u
                : _session->spent[_budget];
 }
@@ -1973,6 +1981,52 @@ gt_grow_spend(struct gt_grow* _grow,
     return GT_OK;
 }
 
+int32_t
+gt_grow_cells(struct gt_grow* _grow,
+              uint64_t        _cells)
+{
+    struct gt_session* session = _grow->instance->context->session;
+
+    if ( (session->values.budget_cells != 0u) &&
+         ( _cells >
+           (session->values.budget_cells - session->spent[GT_BUDGET_CELLS]) ) )
+    {
+        return gt_internal_refuse(session, GT_ERR_BUDGET, 0, _grow->instance,
+                                  NULL, "budget.cells", 0u, 0u,
+                                  (int64_t)_cells);
+    }
+
+    session->spent[GT_BUDGET_CELLS] += _cells;
+
+    return GT_OK;
+}
+
+uint64_t
+gt_grow_room(const struct gt_grow* _grow,
+             int32_t               _budget)
+{
+    const struct gt_session* session = _grow->instance->context->session;
+    uint64_t                 bound   = 0u;
+
+    switch (_budget)
+    {
+        case GT_BUDGET_STEPS:  bound = session->values.budget_steps;  break;
+        case GT_BUDGET_BYTES:  bound = session->values.budget_bytes;  break;
+        case GT_BUDGET_OUTPUT: bound = session->values.budget_output; break;
+        case GT_BUDGET_CELLS:  bound = session->values.budget_cells;  break;
+        default:               return 0u;
+    }
+
+    if (bound == 0u)
+    {
+        return UINT64_MAX;
+    }
+
+    return (session->spent[_budget] >= bound)
+               ? 0u
+               : (bound - session->spent[_budget]);
+}
+
 void*
 gt_grow_rows(struct gt_grow* _grow,
              const char*     _gift,
@@ -2356,6 +2410,7 @@ gt_context_grow(struct gt_context* _context)
     uint32_t           o       = 0u;
 
     session->spent[GT_BUDGET_STEPS] = 0u;
+    session->spent[GT_BUDGET_CELLS] = 0u;
 
     for (done = 0u; (status == GT_OK) && (done < _context->count); ++done)
     {
