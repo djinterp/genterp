@@ -1,0 +1,211 @@
+/*******************************************************************************
+* genterp [tests]                                                      harness.c
+*
+*   The suites as a wasm32 module: the kit's suite whole, and the pinned
+* worlds one at a time, for a host (run.mjs) to call. It is how the same
+* values are held where there is no C library but genterp's own and reals
+* lie in a module's memory.
+*   The kit's suite is the kit's own file, compiled in here with its `main`
+* given another name; this file supplies the two things that file asks of a
+* C library and the wasm32 build has none of: printf, which goes to the
+* host, and nan.
+*
+*
+* path:      /tests/genterp/wasm/harness.c
+* link(s):   TBA
+* author(s): Samuel 'teer' Neal-Blim                         created: 2026.11.16
+*******************************************************************************/
+
+// std
+#include <stdarg.h>  // va_list
+#include <stddef.h>  // size_t
+#include <stdio.h>   // vsnprintf
+
+// what the kit's suite asks of a C library
+int    printf(const char* _format, ...);
+double nan(const char* _tag);
+
+// the kit's suite, whole
+#define main gt_internal_kit_main
+#include "../c/kit/kit_tests.c"
+#undef main
+
+// genterp
+#include "../../../inc/genterp/c/console/console.h"        // gt_console
+#include "../../../inc/genterp/c/core/strbuf.h"            // gt_strbuf
+#include "../../../inc/genterp/c/djin/djin.h"              // gt_djin_*
+#include "../../../inc/genterp/c/modules/world/records.h"  // the hash
+#include "../../../inc/genterp/c/world/world.h"            // gt_world
+
+
+//==============================================================================
+// 1.  WHAT THE HOST SUPPLIES, AND WHAT STANDS IN FOR A C LIBRARY
+//==============================================================================
+
+// text for the host to show
+__attribute__((import_module("env"), import_name("gt_host_write")))
+void gt_host_write(const char* _text,
+                   int         _length);
+
+int
+printf(const char* _format, ...)
+{
+    char    text[512];
+    va_list arguments;
+    int     length = 0;
+
+    va_start(arguments, _format);
+    length = vsnprintf(text, sizeof(text), _format, arguments);
+    va_end(arguments);
+
+    if (length >= (int)sizeof(text))
+    {
+        length = (int)sizeof(text) - 1;
+    }
+
+    if (length > 0)
+    {
+        gt_host_write(text, length);
+    }
+
+    return length;
+}
+
+double
+nan(const char* _tag)
+{
+    (void)_tag;
+
+    return __builtin_nan("");
+}
+
+
+//==============================================================================
+// 2.  THE KIT'S SUITE
+//==============================================================================
+
+// gt_test_kit
+//   runs the kit's suite; 0 when nothing failed. Its last line, sent to the
+// host, is `passed: N   failed: 0`.
+GT_EXPORT(gt_test_kit)
+int32_t
+gt_test_kit(void)
+{
+    return (int32_t)gt_internal_kit_main();
+}
+
+
+//==============================================================================
+// 3.  THE PINNED WORLDS
+//==============================================================================
+
+static struct dj_option_env_registry g_registry;
+static struct gt_world               g_world;
+static struct dj_hash                g_wide;
+
+// gt_test_load
+//   registers the djins and loads a template; GT_OK, or what failed.
+GT_EXPORT(gt_test_load)
+int32_t
+gt_test_load(const char* _text,
+             uint32_t    _size)
+{
+    char    message[256];
+    int32_t status = GT_OK;
+
+    (void)d_option_env_registry_init(&g_registry, "genterp");
+    status = gt_register(&g_registry, message, sizeof(message));
+
+    if (status != GT_OK)
+    {
+        return status;
+    }
+
+    gt_world_init(&g_world);
+    gt_world_attach(&g_world);
+
+    return gt_world_load(&g_world, _text, (size_t)_size);
+}
+
+// gt_test_pin
+//   from the defaults, runs console lines (one a line of _lines), builds the
+// graph again and generates; the world's hash, or 0 when any step failed.
+GT_EXPORT(gt_test_pin)
+uint32_t
+gt_test_pin(const char* _lines)
+{
+    struct gt_console console;
+    struct gt_strbuf  reply;
+    char              line[256];
+    size_t            at     = 0u;
+    bool              failed = false;
+
+    for (uint32_t d = 0u; d < gt_djin_count(); ++d)
+    {
+        gt_djin_clear(gt_djin_at(d));
+    }
+
+    gt_console_init(&console, &g_registry, &g_world);
+    gt_strbuf_init(&reply);
+
+    while (_lines[at] != '\0')
+    {
+        size_t length = 0u;
+
+        while ( (_lines[at + length] != '\0') &&
+                (_lines[at + length] != '\n') )
+        {
+            ++length;
+        }
+
+        if ( (length > 0u) &&
+             (length < sizeof(line)) )
+        {
+            memcpy(line, _lines + at, length);
+            line[length] = '\0';
+
+            if (gt_console_run(&console, line, &reply) != GT_CONSOLE_OK)
+            {
+                failed = true;
+            }
+        }
+
+        at += length;
+
+        if (_lines[at] == '\n')
+        {
+            ++at;
+        }
+    }
+
+    gt_strbuf_free(&reply);
+
+    if ( failed                                 ||
+         (gt_world_rebuild(&g_world) != GT_OK)  ||
+         (gt_world_generate(&g_world) != GT_OK) ||
+         gt_world_refusal(&g_world, NULL, NULL, NULL) )
+    {
+        return 0u;
+    }
+
+    d_hash_start(&g_wide);
+    gt_world_hash_version1(&g_world, &g_wide);
+
+    return g_world.hash;
+}
+
+// gt_test_wide_high, gt_test_wide_low
+//   the last pinned world's hash in 64 bits, a half each.
+GT_EXPORT(gt_test_wide_high)
+uint32_t
+gt_test_wide_high(void)
+{
+    return (uint32_t)(d_hash_value64(&g_wide) >> 32);
+}
+
+GT_EXPORT(gt_test_wide_low)
+uint32_t
+gt_test_wide_low(void)
+{
+    return (uint32_t)(d_hash_value64(&g_wide) & 0xffffffffu);
+}

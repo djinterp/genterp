@@ -1,11 +1,11 @@
 # genterp: the owner's rulings
 
 Rulings on the decisions of 2026-11-15 and 2026-11-16, as the owner sent
-them on 2026-11-16 in two parts, with what each asks of the build. Where a
+them on 2026-11-16 in three parts, with what each asks of the build. Where a
 ruling and a recommendation differ, the ruling is what is built.
 
-Status of this file: 42 rulings recorded (sections 2 and 5). Four questions
-that the second part raises are open (section 6).
+Status of this file: all 46 rulings recorded (sections 2, 5 and 6). None is
+open. What is built under them is in sections 4 and 7.
 
 
 ## 1. The ground rule (2026-11-16)
@@ -254,12 +254,22 @@ All 46 decisions are ruled. None is open.
 | Commit | Does | Ruling |
 |---|---|---|
 | `ea77b96` | `kit/hash.h` and `kit/random.h`, their suite, and the kit at compile time on the C++ rungs | 1, 4c, 10a, 11a, 11b, 11c |
-| the one after | A choice by whole-number weights; these rulings | 1 |
+| `d11cc11` | A choice by whole-number weights; these rulings | 1 |
+| `11d8f26` | `kit/record.h`, a record's field list, and `kit/row.h`, a table of rows | 4a, 4b, 16, 18a, 18b |
+| `96ad60f` | `modules/world/records`: the world's eighteen tables, each with its field list; the world's hash taken through them | 16, 18a |
+| the one after | The wasm32 rung: the kit's suite and the twelve pinned worlds, in node | 5 |
 
-Measured on 2026-11-16, on all fourteen rungs: 565 passed in the suite,
-400 in the kit's suite, 0 failed, hash `3edd878b`. On the six C++ rungs
-the kit's compile-time suite builds, so its 18 static assertions hold, and
-its 8 checks at run time pass.
+Measured on 2026-11-16:
+
+- On each of the fourteen native rungs: 748 passed in the suite, 635 in the
+  kit's suite, 0 failed, hash `3edd878b`. On the six C++ rungs the kit's
+  compile-time suite builds, so its 28 static assertions hold, and its 8
+  checks at run time pass.
+- On the wasm32 rung (Clang 18.1, node 22): the kit's 635 passed, and each
+  of the twelve pinned worlds has the hash it has natively, in 32 and in 64
+  bits.
+- The tool, timed over 40 runs each way before and after the hash moved to
+  the field lists: 25 and 27 ms before, 26 and 24 ms after.
 
 What the kit's numbers are held against:
 
@@ -269,11 +279,20 @@ What the kit's numbers are held against:
 | xoshiro256\*\* | randomgen 2.5.1's `Xoshiro256`, set to the state this kit's seeding gives: equal over 1,000 draws on 5 seeds |
 | PCG64 DXSM | NumPy 2.5.3's `PCG64DXSM`, set the same way: equal over 1,000 draws on 5 seeds |
 | The draws, the shuffle, the choice by weight | A model written apart from the C, in Python, over the generators above |
+| A record's hash, and a table of rows' | The same model: the bytes each should feed, written out by hand |
 | The old stream | `gt_rng_next` equals `d_random_splitmix64`, and `gt_seed_derive` is the kit's hash and one splitmix64 step: 9 checks |
+| The world's hash by its field lists | The twelve pins; and the hash of each table's bytes as they lie, in 32 and in 64 bits, on a platform where they lie low byte first |
 
-Not measured: MSVC, a big-endian host, and the wasm build. The kit takes
-no byte order from the host (a field is fed by shifts), but no big-endian
-run has shown it.
+What ruling 16 came to. Each of the world's eleven record structs is held
+to four bytes a field by a static assertion, and each of the eighteen
+lists to its record by `d_record_check` in the suite. A cell's `instance`
+is fed as -1, as it always was. The twelve worlds now have pinned values
+in 64 bits as well, from the same feed; ruling 15's chain takes the 32-bit
+value unchanged.
+
+Not measured: MSVC, and a big-endian host. The hash takes no byte order
+from the host (a field is fed by shifts), but no big-endian run has shown
+it.
 
 Not in the kit yet:
 

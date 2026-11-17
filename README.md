@@ -34,9 +34,9 @@ knows a shape or a domain is a module on top of it.
 | Part | State |
 |---|---|
 | The world generator (a template to a graph to a world, and a system of bodies round it) | Works. It is the generator this repository began with, and becomes the stem `world` at version 1 |
-| The kit: the hash, seeds, two generators, draws | Built and tested on branch `stems` |
-| The kit: a stem's table of rows, a record's field list | Next |
-| The session, the stem registry, instances, artifacts | Not built |
+| The kit: the hash, seeds, two generators, draws, a record's field list, a table of rows | Built and tested on branch `stems` |
+| The world's tables by field list, and its hash taken through them | Built: the twelve pinned hashes unchanged, natively and in wasm32 |
+| The session, the stem registry, instances, artifacts | Next |
 | The C++ face in `namespace genterp` | Not built. The C sources already compile and pass as C++17, 20 and 23 |
 | The context document (a brace text form and JSON, both sources), the journal, undo | Not built |
 | The opt-in coupling to simterp, the optional tools, genterp.js | Not built |
@@ -69,17 +69,19 @@ holds djinterp's `inc/` and `src/`). The style checker needs Python 3.
 
 ```sh
 make DJINTERP_ROOT=../../djinterp            # out/libgenterp.a, out/genterp, the suites
-make test DJINTERP_ROOT=../../djinterp       # 565 checks, and the kit's 400
+make test DJINTERP_ROOT=../../djinterp       # 748 checks, and the kit's 635
 make DJINTERP_ROOT=../../djinterp CC=clang   # with another compiler
-tools/ladder.sh ../../djinterp               # every language level, as C and as C++
+tools/ladder.sh ../../djinterp               # every level, as C, as C++ and as wasm32
 python3 tools/check_style.py                 # banners, guards, 80 columns
 ```
 
 `DJINTERP_ROOT` defaults to `../../djinterp`. Everything built goes to
 `out/`. Each suite prints `passed: N   failed: 0` last.
 
-`platform/wasm/build.sh` builds the library for wasm32. It has not been run
-on this branch.
+`platform/wasm/build.sh` builds the library for wasm32, with a C library of
+its own and three imports a host supplies (`platform/wasm/glue.js`). The
+ladder builds it, links it with the suites' harness and runs it in node; that
+rung needs clang with the wasm32 target, `wasm-ld` and node.
 
 
 ## The world generator
@@ -162,11 +164,13 @@ What makes that hold:
   takes only `sqrt`, `floor`, `ceil` and `fabs`, which are exact everywhere.
 - No fused multiply-add: everything is built with `-ffp-contract=off`.
 - A hash that takes a field at a time, low byte first, so padding and byte
-  order are never hashed.
-- A NaN is refused, not hashed.
+  order are never hashed. Every record type has one list of its fields, and
+  the list is held to its struct: a byte no field names is padding, and is
+  found.
+- A NaN is refused, not hashed, and is found by table, row and field.
 
-Not yet run: MSVC, a big-endian host, and the wasm build. The twelve values
-are from Linux on x86-64.
+The twelve hold on Linux on x86-64 and, as wasm32, in node. Not yet run:
+MSVC, and a big-endian host.
 
 
 ## The kit
@@ -182,6 +186,8 @@ move to djinterp, where genterp will forward to it.
 | | xoshiro256\*\*, the default generator | randomgen's `Xoshiro256`, over 1,000 draws on 5 seeds |
 | | PCG64 DXSM, kept as two 64-bit words with no 128-bit type | NumPy's `PCG64DXSM`, over 1,000 draws on 5 seeds |
 | | Draws: an integer below a bound with no bias, between two ends, a real in [0, 1), a range, a chance, a shuffle, a choice by whole-number weights | A model written apart from the C |
+| `record.h` | A record type as one list of fields. Derived from it: the check that the list covers its struct with no padding, the hash, equality, the place of a NaN, and reading and writing any field without the struct's header | The same model; and the world's own tables, whose hashes it gives unchanged |
+| `row.h` | A thing's parameters as a plain struct and one table of rows: kind, default, range, step, choices, unit, group, help. Derived from it: the defaults, setting with refusal, the check of a struct filled by other hands, and the parameters' hash | The same model |
 
 ```c
 #include <inttypes.h>
@@ -227,6 +233,33 @@ a real: 0.49961698411637478
 hash: 4d75807dc5e41ac0
 ```
 
+A record and its parameters are said once each, and checked:
+
+```c
+struct maze_knobs
+{
+    double  braid;
+    int32_t width;
+    int32_t height;
+};
+
+static const struct dj_row MAZE_ROWS[] =
+{
+    D_ROW_REAL(struct maze_knobs, braid, D_FIELD_F64, 0.0, 0.0, 1.0, 0.05,
+               NULL, "Shape", "how many dead ends are joined"),
+    D_ROW_INT(struct maze_knobs, width, D_FIELD_I32, 40, 2, 512, "cells",
+              "Shape", "cells across"),
+    D_ROW_INT(struct maze_knobs, height, D_FIELD_I32, 25, 2, 512, "cells",
+              "Shape", "cells down")
+};
+
+struct maze_knobs knobs;
+
+d_rows_defaults(MAZE_ROWS, 3u, &knobs);            // 0.0, 40, 25
+d_row_set_int(&MAZE_ROWS[1], &knobs, 9999);        // D_ROW_RANGE; unchanged
+d_row_set_real(&MAZE_ROWS[0], &knobs, 0.2);        // D_ROW_OK
+```
+
 The integer kernels are pure arithmetic, so the same text is a C function
 and, from C++14, a C++ constant expression:
 
@@ -265,11 +298,18 @@ level below, with `-Wall -Wextra -Wpedantic -Wshadow -Werror`:
 |---|---|---|
 | C | C99, C11, C17, C23 | GCC 13.3, Clang 18.1 |
 | C++, from the same sources | C++17, C++20, C++23 | GCC 13.3, Clang 18.1 |
+| wasm32, in node | C11 | Clang 18.1, node 22 |
 
-That is fourteen rungs. A rung passes when genterp's suite and the kit's
-suite report no failure and the tool prints `3edd878b`. A C++ rung also
-builds the kit's compile-time suite. Measured on 2026-11-16, every rung: 565
-passed, and the kit's 400, with 0 failed.
+That is fifteen rungs. A native rung passes when genterp's suite and the
+kit's suite report no failure and the tool prints `3edd878b`. A C++ rung
+also builds the kit's compile-time suite, which holds the kit's kernels, a
+field list and a table of rows by static assertion. The wasm32 rung passes
+when the kit's suite reports no failure there and each of the twelve pinned
+worlds has the hash it has natively, in 32 and in 64 bits.
+
+Measured on 2026-11-16: on each of the fourteen native rungs 748 passed, and
+the kit's 635, with 0 failed; on wasm32 the kit's 635 passed and all twelve
+worlds matched.
 
 The C++ face will stand on C++17, with a C++20 form beside it wherever the
 level has one: `snake_case` types in `namespace genterp`. A C++
@@ -284,7 +324,8 @@ Today:
 
 | Path | What |
 |---|---|
-| `inc/genterp/c/kit/` | The kit: `hash.h`, `random.h` |
+| `inc/genterp/c/kit/` | The kit: `hash.h`, `random.h`, `record.h`, `row.h` |
+| `inc/genterp/c/modules/world/` | The world's tables: a name, the rows and a field list for each, and version 1's hash through them |
 | `inc/genterp/config/` | `cfg_genterp.h` and one `cfg_*.h` a stage: every `GT_CFG_*` knob |
 | `inc/genterp/c/core/` | Portable math, the old stream and noise in two and three dimensions, hex grids, arenas, string buffers |
 | `inc/genterp/c/template/` | The template's reader |
@@ -293,7 +334,7 @@ Today:
 | `inc/genterp/c/world/` | The world, its stages and its records |
 | `inc/genterp/c/console/` | The console |
 | `src/genterp/c/` | The sources of the above, directory for directory |
-| `tests/` | `genterp_tests.c`; `genterp/c/kit/` and `genterp/cpp/kit/`, the kit's suites; `data/` |
+| `tests/` | `genterp_tests.c`; `genterp/c/kit/` and `genterp/cpp/kit/`, the kit's suites; `genterp/wasm/`, the harness and its runner; `data/` |
 | `tools/` | The `genterp` tool, the ladder, the style checker |
 | `platform/wasm/` | The wasm32 build, its C library and its host glue |
 | `docs/stems/` | The rulings, and the tree read against the design |
@@ -315,9 +356,9 @@ files go there from the first, and the old ones move in one commit.
 | Step | Does | State |
 |---|---|---|
 | 1 | The repository, the baseline, the ladder, the twelve pins | Done |
-| 2 | The kit: the hash, the generators and their draws; then a stem's table of rows and a record's field list | Under way |
-| 3 | The session; the stem record and registry; instances, their seeds drawn from the context; artifacts as tables, text and links | |
-| 4 | `world` at version 1: the old generator wrapped whole, its records on the kit's hash, the twelve hashes unchanged | |
+| 2 | The kit: the hash, the generators and their draws, a record's field list, a table of rows | Done |
+| 3 | The session; the stem record and registry; instances, their seeds drawn from the context; artifacts as tables, text and links | Next |
+| 4 | `world` at version 1: the old generator wrapped whole, the twelve hashes unchanged. Its records are on the kit's hash already | Part done |
 | 5 | The C++ face at 17, 20 and 23, with the parity suite | |
 | 6 | The context document in its two forms, comments kept; reals read and written exactly; the file of tables | |
 | 7 | The journal; undo by replay, then checkpoints | |

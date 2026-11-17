@@ -11,6 +11,13 @@
 #  builds the kit's compile-time suite, whose static assertions hold the
 #  kit's kernels to the same values in constant expressions.
 #
+#  One rung more is wasm32: the library as platform/wasm builds it, linked
+#  with the suites' harness and run in node. It passes when the kit's suite
+#  reports no failure there and each pinned world has the hash it has
+#  natively, in 32 and in 64 bits. It needs clang with the wasm32 target,
+#  wasm-ld and node; where one is missing the rung is reported absent, and
+#  is not a failure.
+#
 #      tools/ladder.sh DJINTERP_ROOT [OUT]
 #
 #  DJINTERP_ROOT is the directory holding djinterp's inc/ and src/. OUT is
@@ -193,6 +200,70 @@ do
              "${c_compiler}"
     done
 done
+
+# the wasm32 rung
+wasm_rung() {
+    dir="${OUT}/wasm32"
+    log="${dir}/log.txt"
+
+    mkdir -p "${dir}"
+    : > "${log}"
+
+    if ! command -v clang >/dev/null 2>&1                    \
+       || ! command -v wasm-ld >/dev/null 2>&1               \
+       || ! command -v node >/dev/null 2>&1                  \
+       || ! clang --print-targets 2>/dev/null | grep -q wasm32
+    then
+        printf '%-14s %-6s %-8s %-28s %-28s %s\n' \
+            "wasm32" "absent" "-" "-" "-" "needs clang (wasm32), wasm-ld, node"
+
+        return 0
+    fi
+
+    state="ok"
+    suite="-"
+    kit="-"
+    hash="-"
+
+    platform/wasm/build.sh "${DJINTERP_ROOT}" "${dir}" >>"${log}" 2>&1 \
+        || state="build"
+
+    # shellcheck disable=SC2046
+    clang $(platform/wasm/build.sh --cflags "${DJINTERP_ROOT}") -Wall -Wextra \
+        -Werror -c tests/genterp/wasm/harness.c -o "${dir}/harness.o" \
+        >>"${log}" 2>&1 || state="build"
+
+    wasm-ld --no-entry --allow-undefined --export=malloc --export=free \
+        -z stack-size=1048576 -O2 --strip-debug -o "${dir}/harness.wasm" \
+        "${dir}/harness.o" "${dir}/libgenterp.a" >>"${log}" 2>&1 \
+        || state="build"
+
+    if [ "${state}" = "ok" ]
+    then
+        said="$(node tests/genterp/wasm/run.mjs "${dir}/harness.wasm" \
+                    tests/data/course.uxo 2>&1)"
+        echo "${said}" >>"${log}"
+        suite="$(echo "${said}" | tail -1)"
+        kit="$(echo "${said}" | sed -n 's/^kit //p' | tail -1)"
+
+        case "${suite}" in
+            *"failed: 0") hash="${PIN}" ;;
+            *) state="suite" ;;
+        esac
+
+        case "${kit}" in
+            *"failed: 0") ;;
+            *) state="kit" ;;
+        esac
+    fi
+
+    [ "${state}" = "ok" ] || failed=$((failed + 1))
+
+    printf '%-14s %-6s %-8s %-28s %-28s %s\n' \
+        "wasm32" "${state}" "${hash}" "${suite}" "${kit}" "c11, in node"
+}
+
+wasm_rung
 
 if [ "${failed}" -ne 0 ]
 then
