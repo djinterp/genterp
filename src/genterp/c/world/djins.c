@@ -19,6 +19,7 @@
 
 // std
 #include <stdio.h>   // snprintf
+#include <stdlib.h>  // calloc, free
 #include <string.h>  // strlen, memcpy
 // djinterp
 #include <djinterp/c/option/option_env.h>  // D_OPTION_ENV_* rows
@@ -502,7 +503,10 @@ static const char* const GT_BIOME_TABLES[GT_BIOMES] =
     GT_CFG_BIOME_MESA_TABLE,     GT_CFG_BIOME_VOLCANIC_TABLE
 };
 
-static char g_biome_program[8192];
+#define GT_INTERNAL_BIOME_PROGRAM 8192u
+
+// the biome djin's script, which lies with the djins it is bound to
+static char* gt_internal_biome_text(void);
 
 /*
 gt_internal_biome_program
@@ -513,7 +517,10 @@ which a script reads as a comment, so it is quoted.
 static void
 gt_internal_biome_program(void)
 {
-    size_t w = 0u;
+    char*  program = gt_internal_biome_text();
+    size_t w       = 0u;
+
+    program[0] = '\0';
 
     for (int32_t b = 0; b < GT_BIOMES; ++b)
     {
@@ -556,8 +563,8 @@ gt_internal_biome_program(void)
 
             const size_t value_size = (size_t)(p - value);
             const int    quote      = (value_size > 0u) && (value[0] == '#');
-            const int    made       = snprintf(g_biome_program + w,
-                                               sizeof(g_biome_program) - w,
+            const int    made       = snprintf(program + w,
+                                               GT_INTERNAL_BIOME_PROGRAM - w,
                                                "%s.%.*s=%s%.*s%s;",
                                                GT_BIOME_NAMES[b],
                                                (int)key_size, key,
@@ -566,7 +573,7 @@ gt_internal_biome_program(void)
                                                quote ? "\"" : "");
 
             if ( (made < 0) ||
-                 ((size_t)made >= sizeof(g_biome_program) - w) )
+                 ((size_t)made >= GT_INTERNAL_BIOME_PROGRAM - w) )
             {
                 return;
             }
@@ -892,23 +899,59 @@ GT_INTERNAL_ROWS_CHECK(GT_COSMOS_TABLE, GT_COSMOS_ROWS);
 // 7.  THE DJINS
 //==============================================================================
 
-GT_DJIN_STORAGE(g_world_djin,   GT_WORLD_ROWS);
-GT_DJIN_STORAGE(g_graph_djin,   GT_GRAPH_ROWS);
-GT_DJIN_STORAGE(g_layout_djin,  GT_LAYOUT_ROWS);
-GT_DJIN_STORAGE(g_terrain_djin, GT_TERRAIN_ROWS);
-GT_DJIN_STORAGE(g_water_djin,   GT_WATER_ROWS);
-GT_DJIN_STORAGE(g_biome_djin,   GT_BIOME_ROWS);
-GT_DJIN_STORAGE(g_road_djin,    GT_ROAD_ROWS);
-GT_DJIN_STORAGE(g_decor_djin,   GT_DECOR_ROWS);
-GT_DJIN_STORAGE(g_route_djin,   GT_ROUTE_ROWS);
-GT_DJIN_STORAGE(g_cosmos_djin,  GT_COSMOS_ROWS);
+// The ten djins, what each is made over, and the biome djin's script: all
+// that this file kept at file scope. It is one block for each state of the
+// djins (djin.h, gt_djin_state), made when the djins are registered in it.
+D_OPTION_ENV_DECLARE(gt_internal_world_storage, GT_CFG_DJIN_BINDINGS,
+                     GT_WORLD_ROWS, GT_CFG_DJIN_TEXT);
+D_OPTION_ENV_DECLARE(gt_internal_graph_storage, GT_CFG_DJIN_BINDINGS,
+                     GT_GRAPH_ROWS, GT_CFG_DJIN_TEXT);
+D_OPTION_ENV_DECLARE(gt_internal_layout_storage, GT_CFG_DJIN_BINDINGS,
+                     GT_LAYOUT_ROWS, GT_CFG_DJIN_TEXT);
+D_OPTION_ENV_DECLARE(gt_internal_terrain_storage, GT_CFG_DJIN_BINDINGS,
+                     GT_TERRAIN_ROWS, GT_CFG_DJIN_TEXT);
+D_OPTION_ENV_DECLARE(gt_internal_water_storage, GT_CFG_DJIN_BINDINGS,
+                     GT_WATER_ROWS, GT_CFG_DJIN_TEXT);
+D_OPTION_ENV_DECLARE(gt_internal_biome_storage, GT_CFG_DJIN_BINDINGS,
+                     GT_BIOME_ROWS, GT_CFG_DJIN_TEXT);
+D_OPTION_ENV_DECLARE(gt_internal_road_storage, GT_CFG_DJIN_BINDINGS,
+                     GT_ROAD_ROWS, GT_CFG_DJIN_TEXT);
+D_OPTION_ENV_DECLARE(gt_internal_decor_storage, GT_CFG_DJIN_BINDINGS,
+                     GT_DECOR_ROWS, GT_CFG_DJIN_TEXT);
+D_OPTION_ENV_DECLARE(gt_internal_route_storage, GT_CFG_DJIN_BINDINGS,
+                     GT_ROUTE_ROWS, GT_CFG_DJIN_TEXT);
+D_OPTION_ENV_DECLARE(gt_internal_cosmos_storage, GT_CFG_DJIN_BINDINGS,
+                     GT_COSMOS_ROWS, GT_CFG_DJIN_TEXT);
 
-static struct gt_djin* const GT_DJIN_LIST[GT_DJINS] =
+struct gt_internal_djins
 {
-    &g_world_djin, &g_graph_djin, &g_layout_djin, &g_terrain_djin,
-    &g_water_djin, &g_biome_djin, &g_road_djin, &g_decor_djin, &g_route_djin,
-    &g_cosmos_djin
+    struct gt_internal_world_storage world;
+    struct gt_internal_graph_storage graph;
+    struct gt_internal_layout_storage layout;
+    struct gt_internal_terrain_storage terrain;
+    struct gt_internal_water_storage water;
+    struct gt_internal_biome_storage biome;
+    struct gt_internal_road_storage road;
+    struct gt_internal_decor_storage decor;
+    struct gt_internal_route_storage route;
+    struct gt_internal_cosmos_storage cosmos;
+    struct gt_djin djin[GT_DJINS];
+    char           biome_program[GT_INTERNAL_BIOME_PROGRAM];
 };
+
+// gt_internal_djins_in_use
+//   the block of the state in use; null before gt_register.
+static struct gt_internal_djins*
+gt_internal_djins_in_use(void)
+{
+    return (struct gt_internal_djins*)gt_djin_state_module();
+}
+
+static char*
+gt_internal_biome_text(void)
+{
+    return gt_internal_djins_in_use()->biome_program;
+}
 
 static void
 gt_internal_djin_describe(struct gt_djin*           _djin,
@@ -940,61 +983,76 @@ gt_register(struct dj_option_env_registry* _registry,
             char*                          _message,
             size_t                         _capacity)
 {
-    // each frame over its storage, empty
-    GT_DJIN_VIEW(g_world_djin);
-    GT_DJIN_VIEW(g_graph_djin);
-    GT_DJIN_VIEW(g_layout_djin);
-    GT_DJIN_VIEW(g_terrain_djin);
-    GT_DJIN_VIEW(g_water_djin);
-    GT_DJIN_VIEW(g_biome_djin);
-    GT_DJIN_VIEW(g_road_djin);
-    GT_DJIN_VIEW(g_decor_djin);
-    GT_DJIN_VIEW(g_route_djin);
-    GT_DJIN_VIEW(g_cosmos_djin);
+    struct gt_internal_djins* d = gt_internal_djins_in_use();
 
-    gt_internal_djin_describe(&g_world_djin, "world", "World",
+    // the state's block, made once
+    if (d == NULL)
+    {
+        d = (struct gt_internal_djins*)calloc(1u, sizeof(*d));
+
+        if (d == NULL)
+        {
+            return GT_ERR_MEMORY;
+        }
+
+        gt_djin_state_set_module(d, free);
+    }
+
+    // each frame over its storage, empty
+    D_OPTION_ENV_VIEW(&d->djin[GT_DJIN_WORLD].frame, d->world);
+    D_OPTION_ENV_VIEW(&d->djin[GT_DJIN_GRAPH].frame, d->graph);
+    D_OPTION_ENV_VIEW(&d->djin[GT_DJIN_LAYOUT].frame, d->layout);
+    D_OPTION_ENV_VIEW(&d->djin[GT_DJIN_TERRAIN].frame, d->terrain);
+    D_OPTION_ENV_VIEW(&d->djin[GT_DJIN_WATER].frame, d->water);
+    D_OPTION_ENV_VIEW(&d->djin[GT_DJIN_BIOME].frame, d->biome);
+    D_OPTION_ENV_VIEW(&d->djin[GT_DJIN_ROAD].frame, d->road);
+    D_OPTION_ENV_VIEW(&d->djin[GT_DJIN_DECOR].frame, d->decor);
+    D_OPTION_ENV_VIEW(&d->djin[GT_DJIN_ROUTE].frame, d->route);
+    D_OPTION_ENV_VIEW(&d->djin[GT_DJIN_COSMOS].frame, d->cosmos);
+
+    gt_internal_djin_describe(&d->djin[GT_DJIN_WORLD], "world", "World",
         "what runs, and the seed every stage draws from",
         GT_WORLD_TABLE, GT_WORLD_ROWS, GT_STAGE_WORLD, GT_SCOPING_NONE);
-    gt_internal_djin_describe(&g_graph_djin, "graph", "Graph",
+    gt_internal_djin_describe(&d->djin[GT_DJIN_GRAPH], "graph", "Graph",
         "how a template's elements and attributes make a graph",
         GT_GRAPH_TABLE, GT_GRAPH_ROWS, GT_STAGE_GRAPH, GT_SCOPING_NONE);
-    gt_internal_djin_describe(&g_layout_djin, "layout", "Layout",
+    gt_internal_djin_describe(&d->djin[GT_DJIN_LAYOUT], "layout", "Layout",
         "where every site and gate stands on the grid",
         GT_LAYOUT_TABLE, GT_LAYOUT_ROWS, GT_STAGE_WORLD,
         GT_SCOPING_INSTANCES);
-    gt_internal_djin_describe(&g_terrain_djin, "terrain", "Terrain",
+    gt_internal_djin_describe(&d->djin[GT_DJIN_TERRAIN], "terrain", "Terrain",
         "the land: height from mastery, relief from difficulty, biomes",
         GT_TERRAIN_TABLE, GT_TERRAIN_ROWS, GT_STAGE_WORLD,
         GT_SCOPING_INSTANCES);
-    gt_internal_djin_describe(&g_water_djin, "water", "Water",
+    gt_internal_djin_describe(&d->djin[GT_DJIN_WATER], "water", "Water",
         "where land meets sea",
         GT_WATER_TABLE, GT_WATER_ROWS, GT_STAGE_WORLD, GT_SCOPING_INSTANCES);
-    gt_internal_djin_describe(&g_biome_djin, "biome", "Biomes",
+    gt_internal_djin_describe(&d->djin[GT_DJIN_BIOME], "biome", "Biomes",
         "each biome's colors, shape and growth; its scopes are the biomes",
         GT_BIOME_TABLE, GT_BIOME_ROWS, GT_STAGE_WORLD, GT_SCOPING_NAMED);
-    gt_internal_djin_describe(&g_road_djin, "road", "Roads",
+    gt_internal_djin_describe(&d->djin[GT_DJIN_ROAD], "road", "Roads",
         "paths between places along the graph's edges",
         GT_ROAD_TABLE, GT_ROAD_ROWS, GT_STAGE_WORLD, GT_SCOPING_INSTANCES);
-    gt_internal_djin_describe(&g_decor_djin, "decor", "Decor",
+    gt_internal_djin_describe(&d->djin[GT_DJIN_DECOR], "decor", "Decor",
         "trees, rocks, flowers and the rest",
         GT_DECOR_TABLE, GT_DECOR_ROWS, GT_STAGE_WORLD, GT_SCOPING_INSTANCES);
-    gt_internal_djin_describe(&g_route_djin, "route", "Routes",
+    gt_internal_djin_describe(&d->djin[GT_DJIN_ROUTE], "route", "Routes",
         "a schematic map's stations and lines",
         GT_ROUTE_TABLE, GT_ROUTE_ROWS, GT_STAGE_WORLD, GT_SCOPING_NONE);
-    gt_internal_djin_describe(&g_cosmos_djin, "cosmos", "Cosmos",
+    gt_internal_djin_describe(&d->djin[GT_DJIN_COSMOS], "cosmos", "Cosmos",
         "the land wrapped onto worlds: a planet and its moons, a star "
         "system, or many; orbits, scenery, landings",
         GT_COSMOS_TABLE, GT_COSMOS_ROWS, GT_STAGE_WORLD,
         GT_SCOPING_INSTANCES);
 
-    g_biome_djin.scope_names = GT_BIOME_NAMES;
-    g_biome_djin.scope_count = GT_BIOMES;
+    d->djin[GT_DJIN_BIOME].scope_names = GT_BIOME_NAMES;
+    d->djin[GT_DJIN_BIOME].scope_count = GT_BIOMES;
     gt_internal_biome_program();
-    g_biome_djin.program     = g_biome_program;
+    d->djin[GT_DJIN_BIOME].program     = d->biome_program;
 
     for (int32_t i = 0; i < GT_DJINS; ++i)
     {
-        const int32_t status = gt_djin_register(GT_DJIN_LIST[i], _registry,
+        const int32_t status = gt_djin_register(&d->djin[i], _registry,
                                                 _message, _capacity);
 
         if (status != GT_OK)
@@ -1009,8 +1067,11 @@ gt_register(struct dj_option_env_registry* _registry,
 struct gt_djin*
 gt_genterp_djin(int32_t _id)
 {
-    return ( (_id < 0) ||
-             (_id >= GT_DJINS) ) ? NULL : GT_DJIN_LIST[_id];
+    struct gt_internal_djins* d = gt_internal_djins_in_use();
+
+    return ( (d == NULL) ||
+             (_id < 0)   ||
+             (_id >= GT_DJINS) ) ? NULL : &d->djin[_id];
 }
 
 const char*

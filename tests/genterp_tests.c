@@ -1099,6 +1099,71 @@ test_tables(void)
     return;
 }
 
+// test_states
+//   two worlds in one process, each over a state of its own (ruling 12): a
+// setting made in one is not seen by the other, and each keeps its own
+// across the other's growing.
+static void
+test_states(void)
+{
+    struct dj_option_env_registry registry;
+    struct gt_console             console;
+    struct gt_strbuf              reply;
+    struct gt_world               other;
+    struct gt_djin_state*         state = gt_djin_state_new();
+    struct gt_djin_state*         was   = NULL;
+    char                          message[256];
+
+    CHECK(state != NULL);
+
+    if (state == NULL)
+    {
+        return;
+    }
+
+    // the second world, over its own state and registry
+    was = gt_djin_state_use(state);
+    CHECK(was == NULL);
+    CHECK(gt_djin_count() == 0u);
+    (void)d_option_env_registry_init(&registry, "genterp");
+    CHECK(gt_register(&registry, message, sizeof(message)) == GT_OK);
+    CHECK(gt_djin_count() == (uint32_t)GT_DJINS);
+    gt_world_init(&other);
+    gt_world_attach(&other);
+    CHECK(gt_world_load(&other, g_text, g_size) == GT_OK);
+    gt_console_init(&console, &registry, &other);
+    gt_strbuf_init(&reply);
+    CHECK(gt_console_run(&console, "set terrain.sigma=4", &reply)
+          == GT_CONSOLE_OK);
+    gt_strbuf_free(&reply);
+    CHECK(gt_world_rebuild(&other) == GT_OK);
+    CHECK(gt_world_generate(&other) == GT_OK);
+    CHECK(other.hash == 0x9c53bdfau);
+
+    // the process's own, untouched by it
+    CHECK(gt_djin_state_use(NULL) == state);
+    clear_all();
+    CHECK(gt_world_rebuild(&g_world) == GT_OK);
+    CHECK(gt_world_generate(&g_world) == GT_OK);
+    CHECK(g_world.hash == 0x3edd878bu);
+
+    // and the second still holds its setting
+    (void)gt_djin_state_use(state);
+    CHECK(gt_world_generate(&other) == GT_OK);
+    CHECK(other.hash == 0x9c53bdfau);
+
+    gt_world_free(&other);
+    (void)gt_djin_state_use(NULL);
+    gt_djin_state_free(state);
+
+    // and the process's own is whole after the other is gone
+    CHECK(gt_djin_count() == (uint32_t)GT_DJINS);
+    CHECK(gt_world_generate(&g_world) == GT_OK);
+    CHECK(g_world.hash == 0x3edd878bu);
+
+    return;
+}
+
 // test_pins
 //   the twelve worlds whose hashes are held, as values, measured on
 // 2026.11.15 under GCC and Clang: the defaults, and eleven sets of console
@@ -1257,6 +1322,7 @@ main(int    _argc,
     test_console();
     test_carry();
     test_tables();
+    test_states();
     test_pins();
 
     gt_world_free(&g_world);

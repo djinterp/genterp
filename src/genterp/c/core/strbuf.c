@@ -19,7 +19,7 @@
 #include <string.h>  // memcpy, strlen
 
 
-static char g_empty[1] = { '\0' };
+static const char g_empty[1] = { '\0' };
 
 void
 gt_strbuf_init(struct gt_strbuf* _buf)

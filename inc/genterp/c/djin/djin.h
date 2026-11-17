@@ -261,6 +261,29 @@ struct gt_djin
 // 2.5    Registering
 //------------------------------------------------------------------------------
 
+// gt_djin_state
+//   struct: everything the djins keep between calls: the djins registered,
+// the instances and their names, the resolver, the held bindings, and what
+// a module that defines djins keeps beside them (a world's ten djins and
+// their storage). Every function of this header acts on the state in use.
+// A program that never names one uses the process's own; one that holds
+// several worlds gives each a state and puts it in use around each call
+// (ruling 12).
+struct gt_djin_state;
+
+// a new, empty state; null when the host has no memory for one
+struct gt_djin_state* gt_djin_state_new(void);
+// returns a state and all it holds; null empties the process's own
+void                  gt_djin_state_free(struct gt_djin_state* _state);
+// puts a state in use, null for the process's own, and gives back the one
+// that was (null when it was the process's own)
+struct gt_djin_state* gt_djin_state_use(struct gt_djin_state* _state);
+// what a module keeps beside its djins in the state in use, and how it is
+// returned when the state is
+void* gt_djin_state_module(void);
+void  gt_djin_state_set_module(void*   _module,
+                               void  (*_free)(void* _module));
+
 /**
  * @brief Registers a djin: names its frame, declares its rows, adds it to a
  *        registry, sets its scopes and binds its program script.
