@@ -70,7 +70,7 @@ holds djinterp's `inc/` and `src/`). The style checker needs Python 3.
 
 ```sh
 make DJINTERP_ROOT=../../djinterp            # out/libgenterp.a, out/genterp, the suites
-make test DJINTERP_ROOT=../../djinterp       # 957 checks, the kit's 701, the core's 433
+make test DJINTERP_ROOT=../../djinterp       # 957 checks, the kit's 789, the core's 433
 make threads DJINTERP_ROOT=../../djinterp    # worlds on threads at once; TSAN=1 to check for races
 make DJINTERP_ROOT=../../djinterp CC=clang   # with another compiler
 tools/ladder.sh ../../djinterp               # every level, as C, as C++ and as wasm32
@@ -190,6 +190,8 @@ move to djinterp, where genterp will forward to it.
 | | Draws: an integer below a bound with no bias, between two ends, a real in [0, 1), a range, a chance, a shuffle, a choice by whole-number weights | A model written apart from the C |
 | `record.h` | A record type as one list of fields. Derived from it: the check that the list covers its struct with no padding, the hash, equality, the place of a NaN, and reading and writing any field without the struct's header | The same model; and the world's own tables, whose hashes it gives unchanged |
 | `row.h` | A thing's parameters as a plain struct and one table of rows: kind, default, range, step, choices, unit, group, help. Derived from it: the defaults, setting with refusal, the check of a struct filled by other hands, and the parameters' hash | The same model |
+| `table.h` | Tables and texts that point at each other: a link is a row's place in a named table, a span a stretch of a named text. Checked before and after anything is made; hashed by name | The core's suite |
+| `real.h` | A double as the fewest digits that read back to it, in JavaScript's form, with no printf | node's `String()` on 1.4 million doubles; djinterp's exact reader reads every one back to the same bits |
 
 ```c
 #include <inttypes.h>
@@ -311,8 +313,8 @@ report no failure there and each of the twelve pinned worlds has the hash
 it has natively, in 32 and in 64 bits.
 
 Measured on 2026-11-17: on each of the fourteen native rungs 957 passed in
-genterp's suite, 701 in the kit's and 433 in the core's, with 0 failed; on
-wasm32 the kit's 701 and the core's 433 passed and all twelve worlds
+genterp's suite, 789 in the kit's and 433 in the core's, with 0 failed; on
+wasm32 the kit's 789 and the core's 433 passed and all twelve worlds
 matched, grown directly and through the stem `world`.
 
 The C++ face will stand on C++17, with a C++20 form beside it wherever the
@@ -328,7 +330,7 @@ Today:
 
 | Path | What |
 |---|---|
-| `inc/genterp/c/kit/` | The kit: `hash.h`, `random.h`, `record.h`, `row.h` |
+| `inc/genterp/c/kit/` | The kit: `hash.h`, `random.h`, `record.h`, `row.h`, `table.h`, `real.h` |
 | `inc/genterp/c/modules/world/` | The world's tables (a name, the rows and a field list for each, and version 1's hash through them), and the stem `world` |
 | `inc/genterp/config/` | `cfg_genterp.h` and one `cfg_*.h` a stage: every `GT_CFG_*` knob |
 | `inc/genterp/c/core/` | Portable math, the old stream and noise in two and three dimensions, hex grids, arenas, string buffers |

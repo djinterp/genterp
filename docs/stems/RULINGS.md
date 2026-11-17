@@ -264,20 +264,26 @@ All 46 decisions are ruled. None is open.
 | `763f578` | The old generator's state in one struct, put in use around a call | 12, first stage |
 | `685ebd4` | Every call takes its state; a world reads its djins through its own; six worlds on six threads at once | 12, second stage |
 | `0a3b70c` | The stem `world`, version 1: the old generator wrapped whole, grown through a session; the twelve hashes unchanged, natively and in wasm32 | 9b, 15, step 4 |
+| `0c245a7` | `kit/real.h`: a double as the fewest digits that read back to it, in JavaScript's form | 20 |
+| `c0affe3` | A template's reals read by djinterp's reader; every real genterp writes, by the kit | 20 |
 
 Measured on 2026-11-16:
 
-- On each of the fourteen native rungs at `0a3b70c` (2026-11-17): 957
-  passed in genterp's suite, 701 in the kit's and 433 in the core's, 0
+- On each of the fourteen native rungs at `c0affe3` (2026-11-17): 957
+  passed in genterp's suite, 789 in the kit's and 433 in the core's, 0
   failed, hash `3edd878b`. On the six C++ rungs the kit's compile-time
   suite builds, so its 34 static assertions hold, and its 8 checks at run
   time pass.
-- On the wasm32 rung (Clang 18.1, node 22): the kit's 701 and the core's
+- On the wasm32 rung (Clang 18.1, node 22): the kit's 789 and the core's
   433 passed, and each of the twelve pinned worlds has the hash it has
   natively, in 32 and in 64 bits, grown directly and through the stem
   `world`.
 - The kit, the core and genterp's suite are clean under the address and
   undefined-behaviour sanitizers.
+- The real writer (`kit/real.h`), outside the suite: 1,396,626 doubles
+  written here and by node 22's `String()` are the same text, save -0,
+  which is written `-0` on purpose; each reads back through djinterp's
+  `d_math_decimal_to_d` to the same bits. About 12 microseconds a double.
 - Six of the pinned worlds grown on six threads at once, six times each
   over a state of its own and three times through a session of its own:
   every one of the 54 growings gives its pin's hash, and ThreadSanitizer
