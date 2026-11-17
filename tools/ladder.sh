@@ -19,6 +19,11 @@
 #  wasm-ld and node; where one is missing the rung is reported absent, and
 #  is not a failure.
 #
+#  Last come the pins (tests/pins): the kit that hexcourse wrote and
+#  genterp keeps (HX2) builds genterp's tool and genterp alone as a wasm32
+#  module outside the tree, and holds both to every pin of each world the
+#  tree grows.
+#
 #      tools/ladder.sh DJINTERP_ROOT [OUT]
 #
 #  DJINTERP_ROOT is the directory holding djinterp's inc/ and src/. OUT is
@@ -34,6 +39,8 @@ set -u
 DJINTERP_ROOT="${1:?usage: tools/ladder.sh DJINTERP_ROOT [OUT]}"
 OUT="${2:-out/ladder}"
 PIN="3edd878b"
+# the worlds of tests/pins/pins.json this tree grows, by day
+PIN_WORLDS="2026-11-11"
 WARN="-Wall -Wextra -Wpedantic -Wshadow -Werror"
 FLOAT="-O2 -ffp-contract=off"
 INC="-Iinc -isystem ${DJINTERP_ROOT}/inc"
@@ -301,6 +308,50 @@ wasm_rung() {
 }
 
 wasm_rung
+
+# pins_rung
+#   the pins (tests/pins, HX2): genterp's tool and genterp alone as a wasm32
+# module, built by the pins' own kit outside the tree, each held to every
+# pin of each world this tree grows. One line for it, with the count held.
+pins_rung()
+{
+    dir="${OUT}/pins"
+    log="${dir}/log.txt"
+
+    mkdir -p "${dir}"
+    : >"${log}"
+
+    if ! command -v node >/dev/null 2>&1                    \
+       || ! command -v wasm-ld >/dev/null 2>&1               \
+       || ! clang --print-targets 2>/dev/null | grep -q wasm32
+    then
+        printf '%-14s %-6s %s\n' "pins" "absent" \
+            "needs clang (wasm32), wasm-ld, node"
+
+        return 0
+    fi
+
+    state="ok"
+    held=""
+
+    for world in ${PIN_WORLDS}
+    do
+        if tests/pins/build.sh . "${DJINTERP_ROOT}" "${dir}/${world}" \
+               "${world}" >>"${log}" 2>&1
+        then
+            held="${held} ${world}"
+        else
+            state="FAIL"
+        fi
+    done
+
+    [ "${state}" = "ok" ] || failed=$((failed + 1))
+
+    printf '%-14s %-6s %s\n' "pins" "${state}" \
+        "$(grep -c ' held (' "${log}") builds held:${held:- none}"
+}
+
+pins_rung
 
 if [ "${failed}" -ne 0 ]
 then

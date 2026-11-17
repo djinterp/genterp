@@ -1,0 +1,99 @@
+{
+  "form": "pins/1",
+  "about": "Worlds genterp must go on growing, bit for bit: each pin is a variant (the template, then its console lines, in order, from every default), a world (named by the day of the genterp that grows it), and the hash genterp's world has after them. pins/README.md says how to run and how to add; pins/run.mjs checks a build against them.",
+  "template": {
+    "bytes": 21366,
+    "sha256": "a8dbaf8f4c69ba91ee541ebb9287cdaaab9cd4a6fc165b0137bb9df8c729ba99",
+    "paths": [
+      "course/res/mathematics.uxo",
+      "genterp/tests/data/course.uxo",
+      "tests/data/course.uxo",
+      "data/course.uxo"
+    ]
+  },
+  "current": "2026-11-13",
+  "worlds": [
+    {
+      "world": "2026-11-11",
+      "is": "genterp as of 2026-11-11: 10 djins, 8 stages (layout terrain water biome road decor route cosmos); its suite passes 494. The state the genterp redo began from.",
+      "genterp": "not in hexcourse's tree since 2026-11-12; the owner's genterp repository holds it. No commit id is known to hexcourse.",
+      "module": {
+        "name": "hexcourse.wasm of the studio page published 2026-11-11",
+        "path": "modules/hexcourse_2026-11-11.wasm",
+        "bytes": 235934,
+        "sha256": "c9e1fc6ece3f98aacada3825b224f895e0722213c44d88b599d1d31a780e5327"
+      },
+      "taken": "2026-11-16, that module (clang 18.1.3, wasm32) in node 22.23.4, V8 12.4; its first pin is the 3edd878b the other sessions measured natively on 2026-11-13"
+    },
+    {
+      "world": "2026-11-13",
+      "is": "hexcourse's copy of genterp as of 2026-11-13: 12 djins (path and feature added), 9 stages (feature added, on by default), the trail layout, a changed terrain stage, six more hashed arrays; its suite passes 628. A world is named by the day of the genterp that grows it.",
+      "genterp": {
+        "hexcourse commit": "cd5c901",
+        "git tree of genterp/": "6d9683e4d828ec1100442f1c0ac51ea5e7bb463d",
+        "git tree of genterp/src": "f9d02ff9c4cc0a26b61a1add65b5b9fa32393697",
+        "git tree of genterp/inc": "e13bb07a298205099eea61f37dab90e7c8cd20a5"
+      },
+      "module": {
+        "name": "out/hexcourse.wasm, built 2026-11-13",
+        "bytes": 313723,
+        "sha256": "f57c6bed2fdfae74a8168b947bc444ff7d7db8e39269819fc9a6101e87683d1c"
+      },
+      "taken": "2026-11-16, in node 22.23.4, V8 12.4 (wasm32, clang 18.1.3) and natively (x86-64 Linux, cc -O2 -ffp-contract=off): the same 19"
+    }
+  ],
+  "variants": [
+    { "id": "defaults", "lines": [], "seed": 1729 },
+    { "id": "sigma", "lines": ["set terrain.sigma=4"], "seed": 1729 },
+    { "id": "seed-99", "lines": ["set world.seed=99"], "seed": 99 },
+    { "id": "radial", "lines": ["set layout.kind=radial"], "seed": 1729 },
+    { "id": "spiral-no-decor", "lines": ["set layout.kind=spiral", "set world.stages=-decor"], "seed": 1729 },
+    { "id": "lakes-ladder", "lines": ["set water.kind=lakes", "set terrain.ladder=\"tundra swamp|savanna mesa alpine\""], "seed": 1729 },
+    { "id": "by-instance", "lines": ["set terrain.algebra.relief=3", "set layout.calculus.at=4,-60"], "seed": 1729 },
+    { "id": "by-cell", "lines": ["set terrain.c3_m40.lift=6", "set water.c10_m10.state=sea"], "seed": 1729 },
+    { "id": "gates-straight", "lines": ["set graph.gate_types=nothing", "set road.kind=straight"], "seed": 1729 },
+    { "id": "system-moon-voxel", "lines": ["set cosmos.form=system", "set cosmos.algebra.holder=moon", "set cosmos.geometry.tessellation=voxel"], "seed": 1729 },
+    { "id": "systems-area-quad", "lines": ["set cosmos.form=systems", "set cosmos.group=area", "set cosmos.tessellation=quad"], "seed": 1729 },
+    { "id": "points-binary-blue", "lines": ["set cosmos.tessellation=points", "set cosmos.resolution=12", "set cosmos.binary=1", "set cosmos.star=blue"], "seed": 1729 },
+    { "id": "trail", "lines": ["set layout.kind=trail"], "seed": 1729 },
+    { "id": "trail-strict", "lines": ["set layout.kind=trail", "set path.footprint=trail", "set path.gap=0", "set path.linearity=1", "set path.cross=none"], "seed": 1729 },
+    { "id": "trail-forks", "lines": ["set layout.kind=trail", "set path.linearity=0", "set path.shortcuts=3", "set path.spurs=5", "set path.footprint=branch", "set path.crossing=around"], "seed": 1729 },
+    { "id": "footprints", "lines": ["set path.footprint=coil", "set path.operations.footprint=line"], "seed": 1729 },
+    { "id": "wilds", "lines": ["set water.kind=none", "set feature.density=3", "set feature.volcanoes=1", "set feature.glaciers=1", "set feature.canyons=1"], "seed": 1729 },
+    { "id": "trail-rivers", "lines": ["set layout.kind=trail", "set feature.rivers=4", "set feature.ridge_borders=true", "set feature.c0_m30.place=lake"], "seed": 1729 },
+    { "id": "no-feature-stage", "lines": ["set world.stages=-feature"], "seed": 1729 }
+  ],
+  "pins": [
+    { "variant": "defaults", "world": "2026-11-11", "hash": "3edd878b" },
+    { "variant": "sigma", "world": "2026-11-11", "hash": "9c53bdfa" },
+    { "variant": "seed-99", "world": "2026-11-11", "hash": "077a47eb" },
+    { "variant": "radial", "world": "2026-11-11", "hash": "87172de2" },
+    { "variant": "spiral-no-decor", "world": "2026-11-11", "hash": "66f83616" },
+    { "variant": "lakes-ladder", "world": "2026-11-11", "hash": "e30a11de" },
+    { "variant": "by-instance", "world": "2026-11-11", "hash": "909b2ba1" },
+    { "variant": "by-cell", "world": "2026-11-11", "hash": "53ec71a9" },
+    { "variant": "gates-straight", "world": "2026-11-11", "hash": "6e5119fd" },
+    { "variant": "system-moon-voxel", "world": "2026-11-11", "hash": "15276ff5" },
+    { "variant": "systems-area-quad", "world": "2026-11-11", "hash": "74cdca7c" },
+    { "variant": "points-binary-blue", "world": "2026-11-11", "hash": "ef8a0f3b" },
+    { "variant": "defaults", "world": "2026-11-13", "hash": "c715f102" },
+    { "variant": "sigma", "world": "2026-11-13", "hash": "2e1c1c3c" },
+    { "variant": "seed-99", "world": "2026-11-13", "hash": "702aefaa" },
+    { "variant": "radial", "world": "2026-11-13", "hash": "9b0949ba" },
+    { "variant": "spiral-no-decor", "world": "2026-11-13", "hash": "4e6bb69c" },
+    { "variant": "lakes-ladder", "world": "2026-11-13", "hash": "12290897" },
+    { "variant": "by-instance", "world": "2026-11-13", "hash": "343bb757" },
+    { "variant": "by-cell", "world": "2026-11-13", "hash": "ead275d8" },
+    { "variant": "gates-straight", "world": "2026-11-13", "hash": "db018944" },
+    { "variant": "system-moon-voxel", "world": "2026-11-13", "hash": "0d3a7525" },
+    { "variant": "systems-area-quad", "world": "2026-11-13", "hash": "6c4392e6" },
+    { "variant": "points-binary-blue", "world": "2026-11-13", "hash": "f4089dc6" },
+    { "variant": "trail", "world": "2026-11-13", "hash": "45bc8d0b" },
+    { "variant": "trail-strict", "world": "2026-11-13", "hash": "4c25d10b" },
+    { "variant": "trail-forks", "world": "2026-11-13", "hash": "fc037645" },
+    { "variant": "footprints", "world": "2026-11-13", "hash": "7f89226b" },
+    { "variant": "wilds", "world": "2026-11-13", "hash": "8038f180" },
+    { "variant": "trail-rivers", "world": "2026-11-13", "hash": "b8fbf906" },
+    { "variant": "no-feature-stage", "world": "2026-11-13", "hash": "a2ae67ee" }
+  ]
+}

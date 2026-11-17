@@ -381,3 +381,29 @@ them is the question.
 
 Recommended: **B**. The page `decisions_2026-11-17.html` puts it with
 PL7, PL9 and PL13 of the plan, which also decide genterp's order of work.
+
+
+## 10. The rulings of 2026-11-17, on hexcourse's page
+
+The owner ruled on hexcourse's decisions page of 2026-11-17 (hexcourse at
+`3defff5`, kept in its `decisions/rulings.json`). Seven of those rulings
+bear on genterp: three of the plan's that were open here, and four that
+hexcourse's hand-back put. Each is built here as ruled.
+
+| # | Decision | Ruled | The owner's note | What genterp builds |
+|---|---|---|---|---|
+| PL9 | Step 5 after steps 6 and 7 | **A** | | The order is now 4, 6, 7, 5: the context document and the journal before the C++ face |
+| PL7 | A driver, and a row bound to a map from it | **A** | "Let's allow functionality for either, using either compile-time D_CFG_* knobs or runtime options, and/or abstract machines/djins (if/where appropriate); allow the maximum range of configuration for the user with sensible defaults." | With step 6: a driver is a row; a binding is a value or a map; which a row takes, and a map's form, are configured by knobs and rows |
+| PL13 | One convention for budgets | **C** (A was recommended here; C was added on hexcourse's page) | | A `budget` djin on every session: the three shared rows and genterp's own (cells), each default a `GT_CFG_*` knob, 0 for no limit; `budget.bytes` checked before an allocation |
+| HX2 | Where the pins live | **A** | | `pins/` moves into genterp's tests whole; the ladder holds every build to it |
+| HX5 | Which genterp the redo stands on | **C** | "Let's not make any mention of versions in the code (yet)." | The world of 11-13 comes in beside the world of 11-11, both callable, held to their pins, each named by the day of its genterp |
+| HX8 | A real's text on an exact tie, in `glue.js` | **A** | | `formatReal` decides a tie from the double's exact value, to the even digit |
+| HX15 | How genterp writes a real | **C** | | One form, uxoxo's and djinterp's (the fewest digits that read back, a whole number with `.0`), its digits made exactly; `kit/real.h` already makes them exactly |
+
+**Run until ruled: what the note on HX5 means here.** hexcourse read it as
+"no code says version": its pins name each world by its day. genterp
+reads it the same way for the two worlds: neither is called version 1 or
+2 anywhere, and a world is chosen by the day of the genterp that grows it.
+The `version` field of a stem's record (ruling 17) is a different thing,
+built at `8cefa1f` and in every stem; it stays until the owner says the
+note reaches it. That is decision 33.
