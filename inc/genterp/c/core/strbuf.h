@@ -89,7 +89,9 @@ void        gt_strbuf_json_real(struct gt_strbuf* _buf,
 // the text; never null
 const char* gt_strbuf_text(const struct gt_strbuf* _buf);
 
-// the shortest of %.15g, %.16g and %.17g that reads back as _value
+// the shortest text that reads back as _value, alike on every platform
+// (kit/real.h); _capacity at least D_REAL_TEXT; "" for a NaN or an
+// infinity
 void        gt_format_real(char*  _out,
                            size_t _capacity,
                            double _value);

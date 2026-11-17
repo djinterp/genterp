@@ -15,8 +15,10 @@
 // std
 #include <stdarg.h>  // va_list, va_start, va_end
 #include <stdio.h>   // snprintf, vsnprintf
-#include <stdlib.h>  // realloc, free, strtod
+#include <stdlib.h>  // realloc, free
 #include <string.h>  // memcpy, strlen
+// genterp
+#include "../../../../inc/genterp/c/kit/real.h"  // d_real_write
 
 
 static const char g_empty[1] = { '\0' };
@@ -201,14 +203,12 @@ gt_format_real(char*  _out,
                size_t _capacity,
                double _value)
 {
-    for (int precision = 15; precision <= 17; ++precision)
+    // the shortest text that reads back to the value, alike on every
+    // platform (kit/real.h, ruling 20); nothing for a NaN or an infinity
+    if ( (d_real_write(_value, 0u, _out, _capacity) == 0u) &&
+         (_capacity > 0u) )
     {
-        snprintf(_out, _capacity, "%.*g", precision, _value);
-
-        if (strtod(_out, NULL) == _value)
-        {
-            return;
-        }
+        _out[0] = '\0';
     }
 
     return;

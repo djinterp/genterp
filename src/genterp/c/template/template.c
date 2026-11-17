@@ -17,8 +17,10 @@
 
 // std
 #include <stdio.h>   // snprintf
-#include <stdlib.h>  // strtod, strtoll
+#include <stdlib.h>  // strtoll
 #include <string.h>  // memcpy, strcmp, strlen
+// djinterp
+#include <djinterp/c/modules/math/decimal.h>  // d_math_decimal_to_d
 
 
 //==============================================================================
@@ -532,11 +534,23 @@ gt_tnode_real(const struct gt_tnode* _node,
         return _fallback;
     }
 
-    char*        end   = NULL;
-    const double value = strtod(text, &end);
+    // a decimal number, read exactly and alike on every platform by
+    // djinterp's reader (ruling 20); spaces before it are skipped, as
+    // strtod skipped them. An infinity or a hexadecimal real is no decimal
+    // number, and gives the fallback.
+    while ( (*text == ' ')  ||
+            (*text == '\t') ||
+            (*text == '\n') ||
+            (*text == '\r') )
+    {
+        ++text;
+    }
 
-    return ( (end == NULL) ||
-             (*end != '\0') ) ? _fallback : value;
+    double                            value  = 0.0;
+    const enum dj_math_decimal_status status =
+        d_math_decimal_to_d(&value, text, strlen(text));
+
+    return (status == D_MATH_DECIMAL_SYNTAX) ? _fallback : value;
 }
 
 int64_t
