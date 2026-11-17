@@ -21,6 +21,7 @@
 // std
 #include <stdio.h>   // printf
 #include <stdlib.h>  // malloc, free, setenv
+#include <math.h>    // nan
 #include <string.h>  // strstr, strcmp
 // genterp
 #include "../inc/genterp/c/console/console.h"  // gt_console
@@ -30,6 +31,7 @@
 #include "../inc/genterp/c/djin/djin.h"        // gt_settings_*
 #include "../inc/genterp/c/kit/hash.h"         // d_hash_*
 #include "../inc/genterp/c/kit/random.h"       // d_random_*
+#include "../inc/genterp/c/modules/world/records.h"  // gt_world_table_*
 #include "../inc/genterp/c/world/world.h"      // gt_world
 #include "../inc/genterp/config/c/world/cfg_terrain.h"  // the knobs
 
@@ -942,8 +944,160 @@ test_carry(void)
 struct pin
 {
     const char* lines[4];
-    uint32_t    hash;
+    uint32_t    hash;  // version 1's, in 32 bits: what every pin has been
+    uint64_t    wide;  // the same feed's value in 64 bits
 };
+
+// bytes_fnv
+//   FNV-1a in 32 and in 64 bits over bytes as they lie in memory: the
+// world's hash as it was taken before the field lists.
+static void
+bytes_fnv(uint32_t*   _hash,
+          uint64_t*   _wide,
+          const void* _data,
+          size_t      _size)
+{
+    const unsigned char* p = (const unsigned char*)_data;
+
+    for (size_t i = 0u; i < _size; ++i)
+    {
+        *_hash = (*_hash ^ p[i]) * 16777619u;
+        *_wide = (*_wide ^ p[i]) * UINT64_C(1099511628211);
+    }
+
+    return;
+}
+
+// bytes_hash
+//   the world's hash over its tables' bytes as they lie, a cell's instance
+// as -1. On a platform whose bytes lie high byte first it is not the
+// world's hash, and this gives the world's own, so the check that compares
+// them holds there by the field lists alone.
+static uint32_t
+bytes_hash(const struct gt_world* _world,
+           uint64_t*              _wide)
+{
+    const uint32_t probe = 1u;
+    unsigned char  low   = 0u;
+    uint32_t       hash  = 2166136261u;
+    uint64_t       wide  = UINT64_C(14695981039346656037);
+
+    memcpy(&low, &probe, 1u);
+
+    if (low != 1u)
+    {
+        struct dj_hash lists;
+
+        d_hash_start(&lists);
+        gt_world_hash_version1(_world, &lists);
+        *_wide = d_hash_value64(&lists);
+
+        return _world->hash;
+    }
+
+    for (uint32_t i = 0u; i < _world->cells.count; ++i)
+    {
+        struct gt_cell c = *(const struct gt_cell*)gt_vec_at(&_world->cells,
+                                                              i);
+
+        c.instance = -1;
+        bytes_fnv(&hash, &wide, &c, sizeof(c));
+    }
+
+    for (int32_t t = GT_WORLD_TABLE_PLACES; t < GT_WORLD_TABLES_HASHED; ++t)
+    {
+        const struct gt_vec* rows = gt_world_table_rows(_world, t);
+
+        bytes_fnv(&hash, &wide, rows->data,
+                  (size_t)rows->count * rows->element);
+    }
+
+    *_wide = wide;
+
+    return hash;
+}
+
+// test_tables
+//   every table of a world has a name, its rows and a field list that
+// covers a row exactly; and a NaN in one is found.
+static void
+test_tables(void)
+{
+    int32_t  table = -1;
+    uint32_t field = 0u;
+    size_t   row   = 0u;
+
+    CHECK(gt_world_tables_check(&table, &field) == (int32_t)D_RECORD_OK);
+    CHECK(table == -1);
+
+    clear_all();
+    CHECK(gt_world_generate(&g_world) == GT_OK);
+
+    for (int32_t t = 0; t < (int32_t)GT_WORLD_TABLE_COUNT; ++t)
+    {
+        const struct dj_record* record = gt_world_table_record(t);
+        const struct gt_vec*    rows   = gt_world_table_rows(&g_world, t);
+
+        CHECK(gt_world_table_name(t) != NULL);
+        CHECK(record != NULL);
+        CHECK(rows != NULL);
+        CHECK( (record != NULL) &&
+               (rows != NULL)   &&
+               (record->size == rows->element) );
+        CHECK( (record != NULL) &&
+               (d_record_check(record, NULL) == D_RECORD_OK) );
+    }
+
+    CHECK(gt_world_table_name(-1) == NULL);
+    CHECK(gt_world_table_record((int32_t)GT_WORLD_TABLE_COUNT) == NULL);
+    CHECK(gt_world_table_rows(&g_world, 99) == NULL);
+    CHECK(strcmp(gt_world_table_name(GT_WORLD_TABLE_CELLS), "cells") == 0);
+    CHECK(strcmp(gt_world_table_name(GT_WORLD_TABLE_STATIONS),
+                 "stations") == 0);
+    CHECK(gt_world_table_record(GT_WORLD_TABLE_BODIES)->size == 112u);
+    CHECK(gt_world_table_record(GT_WORLD_TABLE_BODIES)->field_count == 28u);
+
+    // a host reads a cell by the list alone
+    {
+        const struct dj_record* cell =
+            gt_world_table_record(GT_WORLD_TABLE_CELLS);
+        const struct gt_cell*   c    =
+            (const struct gt_cell*)gt_vec_at(&g_world.cells, 7u);
+        double                  height = 0.0;
+        int64_t                 biome  = 0;
+
+        CHECK(d_field_read_real(&cell->fields[d_record_find(cell, "height")],
+                                c, 0u, &height));
+        CHECK(height == (double)c->height);
+        CHECK(d_field_read_int(&cell->fields[d_record_find(cell, "biome")],
+                               c, 0u, &biome));
+        CHECK(biome == (int64_t)c->biome);
+    }
+
+    // a NaN among what the hash reads is found: its table, row and field
+    CHECK(!gt_world_refusal(&g_world, &table, &row, &field));
+    {
+        struct gt_prop* prop = (struct gt_prop*)gt_vec_at(&g_world.props,
+                                                          5u);
+        const float     kept = prop->scale;
+        struct dj_hash  hash;
+
+        prop->scale = (float)nan("");
+        CHECK(gt_world_refusal(&g_world, &table, &row, &field));
+        CHECK(table == (int32_t)GT_WORLD_TABLE_PROPS);
+        CHECK(row == 5u);
+        CHECK(field == d_record_find(
+                           gt_world_table_record(GT_WORLD_TABLE_PROPS),
+                           "scale"));
+        d_hash_start(&hash);
+        gt_world_hash_version1(&g_world, &hash);
+        CHECK(d_hash_refused(&hash));
+        prop->scale = kept;
+        CHECK(!gt_world_refusal(&g_world, NULL, NULL, NULL));
+    }
+
+    return;
+}
 
 // test_pins
 //   the twelve worlds whose hashes are held, as values, measured on
@@ -956,31 +1110,43 @@ test_pins(void)
 {
     static const struct pin PINS[] =
     {
-        { { NULL, NULL, NULL, NULL },                          0x3edd878bu },
-        { { "set terrain.sigma=4", NULL, NULL, NULL },         0x9c53bdfau },
-        { { "set world.seed=99", NULL, NULL, NULL },           0x077a47ebu },
-        { { "set layout.kind=radial", NULL, NULL, NULL },      0x87172de2u },
+        { { NULL, NULL, NULL, NULL },                          0x3edd878bu,
+          UINT64_C(0x58de7068b6970beb) },
+        { { "set terrain.sigma=4", NULL, NULL, NULL },         0x9c53bdfau,
+          UINT64_C(0x60c277bb56df507a) },
+        { { "set world.seed=99", NULL, NULL, NULL },           0x077a47ebu,
+          UINT64_C(0xb9d2bd39a1c1766b) },
+        { { "set layout.kind=radial", NULL, NULL, NULL },      0x87172de2u,
+          UINT64_C(0x15d0094b6da5ad22) },
         { { "set layout.kind=spiral",
-            "set world.stages=-decor", NULL, NULL },           0x66f83616u },
+            "set world.stages=-decor", NULL, NULL },           0x66f83616u,
+          UINT64_C(0xd6b699a545c10336) },
         { { "set water.kind=lakes",
             "set terrain.ladder=\"tundra swamp|savanna mesa alpine\"",
-            NULL, NULL },                                      0xe30a11deu },
+            NULL, NULL },                                      0xe30a11deu,
+          UINT64_C(0xe275a07bf3ad807e) },
         { { "set terrain.algebra.relief=3",
-            "set layout.calculus.at=4,-60", NULL, NULL },      0x909b2ba1u },
+            "set layout.calculus.at=4,-60", NULL, NULL },      0x909b2ba1u,
+          UINT64_C(0xdac2934cc58fd821) },
         { { "set terrain.c3_m40.lift=6",
-            "set water.c10_m10.state=sea", NULL, NULL },       0x53ec71a9u },
+            "set water.c10_m10.state=sea", NULL, NULL },       0x53ec71a9u,
+          UINT64_C(0x96f421cdaf14e1a9) },
         { { "set graph.gate_types=nothing",
-            "set road.kind=straight", NULL, NULL },            0x6e5119fdu },
+            "set road.kind=straight", NULL, NULL },            0x6e5119fdu,
+          UINT64_C(0xd31be30b9c41c75d) },
         { { "set cosmos.form=system",
             "set cosmos.algebra.holder=moon",
-            "set cosmos.geometry.tessellation=voxel", NULL },  0x15276ff5u },
+            "set cosmos.geometry.tessellation=voxel", NULL },  0x15276ff5u,
+          UINT64_C(0xe1f72ab15bedaff5) },
         { { "set cosmos.form=systems",
             "set cosmos.group=area",
-            "set cosmos.tessellation=quad", NULL },            0x74cdca7cu },
+            "set cosmos.tessellation=quad", NULL },            0x74cdca7cu,
+          UINT64_C(0x9111dff733c11c1c) },
         { { "set cosmos.tessellation=points",
             "set cosmos.resolution=12",
             "set cosmos.binary=1",
-            "set cosmos.star=blue" },                          0xef8a0f3bu }
+            "set cosmos.star=blue" },                          0xef8a0f3bu,
+          UINT64_C(0x66ed21c52a5a7cdb) }
     };
     const uint32_t    count = (uint32_t)(sizeof(PINS) / sizeof(PINS[0]));
     struct gt_console con;
@@ -999,6 +1165,31 @@ test_pins(void)
         CHECK(gt_world_rebuild(&g_world) == GT_OK);
         CHECK(gt_world_generate(&g_world) == GT_OK);
         CHECK(g_world.hash == PINS[p].hash);
+
+        // the hash by the field lists is the hash of the bytes as they lie,
+        // where they lie low byte first; and no real in it is a NaN
+        uint64_t bytes_wide = 0u;
+
+        CHECK(bytes_hash(&g_world, &bytes_wide) == g_world.hash);
+        CHECK(bytes_wide == PINS[p].wide);
+        CHECK(!gt_world_refusal(&g_world, NULL, NULL, NULL));
+
+        // the same feed in 64 bits
+        {
+            struct dj_hash wide;
+
+            d_hash_start(&wide);
+            gt_world_hash_version1(&g_world, &wide);
+            CHECK(d_hash_value32(&wide) == PINS[p].hash);
+            CHECK(d_hash_value64(&wide) == PINS[p].wide);
+            CHECK(!d_hash_refused(&wide));
+
+            if (d_hash_value64(&wide) != PINS[p].wide)
+            {
+                printf("  pin %u: %016llx\n", (unsigned)p,
+                       (unsigned long long)d_hash_value64(&wide));
+            }
+        }
 
         if (g_world.hash != PINS[p].hash)
         {
@@ -1065,6 +1256,7 @@ main(int    _argc,
     test_cosmos();
     test_console();
     test_carry();
+    test_tables();
     test_pins();
 
     gt_world_free(&g_world);

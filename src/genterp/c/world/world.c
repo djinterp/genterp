@@ -20,6 +20,7 @@
 #include <string.h>  // memcpy, memset, strlen
 // genterp
 #include "../../../../inc/genterp/c/core/random.h"  // gt_seed_derive
+#include "../../../../inc/genterp/c/modules/world/records.h"  // the hash
 
 
 //==============================================================================
@@ -656,21 +657,6 @@ gt_world_cell_at(const struct gt_world* _world,
 //==============================================================================
 
 static void
-gt_internal_hash(uint32_t*   _hash,
-                 const void* _data,
-                 size_t      _size)
-{
-    const unsigned char* p = (const unsigned char*)_data;
-
-    for (size_t i = 0u; i < _size; ++i)
-    {
-        *_hash = (*_hash ^ p[i]) * 16777619u;
-    }
-
-    return;
-}
-
-static void
 gt_internal_world_clear(struct gt_world* _world)
 {
     gt_vec_clear(&_world->cells);
@@ -802,46 +788,13 @@ gt_world_generate(struct gt_world* _world)
                                  ? c->height : _world->max_height;
     }
 
-    // a hash of everything a renderer reads
-    uint32_t hash = 2166136261u;
+    // version 1's hash: thirteen of the world's tables, each row by its
+    // field list (modules/world/records.h)
+    struct dj_hash hash;
 
-    // a cell's instance is a name's index, not the land: left out
-    for (uint32_t i = 0u; i < _world->cells.count; ++i)
-    {
-        struct gt_cell c = *(const struct gt_cell*)gt_vec_at(&_world->cells,
-                                                              i);
-
-        c.instance = -1;
-        gt_internal_hash(&hash, &c, sizeof(c));
-    }
-
-    gt_internal_hash(&hash, _world->places.data,
-                     (size_t)_world->places.count * sizeof(struct gt_place));
-    gt_internal_hash(&hash, _world->points.data,
-                     (size_t)_world->points.count * 3u * sizeof(float));
-    gt_internal_hash(&hash, _world->props.data,
-                     (size_t)_world->props.count * sizeof(struct gt_prop));
-    gt_internal_hash(&hash, _world->route_points.data,
-                     (size_t)_world->route_points.count * 2u * sizeof(float));
-    gt_internal_hash(&hash, _world->bodies.data,
-                     (size_t)_world->bodies.count * sizeof(struct gt_body));
-    gt_internal_hash(&hash, _world->facets.data,
-                     (size_t)_world->facets.count * sizeof(struct gt_facet));
-    gt_internal_hash(&hash, _world->corners.data,
-                     (size_t)_world->corners.count * 3u * sizeof(float));
-    gt_internal_hash(&hash, _world->landings.data,
-                     (size_t)_world->landings.count *
-                     sizeof(struct gt_landing));
-    gt_internal_hash(&hash, _world->landing_slots.data,
-                     (size_t)_world->landing_slots.count * sizeof(int32_t));
-    gt_internal_hash(&hash, _world->lanes.data,
-                     (size_t)_world->lanes.count * sizeof(struct gt_lane));
-    gt_internal_hash(&hash, _world->lane_points.data,
-                     (size_t)_world->lane_points.count * 4u * sizeof(float));
-    gt_internal_hash(&hash, _world->asteroids.data,
-                     (size_t)_world->asteroids.count *
-                     sizeof(struct gt_asteroid));
-    _world->hash = hash;
+    d_hash_start(&hash);
+    gt_world_hash_version1(_world, &hash);
+    _world->hash = d_hash_value32(&hash);
     ++_world->generation;
 
     return GT_OK;
