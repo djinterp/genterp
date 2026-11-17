@@ -27,6 +27,7 @@
 #include "../../../../inc/genterp/c/kit/record.h"  // d_record_*
 #include "../../../../inc/genterp/c/kit/row.h"     // d_rows_*
 #include "../../../../inc/genterp/c/kit/table.h"   // d_tables_*, d_text_*
+#include "../../../../inc/genterp/c/kit/json.h"    // d_json_*
 
 
 namespace
@@ -328,6 +329,47 @@ static_assert(!d_text_is_utf8("\xc0\x80", 2u, nullptr),
               "an encoding longer than it need be is not");
 static_assert(!d_text_is_utf8("\xed\xa0\x80", 3u, nullptr),
               "a surrogate is not");
+
+// JSON read at compile time: a member's value, and a refusal
+constexpr std::uint64_t
+json_seed(const char* _text,
+          std::size_t _length)
+{
+    dj_json_node  nodes[8] = {};
+    std::uint32_t used     = 0u;
+    std::size_t   at       = 0u;
+    std::uint64_t seed     = 0u;
+
+    if (d_json_parse(_text, _length, nodes, 8u, D_JSON_DEPTH_DEFAULT, 0u,
+                     &used, &at) != D_JSON_OK)
+    {
+        return 0u;
+    }
+
+    const std::int32_t place = d_json_member(_text, _length, nodes, 0,
+                                             "seed", 4u);
+
+    return ( (place >= 0) &&
+             d_json_unsigned(_text, &nodes[place], &seed) ) ? seed : 1u;
+}
+
+constexpr int
+json_status(const char* _text,
+            std::size_t _length)
+{
+    dj_json_node nodes[8] = {};
+
+    return (int)d_json_parse(_text, _length, nodes, 8u,
+                             D_JSON_DEPTH_DEFAULT, 0u, nullptr, nullptr);
+}
+
+static_assert(json_seed("{\"a\": [1], \"seed\": 18446744073709551615}",
+                        40u) == 0xffffffffffffffffULL,
+              "a seed read exactly, at compile time");
+static_assert(json_status("[1, 2,]", 7u) == D_JSON_SYNTAX,
+              "a trailing comma refused at compile time");
+static_assert(json_status("\"\\ud800\"", 8u) == D_JSON_ESCAPE,
+              "a lone surrogate refused at compile time");
 
 
 //==============================================================================

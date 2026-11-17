@@ -75,10 +75,20 @@ threads:
 	    -lm -lpthread -o $(THREADS_OUT)/threads_tests
 	$(THREADS_OUT)/threads_tests tests/data/course.uxo
 
+# the JSON kit held to JSONTestSuite's cases: every y_ file accepted and
+# every n_ file refused. POSIX only, so no rung of the ladder.
+JSONTESTSUITE ?= ../JSONTestSuite
+
+json_suite:
+	@mkdir -p $(OUT)
+	$(CC) -std=c99 -D_POSIX_C_SOURCE=200809L $(CFLAGS) $(WARN) $(INC) \
+	    tests/genterp/posix/json_suite.c -o $(OUT)/json_suite
+	$(OUT)/json_suite $(JSONTESTSUITE)/test_parsing
+
 clean:
 	rm -rf $(OUT)
 
 # each object's headers, so a changed header rebuilds what includes it
 -include $(OBJECTS:.o=.d)
 
-.PHONY: all test threads clean
+.PHONY: all test threads json_suite clean

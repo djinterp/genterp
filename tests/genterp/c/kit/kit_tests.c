@@ -7,7 +7,8 @@
 * this kit's seeding gives, and equal draw for draw over a thousand draws on
 * five seeds); then a record's field list and a table of rows, their hashes
 * against a model written apart from the C; then reals written as text,
-* against node's own String() and read back by djinterp's exact reader. It
+* against node's own String() and read back by djinterp's exact reader;
+* then JSON read strictly, its nodes, and what they hold. It
 * needs nothing of genterp but the kit, and is built as C and as C++. It
 * prints `passed: N   failed: 0` last.
 *
@@ -30,6 +31,7 @@
 #include "../../../../inc/genterp/c/kit/row.h"     // d_row_*, d_rows_*
 #include "../../../../inc/genterp/c/kit/table.h"   // d_tables_*, d_text_*
 #include "../../../../inc/genterp/c/kit/real.h"    // d_real_*
+#include "../../../../inc/genterp/c/kit/json.h"    // d_json_*
 // djinterp: the exact reader the writer is held to
 #include <djinterp/c/modules/math/decimal.h>       // d_math_decimal_to_d
 
@@ -1818,6 +1820,181 @@ test_reals(void)
 }
 
 
+//==============================================================================
+// 8.  JSON
+//==============================================================================
+
+// json_reads
+//   what reading _text comes to, with its nodes in _nodes.
+static enum dj_json_status
+json_reads(const char*          _text,
+           struct dj_json_node* _nodes,
+           uint32_t             _capacity,
+           uint32_t             _flags,
+           uint32_t*            _used,
+           size_t*              _at)
+{
+    return d_json_parse(_text, strlen(_text), _nodes, _capacity,
+                        D_JSON_DEPTH_DEFAULT, _flags, _used, _at);
+}
+
+// test_json
+//   a document read into its nodes; what each holds; and each refusal,
+// with the byte where.
+static void
+test_json(void)
+{
+    static const char DOC[] =
+        " { \"seed\": 18446744073709551615, \"scale\": 2.5e-1,\n"
+        "   \"name\": \"caf\\u00e9 \\ud834\\udd1e\", \"rows\": [1, -2, true,"
+        " null, {}],\n   \"t\\u0061g\": false } ";
+    struct dj_json_node nodes[32];
+    char                text[64];
+    uint32_t            used   = 0u;
+    size_t              at     = 0u;
+    size_t              length = 0u;
+    uint64_t            seed   = 0u;
+    int64_t             whole  = 0;
+    double              real   = 0.0;
+    bool                over   = true;
+    int32_t             rows   = -1;
+    int32_t             place  = -1;
+    const size_t        size   = sizeof(DOC) - 1u;
+
+    CHECK(d_json_parse(DOC, size, nodes, 32u, D_JSON_DEPTH_DEFAULT, 0u,
+                       &used, &at) == D_JSON_OK);
+    CHECK(at == size);
+    CHECK(used == 16u);
+    CHECK( (nodes[0].kind == D_JSON_OBJECT) &&
+           (nodes[0].count == 5u)           &&
+           (nodes[0].parent == -1)          &&
+           (nodes[0].depth == 0u) );
+
+    // a seed of 64 bits, exactly; a real, by djinterp's reader
+    place = d_json_member(DOC, size, nodes, 0, "seed", 4u);
+    CHECK( (place >= 0) &&
+           d_json_unsigned(DOC, &nodes[place], &seed) &&
+           (seed == UINT64_C(0xffffffffffffffff)) );
+    CHECK(!d_json_signed(DOC, &nodes[place], &whole));
+    place = d_json_member(DOC, size, nodes, 0, "scale", 5u);
+    CHECK( (place >= 0) &&
+           d_json_number(DOC, &nodes[place], &real, &over) &&
+           (real == 0.25) &&
+           !over );
+    CHECK(!d_json_unsigned(DOC, &nodes[place], &seed));
+
+    // a string, its escapes decoded to UTF-8, a pair to four bytes
+    place = d_json_member(DOC, size, nodes, 0, "name", 4u);
+    CHECK( (place >= 0) &&
+           d_json_string(DOC, size, &nodes[place], text, sizeof(text),
+                         &length) );
+    CHECK( (length == 10u) &&
+           (memcmp(text, "caf\xc3\xa9 \xf0\x9d\x84\x9e", 10u) == 0) );
+    CHECK(!d_json_string(DOC, size, &nodes[place], text, 4u, &length));
+
+    // a key found by its characters, escaped or not
+    CHECK(d_json_member(DOC, size, nodes, 0, "tag", 3u) >= 0);
+    CHECK(d_json_member(DOC, size, nodes, 0, "ta", 2u) == -1);
+    CHECK(d_json_member(DOC, size, nodes, 0, "tags", 4u) == -1);
+    CHECK(d_json_member(DOC, size, nodes, 1, "seed", 4u) == -1);
+
+    // an array's elements, in order; one past them is none
+    rows = d_json_member(DOC, size, nodes, 0, "rows", 4u);
+    CHECK( (rows >= 0) &&
+           (nodes[rows].kind == D_JSON_ARRAY) &&
+           (nodes[rows].count == 5u) );
+    place = d_json_element(nodes, rows, 1u);
+    CHECK( (place >= 0) &&
+           d_json_signed(DOC, &nodes[place], &whole) &&
+           (whole == -2) );
+    CHECK(!d_json_unsigned(DOC, &nodes[place], &seed));
+    place = d_json_element(nodes, rows, 2u);
+    CHECK( (place >= 0) &&
+           (nodes[place].kind == D_JSON_TRUE) );
+    place = d_json_element(nodes, rows, 3u);
+    CHECK( (place >= 0) &&
+           (nodes[place].kind == D_JSON_NULL) );
+    place = d_json_element(nodes, rows, 4u);
+    CHECK( (place >= 0) &&
+           (nodes[place].kind == D_JSON_OBJECT) &&
+           (nodes[place].count == 0u) &&
+           (nodes[place].depth == 2u) &&
+           (nodes[place].parent == rows) );
+    CHECK(d_json_element(nodes, rows, 5u) == -1);
+    CHECK(d_json_element(nodes, 0, 0u) == -1);
+
+    // a key's one child is its value, at the key's depth
+    CHECK( (nodes[1].kind == D_JSON_STRING) &&
+           (nodes[1].count == 1u) &&
+           (nodes[nodes[1].first].parent == 1) &&
+           (nodes[nodes[1].first].depth == 1u) );
+
+    // whole numbers at the edges of 64 bits
+    CHECK( (json_reads("-9223372036854775808", nodes, 4u, 0u, NULL, NULL)
+            == D_JSON_OK) &&
+           d_json_signed("-9223372036854775808", &nodes[0], &whole) &&
+           (whole == INT64_MIN) );
+    CHECK( (json_reads("9223372036854775808", nodes, 4u, 0u, NULL, NULL)
+            == D_JSON_OK) &&
+           !d_json_signed("9223372036854775808", &nodes[0], &whole) );
+    CHECK( (json_reads("18446744073709551616", nodes, 4u, 0u, NULL, NULL)
+            == D_JSON_OK) &&
+           !d_json_unsigned("18446744073709551616", &nodes[0], &seed) );
+    CHECK( (json_reads("1e400", nodes, 4u, 0u, NULL, NULL) == D_JSON_OK) &&
+           d_json_number("1e400", &nodes[0], &real, &over) &&
+           over );
+
+    // each refusal, and the byte where
+    CHECK(json_reads("[1, 2,]", nodes, 8u, 0u, NULL, &at) == D_JSON_SYNTAX);
+    CHECK(at == 6u);
+    CHECK(json_reads("[01]", nodes, 8u, 0u, NULL, &at) == D_JSON_SYNTAX);
+    CHECK(json_reads("{'a': 1}", nodes, 8u, 0u, NULL, NULL)
+          == D_JSON_SYNTAX);
+    CHECK(json_reads("[1] // no", nodes, 8u, 0u, NULL, &at)
+          == D_JSON_TRAILING);
+    CHECK(at == 4u);
+    CHECK(json_reads("[NaN]", nodes, 8u, 0u, NULL, NULL) == D_JSON_SYNTAX);
+    CHECK(json_reads("[1.]", nodes, 8u, 0u, NULL, NULL) == D_JSON_SYNTAX);
+    CHECK(json_reads("[-]", nodes, 8u, 0u, NULL, NULL) == D_JSON_SYNTAX);
+    CHECK(json_reads("[1e]", nodes, 8u, 0u, NULL, NULL) == D_JSON_SYNTAX);
+    CHECK(json_reads("[tru]", nodes, 8u, 0u, NULL, NULL) == D_JSON_SYNTAX);
+    CHECK(json_reads("\"a\tb\"", nodes, 8u, 0u, NULL, &at)
+          == D_JSON_CONTROL);
+    CHECK(at == 2u);
+    CHECK(json_reads("\"\\x\"", nodes, 8u, 0u, NULL, NULL)
+          == D_JSON_ESCAPE);
+    CHECK(json_reads("\"\\ud800\"", nodes, 8u, 0u, NULL, NULL)
+          == D_JSON_ESCAPE);
+    CHECK(json_reads("\"\\udc00\"", nodes, 8u, 0u, NULL, NULL)
+          == D_JSON_ESCAPE);
+    CHECK(json_reads("\"\\ud800\\u0041\"", nodes, 8u, 0u, NULL, NULL)
+          == D_JSON_ESCAPE);
+    CHECK(json_reads("\"\xc3\"", nodes, 8u, 0u, NULL, &at) == D_JSON_UTF8);
+    CHECK(at == 1u);
+    CHECK(json_reads("\xef\xbb\xbf{}", nodes, 8u, 0u, NULL, NULL)
+          == D_JSON_SYNTAX);
+    CHECK(json_reads("   ", nodes, 8u, 0u, NULL, NULL) == D_JSON_EMPTY);
+    CHECK(json_reads("[1, 2, 3]", nodes, 3u, 0u, &used, NULL)
+          == D_JSON_ROOM);
+    CHECK(used == 3u);
+    CHECK(d_json_parse("[[[]]]", 6u, nodes, 8u, 2u, 0u, NULL, NULL)
+          == D_JSON_DEPTH);
+    CHECK(d_json_parse("[[[]]]", 6u, nodes, 8u, 3u, 0u, NULL, NULL)
+          == D_JSON_OK);
+
+    // a key twice: read, and refused when asked; an escape is no new key
+    CHECK(json_reads("{\"a\": 1, \"a\": 2}", nodes, 8u, 0u, NULL, NULL)
+          == D_JSON_OK);
+    CHECK(json_reads("{\"a\": 1, \"\\u0061\": 2}", nodes, 8u, D_JSON_UNIQUE,
+                     NULL, &at) == D_JSON_TWICE);
+    CHECK(at == 10u);
+    CHECK(json_reads("{\"a\": 1, \"ab\": 2}", nodes, 8u, D_JSON_UNIQUE,
+                     NULL, NULL) == D_JSON_OK);
+
+    return;
+}
+
+
 int
 main(void)
 {
@@ -1836,6 +2013,7 @@ main(void)
     test_text();
     test_tables();
     test_reals();
+    test_json();
 
     printf("passed: %d   failed: %d\n", g_passed, g_failed);
 
