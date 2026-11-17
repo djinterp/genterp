@@ -420,3 +420,25 @@ reads it the same way for the two worlds: neither is called version 1 or
 The `version` field of a stem's record (ruling 17) is a different thing,
 built at `8cefa1f` and in every stem; it stays until the owner says the
 note reaches it. That is decision 33.
+
+
+## 11. Open: what the note on HX5 raises
+
+**33. Whether the note on HX5 reaches a stem's version.** Put 2026-11-17.
+
+HX5's option C spoke of the two worlds as `world` version 1 and version 2;
+the note asks that no code mention versions yet. Naming each world by its
+day meets that. genterp's code speaks of versions in one more place:
+ruling 17's `version` in every stem's record (1 for every stem today), the
+registry's lookup by name and version, and the hash of an instance whose
+stem has no hash of its own (`world` hashes its own tables, so no pin sees
+it). Step 6 would write it into the document.
+
+| | Option | Advantages | Disadvantages |
+|---|---|---|---|
+| **A** | The note is about the two worlds; ruling 17 stands as built (runs until ruled) | Nothing built is undone; the machinery is there when a stem first changes | Code still says version, though every stem is at 1 |
+| B | A stem is known by its name alone until versions are wanted; the two worlds are two stems named by day | No code says version anywhere | Part of ruling 17 undone and redone later; the hashes of stems with no hash of their own move once; a day in a name is a version under another word |
+| C | Keep the field under another word (`edition`, or the day) | The mechanism stays; the word goes | A rename for its word alone, across the record, the registry, the hash and the tests |
+
+Recommended: **A**. The page `decisions_2026-11-17.html` (evening) puts it
+beside 32.
