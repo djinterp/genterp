@@ -186,6 +186,27 @@ struct dj_row
       0, 0, 0, 0.0, 0.0, 0.0, 0.0, (initial), NULL, 0u, NULL, (group),         \
       (help) }
 
+// D_ROW_INT_NAMED, D_ROW_REAL_NAMED, D_ROW_CHOICE_NAMED
+//   macro: as D_ROW_INT, D_ROW_REAL and D_ROW_CHOICE, under a name that is
+// not the member's.
+#define D_ROW_INT_NAMED(name, type, member, fkind, initial, least, most,       \
+                        unit, group, help)                                     \
+    { D_FIELD_NAMED(name, type, member, fkind), (int32_t)D_ROW_KIND_INT, 0,    \
+      (initial), (least), (most), 0.0, 0.0, 0.0, 0.0, NULL, NULL, 0u, (unit),  \
+      (group), (help) }
+
+#define D_ROW_REAL_NAMED(name, type, member, fkind, initial, least, most,      \
+                         step, unit, group, help)                              \
+    { D_FIELD_NAMED(name, type, member, fkind), (int32_t)D_ROW_KIND_REAL, 0,   \
+      0, 0, 0, (initial), (least), (most), (step), NULL, NULL, 0u, (unit),     \
+      (group), (help) }
+
+#define D_ROW_CHOICE_NAMED(name, type, member, fkind, names, initial, group,   \
+                           help)                                               \
+    { D_FIELD_NAMED(name, type, member, fkind), (int32_t)D_ROW_KIND_CHOICE, 0, \
+      (initial), 0, 0, 0.0, 0.0, 0.0, 0.0, NULL, (names),                      \
+      (uint32_t)(sizeof(names) / sizeof((names)[0])), NULL, (group), (help) }
+
 
 //==============================================================================
 // 2.  THE TABLE

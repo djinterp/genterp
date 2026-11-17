@@ -27,6 +27,7 @@
 #include "../../../../inc/genterp/c/kit/random.h"  // d_random_*
 #include "../../../../inc/genterp/c/kit/record.h"  // d_record_*, d_field_*
 #include "../../../../inc/genterp/c/kit/row.h"     // d_row_*, d_rows_*
+#include "../../../../inc/genterp/c/kit/table.h"   // d_tables_*, d_text_*
 
 
 static int g_passed = 0;
@@ -1326,6 +1327,276 @@ test_rows_hash(void)
 }
 
 
+//==============================================================================
+// 6.  TABLES AND TEXT
+//==============================================================================
+
+// utf8
+//   whether _length bytes of _text are UTF-8, and, when they are not,
+// whether the first byte at fault is _at.
+static bool
+utf8(const char* _text,
+     size_t      _length,
+     size_t      _at)
+{
+    size_t     at    = 99u;
+    const bool sound = d_text_is_utf8(_text, _length, &at);
+
+    return sound ? (_at == 99u) : (at == _at);
+}
+
+// test_text
+//   what is UTF-8 and what is not, with the byte at fault.
+static void
+test_text(void)
+{
+    // every length of encoding, and the ends of each range
+    CHECK(d_text_is_utf8("", 0u, NULL));
+    CHECK(d_text_is_utf8(NULL, 0u, NULL));
+    CHECK(utf8("plain", 5u, 99u));
+    CHECK(utf8("\x7f", 1u, 99u));
+    CHECK(utf8("\xc2\x80", 2u, 99u));
+    CHECK(utf8("\xdf\xbf", 2u, 99u));
+    CHECK(utf8("\xe0\xa0\x80", 3u, 99u));
+    CHECK(utf8("\xed\x9f\xbf", 3u, 99u));
+    CHECK(utf8("\xee\x80\x80", 3u, 99u));
+    CHECK(utf8("\xef\xbf\xbf", 3u, 99u));
+    CHECK(utf8("\xf0\x90\x80\x80", 4u, 99u));
+    CHECK(utf8("\xf4\x8f\xbf\xbf", 4u, 99u));
+    CHECK(utf8("a\xc3\xa9z", 4u, 99u));
+
+    // a 0 is a character like another: text carries its length
+    CHECK(utf8("a\0b", 3u, 99u));
+
+    // a stray continuation; a lead with nothing after it; a lead cut short
+    CHECK(!d_text_is_utf8("\x80", 1u, NULL));
+    CHECK(utf8("ab\x80", 3u, 2u));
+    CHECK(utf8("a\xc3", 2u, 1u));
+    CHECK(utf8("\xe2\x82", 2u, 0u));
+    CHECK(utf8("\xf0\x9f\x98", 3u, 0u));
+    CHECK(utf8("\xc3\x28", 2u, 0u));
+
+    // longer than it need be; a surrogate; past the last character; bytes
+    // that begin nothing
+    CHECK(utf8("\xc0\x80", 2u, 0u));
+    CHECK(utf8("\xc1\xbf", 2u, 0u));
+    CHECK(utf8("\xe0\x9f\xbf", 3u, 0u));
+    CHECK(utf8("\xf0\x8f\xbf\xbf", 4u, 0u));
+    CHECK(utf8("\xed\xa0\x80", 3u, 0u));
+    CHECK(utf8("\xed\xbf\xbf", 3u, 0u));
+    CHECK(utf8("\xf4\x90\x80\x80", 4u, 0u));
+    CHECK(utf8("\xf8\x88\x80\x80\x80", 5u, 0u));
+    CHECK(utf8("ok\xff", 3u, 2u));
+
+    return;
+}
+
+// a tree's node: its parent, the next of its kind, and its name in a text
+struct twig
+{
+    int32_t        parent;
+    int32_t        peers[2];
+    struct dj_span name;
+};
+
+D_RECORD_SIZE_IS(struct twig, 20u);
+
+static const struct dj_field TWIG_FIELDS[] =
+{
+    D_FIELD_PARENT_IN(struct twig, parent, D_FIELD_I32, "twigs"),
+    { "peers", (uint32_t)D_FIELD_I32, (uint32_t)offsetof(struct twig, peers),
+      2u, (uint32_t)D_FIELD_LINK, "twigs" },
+    D_FIELD_SPAN_IN(struct twig, name, "names")
+};
+
+static const struct dj_record TWIG = D_RECORD("twig", struct twig,
+                                              TWIG_FIELDS);
+
+// test_tables
+//   a set is held to its schema, and its rows to the set.
+static void
+test_tables(void)
+{
+    static const struct dj_field NOWHERE[] =
+    {
+        { "to", (uint32_t)D_FIELD_I32, 0u, 1u, (uint32_t)D_FIELD_LINK,
+          "leaves" }
+    };
+    static const struct dj_field REAL_LINK[] =
+    {
+        { "to", (uint32_t)D_FIELD_F32, 0u, 1u, (uint32_t)D_FIELD_LINK,
+          "twigs" }
+    };
+    static const struct dj_field OUT_PARENT[] =
+    {
+        { "up", (uint32_t)D_FIELD_I32, 0u, 1u,
+          (uint32_t)D_FIELD_LINK | (uint32_t)D_FIELD_ACYCLIC, "twigs" }
+    };
+    static const struct dj_field LOST_SPAN[] =
+    {
+        { "name", (uint32_t)D_FIELD_SPAN, 0u, 1u, 0u, "twigs" }
+    };
+    static const struct dj_record R_NOWHERE = D_RECORD_OF("a", 4u, NOWHERE);
+    static const struct dj_record R_REAL    = D_RECORD_OF("b", 4u, REAL_LINK);
+    static const struct dj_record R_OUT     = D_RECORD_OF("c", 4u,
+                                                          OUT_PARENT);
+    static const struct dj_record R_SPAN    = D_RECORD_OF("d", 8u, LOST_SPAN);
+    struct twig            twigs[4];
+    struct dj_table        tables[2];
+    struct dj_text         texts[1];
+    struct dj_tables       set;
+    struct dj_tables_fault fault;
+    struct dj_hash         h;
+    struct dj_hash         by_hand;
+    unsigned char          scratch[4];
+    uint32_t               i = 0u;
+
+    memset(twigs, 0, sizeof(twigs));
+    memset(&fault, 0, sizeof(fault));
+
+    // 0 is the root; 1 and 2 stand on it, 3 on 2; names "a", "é", "", "zz"
+    twigs[0].parent = -1;
+    twigs[3].parent = 2;
+
+    for (i = 0u; i < 4u; ++i)
+    {
+        twigs[i].peers[0] = (int32_t)((i + 1u) % 4u);
+        twigs[i].peers[1] = -1;
+    }
+
+    twigs[0].name.length = 1u;
+    twigs[1].name.offset = 1u;
+    twigs[1].name.length = 2u;
+    twigs[2].name.offset = 3u;
+    twigs[3].name.offset = 3u;
+    twigs[3].name.length = 2u;
+
+    tables[0].name   = "twigs";
+    tables[0].record = &TWIG;
+    tables[0].rows   = twigs;
+    tables[0].count  = 4u;
+    texts[0].name    = "names";
+    texts[0].bytes   = "a\xc3\xa9zz";
+    texts[0].length  = 5u;
+    set.tables       = tables;
+    set.table_count  = 1u;
+    set.texts        = texts;
+    set.text_count   = 1u;
+
+    CHECK(d_record_check(&TWIG, NULL) == D_RECORD_OK);
+    CHECK(d_tables_check_schema(&set, &fault) == D_TABLES_OK);
+    CHECK(d_tables_scratch(&set) == 4u);
+    CHECK(d_tables_check_rows(&set, scratch, &fault) == D_TABLES_OK);
+    CHECK(d_tables_find_table(&set, "twigs") == 0u);
+    CHECK(d_tables_find_table(&set, "names") == 1u);
+    CHECK(d_tables_find_text(&set, "names") == 0u);
+    CHECK(d_tables_find_text(&set, "twigs") == 1u);
+
+    // a link past the table, and below -1; in an array of links
+    twigs[1].peers[1] = 4;
+    CHECK(d_tables_check_rows(&set, scratch, &fault) == D_TABLES_LINK);
+    CHECK( (fault.table == 0u) &&
+           (fault.row == 1u)   &&
+           (fault.field == 1u) );
+    twigs[1].peers[1] = -2;
+    CHECK(d_tables_check_rows(&set, scratch, &fault) == D_TABLES_LINK);
+    twigs[1].peers[1] = 3;
+    CHECK(d_tables_check_rows(&set, scratch, &fault) == D_TABLES_OK);
+
+    // a parent that comes back: to itself, and round a ring of three
+    twigs[2].parent = 2;
+    CHECK(d_tables_check_rows(&set, scratch, &fault) == D_TABLES_RING);
+    CHECK( (fault.row == 2u) &&
+           (fault.field == 0u) );
+    twigs[2].parent = 0;
+    twigs[0].parent = 3;
+    CHECK(d_tables_check_rows(&set, scratch, &fault) == D_TABLES_RING);
+    twigs[0].parent = -1;
+    CHECK(d_tables_check_rows(&set, scratch, &fault) == D_TABLES_OK);
+
+    // links that are not acyclic may go round: peers does
+    CHECK(twigs[3].peers[0] == 0);
+
+    // a span past its text; one that cuts a character at either end
+    twigs[3].name.length = 3u;
+    CHECK(d_tables_check_rows(&set, scratch, &fault) == D_TABLES_SPAN);
+    CHECK( (fault.row == 3u) &&
+           (fault.field == 2u) );
+    twigs[3].name.length = 2u;
+    twigs[1].name.length = 1u;
+    CHECK(d_tables_check_rows(&set, scratch, &fault) == D_TABLES_SPAN);
+    twigs[1].name.length = 2u;
+    twigs[2].name.offset = 2u;
+    CHECK(d_tables_check_rows(&set, scratch, &fault) == D_TABLES_SPAN);
+    twigs[2].name.offset = 5u;
+    CHECK(d_tables_check_rows(&set, scratch, &fault) == D_TABLES_OK);
+    twigs[2].name.offset = UINT32_C(0xffffffff);
+    twigs[2].name.length = 2u;
+    CHECK(d_tables_check_rows(&set, scratch, &fault) == D_TABLES_SPAN);
+    twigs[2].name.offset = 3u;
+    twigs[2].name.length = 0u;
+
+    // a text that is not UTF-8
+    texts[0].bytes = "a\xc3zzz";
+    CHECK(d_tables_check_rows(&set, scratch, &fault) == D_TABLES_UTF8);
+    CHECK( (fault.text == 0u) &&
+           (fault.row == 1u) );
+    texts[0].bytes = "a\xc3\xa9zz";
+
+    // the hash: the count of things, then each by name: its name, a byte
+    // for its shape, and itself
+    d_hash_start(&h);
+    d_tables_hash(&h, &set);
+    d_hash_start(&by_hand);
+    d_hash_u64(&by_hand, 2u);
+    d_hash_text(&by_hand, "names", 5u);
+    d_hash_u8(&by_hand, 1u);
+    d_hash_text(&by_hand, "a\xc3\xa9zz", 5u);
+    d_hash_text(&by_hand, "twigs", 5u);
+    d_hash_u8(&by_hand, 0u);
+    d_hash_u64(&by_hand, 4u);
+
+    for (i = 0u; i < 4u; ++i)
+    {
+        d_hash_i32(&by_hand, twigs[i].parent);
+        d_hash_i32(&by_hand, twigs[i].peers[0]);
+        d_hash_i32(&by_hand, twigs[i].peers[1]);
+        d_hash_u32(&by_hand, twigs[i].name.offset);
+        d_hash_u32(&by_hand, twigs[i].name.length);
+    }
+
+    CHECK(is(&h, d_hash_value32(&by_hand), d_hash_value64(&by_hand)));
+
+    // a schema at fault: a name twice, across tables and texts; a link to
+    // no table, or held in a real; a parent out of its own table; a span
+    // of no text
+    tables[1]       = tables[0];
+    set.table_count = 2u;
+    CHECK(d_tables_check_schema(&set, &fault) == D_TABLES_NAME);
+    CHECK(fault.table == 1u);
+    tables[1].name   = "names";
+    tables[1].record = &POINT;
+    CHECK(d_tables_check_schema(&set, &fault) == D_TABLES_NAME);
+    CHECK(fault.text == 0u);
+    tables[1].name   = "more";
+    CHECK(d_tables_check_schema(&set, &fault) == D_TABLES_OK);
+    tables[1].record = &R_NOWHERE;
+    CHECK(d_tables_check_schema(&set, &fault) == D_TABLES_TARGET);
+    CHECK( (fault.table == 1u) &&
+           (fault.field == 0u) );
+    tables[1].record = &R_REAL;
+    CHECK(d_tables_check_schema(&set, &fault) == D_TABLES_TARGET);
+    tables[1].record = &R_OUT;
+    CHECK(d_tables_check_schema(&set, &fault) == D_TABLES_TARGET);
+    tables[1].record = &R_SPAN;
+    CHECK(d_tables_check_schema(&set, &fault) == D_TABLES_TARGET);
+    tables[1].record = NULL;
+    CHECK(d_tables_check_schema(&set, &fault) == D_TABLES_NAME);
+
+    return;
+}
+
+
 int
 main(void)
 {
@@ -1341,6 +1612,8 @@ main(void)
     test_rows_table();
     test_rows_values();
     test_rows_hash();
+    test_text();
+    test_tables();
 
     printf("passed: %d   failed: %d\n", g_passed, g_failed);
 

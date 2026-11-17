@@ -1,14 +1,15 @@
 /*******************************************************************************
 * genterp [tests]                                                      harness.c
 *
-*   The suites as a wasm32 module: the kit's suite whole, and the pinned
-* worlds one at a time, for a host (run.mjs) to call. It is how the same
-* values are held where there is no C library but genterp's own and reals
-* lie in a module's memory.
+*   The suites as a wasm32 module: the kit's suite whole, the core's suite
+* whole, and the pinned worlds one at a time, for a host (run.mjs) to call.
+* It is how the same values are held where there is no C library but
+* genterp's own and reals lie in a module's memory.
 *   The kit's suite is the kit's own file, compiled in here with its `main`
-* given another name; this file supplies the two things that file asks of a
-* C library and the wasm32 build has none of: printf, which goes to the
-* host, and nan.
+* given another name. The core's is its own file too, built beside this one
+* with its `main` named gt_internal_core_main. This file supplies the two
+* things those files ask of a C library and the wasm32 build has none of:
+* printf, which goes to the host, and nan.
 *
 *
 * path:      /tests/genterp/wasm/harness.c
@@ -21,9 +22,8 @@
 #include <stddef.h>  // size_t
 #include <stdio.h>   // vsnprintf
 
-// what the kit's suite asks of a C library
-int    printf(const char* _format, ...);
-double nan(const char* _tag);
+// what the suites ask of a C library
+#include "./host.h"  // printf, nan
 
 // the kit's suite, whole
 #define main gt_internal_kit_main
@@ -81,7 +81,7 @@ nan(const char* _tag)
 
 
 //==============================================================================
-// 2.  THE KIT'S SUITE
+// 2.  THE KIT'S SUITE, AND THE CORE'S
 //==============================================================================
 
 // gt_test_kit
@@ -92,6 +92,17 @@ int32_t
 gt_test_kit(void)
 {
     return (int32_t)gt_internal_kit_main();
+}
+
+// gt_test_core
+//   runs the core's suite; 0 when nothing failed.
+int gt_internal_core_main(void);
+
+GT_EXPORT(gt_test_core)
+int32_t
+gt_test_core(void)
+{
+    return (int32_t)gt_internal_core_main();
 }
 
 

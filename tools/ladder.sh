@@ -7,7 +7,8 @@
 #  C17 and C23, and the same sources as C++17, C++20 and C++23, each under
 #  GCC and under Clang, with no warning let through. A rung passes when its
 #  suites report no failure and its tool prints the pinned hash of the
-#  default world. The suites are genterp's and the kit's; a C++ rung also
+#  default world. The suites are genterp's, the kit's and the core's, each
+#  shown as passed/failed; a C++ rung also
 #  builds the kit's compile-time suite, whose static assertions hold the
 #  kit's kernels to the same values in constant expressions.
 #
@@ -122,6 +123,11 @@ rung()
         tests/genterp/c/kit/kit_tests.c -lm -o "${dir}/kit_tests" \
         >>"${log}" 2>&1 || state="build"
 
+    # the core's suite: the core and the kit, and none of the old generator
+    "${compiler}" -x "${language}" "-std=${level}" ${FLOAT} ${WARN} ${INC} \
+        tests/genterp/c/core_tests.c src/genterp/c/session.c -lm \
+        -o "${dir}/core_tests" >>"${log}" 2>&1 || state="build"
+
     # and, on a C++ rung, the kit at compile time
     if [ "${language}" = "c++" ]
     then
@@ -132,12 +138,19 @@ rung()
 
     suite="-"
     kit="-"
+    core="-"
     hash="-"
 
     if [ "${state}" = "ok" ]
     then
         suite="$("${dir}/genterp_tests" tests/data/course.uxo 2>&1 | tail -1)"
         kit="$("${dir}/kit_tests" 2>&1 | tail -1)"
+        core="$("${dir}/core_tests" 2>&1 | tail -1)"
+
+        case "${core}" in
+            *"failed: 0") ;;
+            *) state="core" ;;
+        esac
         hash="$("${dir}/genterp" tests/data/course.uxo 2>&1 \
                 | sed -n 's/.*hash \([0-9a-f]\{8\}\).*/\1/p' | head -1)"
 
@@ -164,14 +177,22 @@ rung()
 
     [ "${state}" = "ok" ] || failed=$((failed + 1))
 
-    printf '%-14s %-6s %-8s %-28s %-28s %s\n' \
-        "${name}" "${state}" "${hash}" "${suite}" "${kit}" "${level}"
+    printf '%-14s %-6s %-8s %-11s %-11s %-11s %s\n' \
+        "${name}" "${state}" "${hash}" "$(tally "${suite}")" \
+        "$(tally "${kit}")" "$(tally "${core}")" "${level}"
 
     return 0
 }
 
-printf '%-14s %-6s %-8s %-28s %-28s %s\n' \
-    "rung" "state" "hash" "suite" "kit" "level"
+# tally
+#   a suite's last line, `passed: N   failed: M`, as `N/M`.
+tally() {
+    echo "$1" | sed -n 's/^passed: \([0-9]*\) *failed: \([0-9]*\)$/\1\/\2/p' \
+        | grep . || echo "-"
+}
+
+printf '%-14s %-6s %-8s %-11s %-11s %-11s %s\n' \
+    "rung" "state" "hash" "suite" "kit" "core" "level"
 
 for pair in "gcc:g++" "clang:clang++"
 do
@@ -214,8 +235,9 @@ wasm_rung() {
        || ! command -v node >/dev/null 2>&1                  \
        || ! clang --print-targets 2>/dev/null | grep -q wasm32
     then
-        printf '%-14s %-6s %-8s %-28s %-28s %s\n' \
-            "wasm32" "absent" "-" "-" "-" "needs clang (wasm32), wasm-ld, node"
+        printf '%-14s %-6s %-8s %-11s %-11s %-11s %s\n' \
+            "wasm32" "absent" "-" "-" "-" "-" \
+            "needs clang (wasm32), wasm-ld, node"
 
         return 0
     fi
@@ -223,6 +245,7 @@ wasm_rung() {
     state="ok"
     suite="-"
     kit="-"
+    core="-"
     hash="-"
 
     platform/wasm/build.sh "${DJINTERP_ROOT}" "${dir}" >>"${log}" 2>&1 \
@@ -233,10 +256,17 @@ wasm_rung() {
         -Werror -c tests/genterp/wasm/harness.c -o "${dir}/harness.o" \
         >>"${log}" 2>&1 || state="build"
 
+    # the core's suite is its own file, its main given another name
+    # shellcheck disable=SC2046
+    clang $(platform/wasm/build.sh --cflags "${DJINTERP_ROOT}") -Wall -Wextra \
+        -Werror -include tests/genterp/wasm/host.h \
+        -Dmain=gt_internal_core_main -c tests/genterp/c/core_tests.c \
+        -o "${dir}/core_tests.o" >>"${log}" 2>&1 || state="build"
+
     wasm-ld --no-entry --allow-undefined --export=malloc --export=free \
         -z stack-size=1048576 -O2 --strip-debug -o "${dir}/harness.wasm" \
-        "${dir}/harness.o" "${dir}/libgenterp.a" >>"${log}" 2>&1 \
-        || state="build"
+        "${dir}/harness.o" "${dir}/core_tests.o" "${dir}/libgenterp.a" \
+        >>"${log}" 2>&1 || state="build"
 
     if [ "${state}" = "ok" ]
     then
@@ -245,6 +275,12 @@ wasm_rung() {
         echo "${said}" >>"${log}"
         suite="$(echo "${said}" | tail -1)"
         kit="$(echo "${said}" | sed -n 's/^kit //p' | tail -1)"
+        core="$(echo "${said}" | sed -n 's/^core //p' | tail -1)"
+
+        case "${core}" in
+            *"failed: 0") ;;
+            *) state="core" ;;
+        esac
 
         case "${suite}" in
             *"failed: 0") hash="${PIN}" ;;
@@ -259,8 +295,9 @@ wasm_rung() {
 
     [ "${state}" = "ok" ] || failed=$((failed + 1))
 
-    printf '%-14s %-6s %-8s %-28s %-28s %s\n' \
-        "wasm32" "${state}" "${hash}" "${suite}" "${kit}" "c11, in node"
+    printf '%-14s %-6s %-8s %-11s %-11s %-11s %s\n' \
+        "wasm32" "${state}" "${hash}" "$(tally "${suite}")" \
+        "$(tally "${kit}")" "$(tally "${core}")" "c11, in node"
 }
 
 wasm_rung

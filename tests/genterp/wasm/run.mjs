@@ -1,8 +1,8 @@
 // =============================================================================
 //  genterp [tests]                                                     run.mjs
 //
-//  Runs the wasm32 harness in node: the kit's suite whole, then the twelve
-//  pinned worlds, each held to the value it has natively, in 32 and in 64
+//  Runs the wasm32 harness in node: the kit's suite and the core's whole,
+//  then the twelve pinned worlds, each held to the value it has natively, in 32 and in 64
 //  bits. Prints `passed: N   failed: 0` last, as the native suites do.
 //
 //      node tests/genterp/wasm/run.mjs HARNESS.wasm TEMPLATE
@@ -80,6 +80,19 @@ if (kitStatus !== 0 || !kitLine) {
 
 check(kitStatus === 0, 'the kit\'s suite');
 console.log(`kit ${kitLine ? kitLine[0] : 'said nothing'}`);
+
+// the core's suite, the same way
+said = '';
+
+const coreStatus = x.gt_test_core();
+const coreLine = /passed: (\d+) {3}failed: (\d+)/.exec(said);
+
+if (coreStatus !== 0 || !coreLine) {
+  process.stdout.write(said);
+}
+
+check(coreStatus === 0, 'the core\'s suite');
+console.log(`core ${coreLine ? coreLine[0] : 'said nothing'}`);
 
 // the pinned worlds
 const template = fs.readFileSync(templatePath);

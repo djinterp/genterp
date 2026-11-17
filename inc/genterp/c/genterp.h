@@ -95,7 +95,22 @@ enum gt_status
                            // edge to nothing
     GT_ERR_CAPACITY  = 5,  // more than a knob allows
     GT_ERR_SETTING   = 6,  // a setting refused (see the djin's result)
-    GT_ERR_EMPTY     = 7   // nothing to generate from
+    GT_ERR_EMPTY     = 7,  // nothing to generate from
+    // the core's (session.h): each is a key, with its fields in a gt_report
+    GT_ERR_BUDGET    = 8,  // a budget ran out: what is the budget's row
+    GT_ERR_NAME      = 9,  // a name that is empty, misformed or taken
+    GT_ERR_UNKNOWN   = 10, // no stem, instance, row, need or gift so named
+    GT_ERR_ROW       = 11, // a row refused a value: detail is its
+                           // dj_row_status
+    GT_ERR_NEED      = 12, // a need its stem must have, unmet; or met by a
+                           // thing of another shape or record
+    GT_ERR_CYCLE     = 13, // instances that need each other in a ring
+    GT_ERR_SCHEMA    = 14, // a stem whose rows or gifts do not check:
+                           // detail says how
+    GT_ERR_ARTIFACT  = 15, // what a stem made does not check: detail is its
+                           // dj_tables_status, with table, row and field
+    GT_ERR_STEM      = 16, // a stem refused to grow: detail is its own
+    GT_ERR_STATE     = 17  // asked of an instance that is not grown
 };
 
 // 1.3    Exporting

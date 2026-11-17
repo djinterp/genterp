@@ -25,7 +25,8 @@ OPTION_SRC    := $(filter-out %option_conformance.c, \
 OBJECTS       := $(patsubst %.c,$(OUT)/obj/%.o,$(SOURCES))
 OPTION_OBJ    := $(patsubst $(DJINTERP_ROOT)/%.c,$(OUT)/djinterp/%.o,$(OPTION_SRC))
 
-all: $(OUT)/libgenterp.a $(OUT)/genterp $(OUT)/genterp_tests $(OUT)/kit_tests
+all: $(OUT)/libgenterp.a $(OUT)/genterp $(OUT)/genterp_tests \
+     $(OUT)/kit_tests $(OUT)/core_tests
 
 $(OUT)/obj/%.o: %.c
 	@mkdir -p $(dir $@)
@@ -49,8 +50,16 @@ $(OUT)/kit_tests: tests/genterp/c/kit/kit_tests.c $(wildcard inc/genterp/c/kit/*
 	@mkdir -p $(OUT)
 	$(CC) $(STD) $(CFLAGS) $(WARN) $(INC) $< -lm -o $@
 
-test: $(OUT)/genterp_tests $(OUT)/kit_tests
+# the core's suite needs the core and the kit, and none of the old generator
+$(OUT)/core_tests: tests/genterp/c/core_tests.c src/genterp/c/session.c \
+                   $(wildcard inc/genterp/c/*.h inc/genterp/c/kit/*.h)
+	@mkdir -p $(OUT)
+	$(CC) $(STD) $(CFLAGS) $(WARN) $(INC) tests/genterp/c/core_tests.c \
+	    src/genterp/c/session.c -lm -o $@
+
+test: $(OUT)/genterp_tests $(OUT)/kit_tests $(OUT)/core_tests
 	$(OUT)/kit_tests
+	$(OUT)/core_tests
 	$(OUT)/genterp_tests tests/data/course.uxo
 
 clean:

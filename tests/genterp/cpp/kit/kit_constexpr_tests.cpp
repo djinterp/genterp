@@ -26,6 +26,7 @@
 #include "../../../../inc/genterp/c/kit/random.h"  // d_random_*
 #include "../../../../inc/genterp/c/kit/record.h"  // d_record_*
 #include "../../../../inc/genterp/c/kit/row.h"     // d_rows_*
+#include "../../../../inc/genterp/c/kit/table.h"   // d_tables_*, d_text_*
 
 
 namespace
@@ -289,6 +290,44 @@ static_assert(d_rows_check_table(BAD_KNOBS, 1u, sizeof(knobs), nullptr) ==
 static_assert(d_rows_check_table(KNOBS, 5u, 24u, nullptr) ==
               D_ROW_TABLE_FIELD, "a struct too small is found");
 static_assert(d_rows_find(KNOBS, 5u, "stages") == 3u, "a row by its name");
+
+// a tree and its names, as a set; and a set whose link names no table
+struct node
+{
+    std::int32_t parent;
+    dj_span      name;
+};
+
+constexpr dj_field NODE_FIELDS[] =
+{
+    D_FIELD_PARENT_IN(node, parent, D_FIELD_I32, "nodes"),
+    D_FIELD_SPAN_IN(node, name, "names")
+};
+
+constexpr dj_field LOST_FIELDS[] =
+{
+    D_FIELD_LINK_TO(node, parent, D_FIELD_I32, "leaves"),
+    D_FIELD_SPAN_IN(node, name, "names")
+};
+
+constexpr dj_record NODE        = D_RECORD("node", node, NODE_FIELDS);
+constexpr dj_record LOST        = D_RECORD("node", node, LOST_FIELDS);
+constexpr dj_table  TREE_TABLES[] = { { "nodes", &NODE, nullptr, 0u } };
+constexpr dj_table  LOST_TABLES[] = { { "nodes", &LOST, nullptr, 0u } };
+constexpr dj_text   TREE_TEXTS[]  = { { "names", nullptr, 0u } };
+constexpr dj_tables TREE        = { TREE_TABLES, 1u, TREE_TEXTS, 1u };
+constexpr dj_tables LOST_TREE   = { LOST_TABLES, 1u, TREE_TEXTS, 1u };
+
+static_assert(d_tables_check_schema(&TREE, nullptr) == D_TABLES_OK,
+              "a set whose links and spans name its own things passes");
+static_assert(d_tables_check_schema(&LOST_TREE, nullptr) == D_TABLES_TARGET,
+              "a link to no table is found at compile time");
+static_assert(d_tables_scratch(&TREE) == 0u, "no rows, no scratch");
+static_assert(d_text_is_utf8("h\xc3\xa9", 3u, nullptr), "UTF-8");
+static_assert(!d_text_is_utf8("\xc0\x80", 2u, nullptr),
+              "an encoding longer than it need be is not");
+static_assert(!d_text_is_utf8("\xed\xa0\x80", 3u, nullptr),
+              "a surrogate is not");
 
 
 //==============================================================================

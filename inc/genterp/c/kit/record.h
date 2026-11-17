@@ -8,6 +8,11 @@
 * check that the list covers the struct, the hash, equality, the place of a
 * NaN, and typed reading and writing of any field by a host that was never
 * compiled against the struct.
+*   A FIELD MAY POINT. A link is an integer that is a row's place in a
+* named table; a span is a stretch of a named text. Neither is a pointer:
+* both are numbers a host reads as it reads any other, and both are held
+* to what they name by table.h. So a tree, a graph and a paragraph with
+* its marks are all flat tables and text.
 *   THE LIST IS CHECKED, NOT TRUSTED. d_record_check holds that the fields
 * stand in order, that none overlaps another, and that no byte of the struct
 * lies outside them: a byte that no field names is padding, and padding is
@@ -43,7 +48,8 @@ TABLE OF CONTENTS
     1.  dj_field_kind
     2.  dj_field_flag
     3.  dj_field
-    4.  D_FIELD, D_FIELD_ARRAY, D_FIELD_TEXT, D_FIELD_UNHASHED_AT, D_FIELD_AT
+    4.  D_FIELD, D_FIELD_ARRAY, D_FIELD_TEXT, D_FIELD_UNHASHED_AT, D_FIELD_AT,
+        D_FIELD_LINK_TO, D_FIELD_PARENT_IN, D_FIELD_SPAN_IN
     5.  d_field_size, d_field_bytes
 3.  RECORDS
     -------
@@ -57,6 +63,7 @@ TABLE OF CONTENTS
     1.  d_field_read_int, d_field_read_uint, d_field_read_real
     2.  d_field_write_int, d_field_write_uint, d_field_write_real
     3.  d_field_text, d_field_write_text
+    4.  d_field_span
 5.  WHAT IS DERIVED
     ---------------
     1.  d_field_hash
@@ -131,8 +138,19 @@ enum dj_field_kind
     D_FIELD_BOOL  = 8,   // one byte: 0, or anything else for true
     D_FIELD_F32   = 9,
     D_FIELD_F64   = 10,
-    D_FIELD_CHARS = 11   // text in place: its count is its capacity in
+    D_FIELD_CHARS = 11,  // text in place: its count is its capacity in
                          // bytes, and it ends at its first 0 or its capacity
+    D_FIELD_SPAN  = 12   // a dj_span: a stretch of the text its target names
+};
+
+// dj_span
+//   struct: a stretch of text held elsewhere: where it begins, in bytes
+// from that text's start, and how many bytes it is. It is what a
+// D_FIELD_SPAN field holds: eight bytes, two 32-bit numbers.
+struct dj_span
+{
+    uint32_t offset;
+    uint32_t length;
 };
 
 // 2.2    dj_field_flag
@@ -142,8 +160,12 @@ enum dj_field_kind
 //   enum: bits of a field's flags.
 enum dj_field_flag
 {
-    D_FIELD_UNHASHED = 1  // part of the struct, and no part of what it
-                          // says: left out of the hash and of equality
+    D_FIELD_UNHASHED = 1,  // part of the struct, and no part of what it
+                           // says: left out of the hash and of equality
+    D_FIELD_LINK     = 2,  // an integer that is a row's place in the table
+                           // its target names, or -1 for none
+    D_FIELD_ACYCLIC  = 4   // a link into its own table that, followed, never
+                           // comes back: a tree's parent
 };
 
 // 2.3    dj_field
@@ -159,40 +181,72 @@ struct dj_field
     uint32_t    count;   // elements: 1, a fixed array's length, or a
                          // CHARS field's capacity
     uint32_t    flags;   // D_FIELD_* bits
+    const char* target;  // a link's table, or a span's text, by name; else
+                         // null
 };
 
-// 2.4    D_FIELD, D_FIELD_ARRAY, D_FIELD_TEXT, D_FIELD_UNHASHED_AT, D_FIELD_AT
+// 2.4    D_FIELD, D_FIELD_ARRAY, D_FIELD_TEXT, D_FIELD_UNHASHED_AT, D_FIELD_AT,
+//        D_FIELD_LINK_TO, D_FIELD_PARENT_IN, D_FIELD_SPAN_IN
 //------------------------------------------------------------------------------
 
 // D_FIELD
 //   macro: one member of `type`, holding one element of `kind`.
 #define D_FIELD(type, member, kind)                                            \
-    { #member, (uint32_t)(kind), (uint32_t)offsetof(type, member), 1u, 0u }
+    { #member, (uint32_t)(kind), (uint32_t)offsetof(type, member), 1u, 0u,     \
+      NULL }
+
+// D_FIELD_NAMED
+//   macro: one member of `type`, under a name that is not the member's:
+// `budget.steps` for a member `budget_steps`.
+#define D_FIELD_NAMED(name, type, member, kind)                                \
+    { (name), (uint32_t)(kind), (uint32_t)offsetof(type, member), 1u, 0u,      \
+      NULL }
 
 // D_FIELD_ARRAY
 //   macro: a member that is a fixed array of `count` elements of `kind`.
 #define D_FIELD_ARRAY(type, member, kind, count)                               \
     { #member, (uint32_t)(kind), (uint32_t)offsetof(type, member),             \
-      (uint32_t)(count), 0u }
+      (uint32_t)(count), 0u, NULL }
 
 // D_FIELD_TEXT
 //   macro: a member that is an array of char holding text in place. Its
 // capacity is the member's size.
 #define D_FIELD_TEXT(type, member)                                             \
     { #member, (uint32_t)D_FIELD_CHARS, (uint32_t)offsetof(type, member),      \
-      (uint32_t)sizeof(((type*)0)->member), 0u }
+      (uint32_t)sizeof(((type*)0)->member), 0u, NULL }
 
 // D_FIELD_UNHASHED_AT
 //   macro: one member of `type` that is no part of what the record says.
 #define D_FIELD_UNHASHED_AT(type, member, kind)                                \
     { #member, (uint32_t)(kind), (uint32_t)offsetof(type, member), 1u,         \
-      (uint32_t)D_FIELD_UNHASHED }
+      (uint32_t)D_FIELD_UNHASHED, NULL }
 
 // D_FIELD_AT
 //   macro: a field by its offset, for a record that has no struct: a row of
 // three floats, say.
 #define D_FIELD_AT(name, kind, offset, count)                                  \
-    { (name), (uint32_t)(kind), (uint32_t)(offset), (uint32_t)(count), 0u }
+    { (name), (uint32_t)(kind), (uint32_t)(offset), (uint32_t)(count), 0u,     \
+      NULL }
+
+// D_FIELD_LINK_TO
+//   macro: one integer member of `type` that is a row's place in the table
+// named `table`, or -1 for none.
+#define D_FIELD_LINK_TO(type, member, kind, table)                             \
+    { #member, (uint32_t)(kind), (uint32_t)offsetof(type, member), 1u,         \
+      (uint32_t)D_FIELD_LINK, (table) }
+
+// D_FIELD_PARENT_IN
+//   macro: a link into the record's own table, named `table`, that never
+// comes back to where it began: a tree's parent.
+#define D_FIELD_PARENT_IN(type, member, kind, table)                           \
+    { #member, (uint32_t)(kind), (uint32_t)offsetof(type, member), 1u,         \
+      (uint32_t)D_FIELD_LINK | (uint32_t)D_FIELD_ACYCLIC, (table) }
+
+// D_FIELD_SPAN_IN
+//   macro: one member of `type` that is a dj_span of the text named `text`.
+#define D_FIELD_SPAN_IN(type, member, text)                                    \
+    { #member, (uint32_t)D_FIELD_SPAN, (uint32_t)offsetof(type, member), 1u,   \
+      0u, (text) }
 
 // 2.5    d_field_size, d_field_bytes
 //------------------------------------------------------------------------------
@@ -229,6 +283,7 @@ d_field_size(
         case D_FIELD_U64:
         case D_FIELD_I64:
         case D_FIELD_F64:
+        case D_FIELD_SPAN:
             size = 8u;
             break;
 
@@ -915,6 +970,35 @@ d_field_write_text(
     return true;
 }
 
+// 4.4    d_field_span
+//------------------------------------------------------------------------------
+
+// d_field_span
+//   a SPAN element: where a stretch of its target text begins, and how
+// long it is.
+D_RECORD_FN_RT bool
+d_field_span(
+    const struct dj_field* _field,
+    const void*            _row,
+    uint32_t               _index,
+    struct dj_span*        _span
+)
+{
+    const unsigned char* at = NULL;
+
+    if ( (_field->kind != D_FIELD_SPAN) ||
+         (_index >= _field->count) )
+    {
+        return false;
+    }
+
+    at = d_internal_field_at(_field, _row, _index);
+    memcpy(&_span->offset, at, sizeof(_span->offset));
+    memcpy(&_span->length, at + sizeof(_span->offset), sizeof(_span->length));
+
+    return true;
+}
+
 
 //==============================================================================
 // 5.  WHAT IS DERIVED
@@ -1016,6 +1100,16 @@ d_field_hash(
                        sizeof(f64));
                 d_hash_f64(_state, f64);
                 break;
+
+            case D_FIELD_SPAN:
+            {
+                struct dj_span span = { 0u, 0u };
+
+                (void)d_field_span(_field, _row, index, &span);
+                d_hash_u32(_state, span.offset);
+                d_hash_u32(_state, span.length);
+                break;
+            }
 
             default:
                 break;
