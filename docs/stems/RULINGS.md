@@ -271,6 +271,9 @@ All 46 decisions are ruled. None is open.
 | `c926829` | `D_REAL_G`: C's form from exact digits; genterp writes it | HX15 C |
 | `bb552cd` | The wasm glue's printf from a real's exact value, ties to even; held to glibc | HX8 A |
 | `af4a5a3` | Every budget's default a knob; `budget.cells`; the world stem bounded by it | PL13 C |
+| `6a30fb8` | The world of 2026-11-11 copied whole into a day of its own, every name renamed | HX5 C |
+| `e2e106a` | hexcourse's genterp of 2026-11-13 over the tree as received, on branch `world-2026-11-13` | HX5 C |
+| `def1ab9` | The two merged: today's world is 11-13's; the stem's row `day` grows either; every pin of both holds | HX5 C |
 
 Measured on 2026-11-16:
 
@@ -406,12 +409,12 @@ hexcourse's hand-back put. Each is built here as ruled.
 | HX15 | How genterp writes a real | **C** | | One form, uxoxo's and djinterp's (the fewest digits that read back, a whole number with `.0`), its digits made exactly; `kit/real.h` already makes them exactly |
 
 Built on 2026-11-17: HX2 (`8ed5811`), HX15 (`c926829`), HX8 (`bb552cd`),
-PL13 (`af4a5a3`). Measured: the twelve pins of hexcourse's file are
+PL13 (`af4a5a3`), HX5 (`def1ab9`). Measured: the twelve pins of hexcourse's file are
 genterp's own; the kit's C form equals uxoxo's algorithm over glibc on all
 3,999,480 doubles tried; the glue equals glibc's printf on 300,000 of
 300,000 cases (before, 1,855 differed); a world past `budget.cells` is
 refused by the budget's name. PL9 orders the work 4, 6, 7, 5; PL7 is built
-with step 6; HX5 is under way.
+with step 6.
 
 **HX5, as built.** Both worlds live in one library, and both are called
 the same way:
