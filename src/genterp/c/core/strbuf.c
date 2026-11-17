@@ -204,8 +204,13 @@ gt_format_real(char*  _out,
                double _value)
 {
     // the shortest text that reads back to the value, alike on every
-    // platform (kit/real.h, ruling 20); nothing for a NaN or an infinity
-    if ( (d_real_write(_value, 0u, _out, _capacity) == 0u) &&
+    // platform (kit/real.h, ruling 20), in the form djinterp's option_env
+    // and uxoxo write: C's %g layout, a whole number with `.0` (HX15 C).
+    // Nothing for a NaN or an infinity
+    if ( (d_real_write(_value,
+                       (uint32_t)(D_REAL_G | D_REAL_POINT),
+                       _out,
+                       _capacity) == 0u) &&
          (_capacity > 0u) )
     {
         _out[0] = '\0';

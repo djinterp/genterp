@@ -1646,8 +1646,9 @@ round_trips(double   _value,
 
 // test_reals
 //   the writer against node's String() on the edges of the double, both
-// signs; the form's two differences; and a round trip through djinterp's
-// reader for a hundred thousand doubles of every exponent.
+// signs; the form's two differences; C's form (D_REAL_G); and a round trip
+// through djinterp's reader for a hundred thousand doubles of every
+// exponent, in every form.
 static void
 test_reals(void)
 {
@@ -1773,6 +1774,70 @@ test_reals(void)
     CHECK( (d_real_write(0.5, D_REAL_POINT, text, sizeof(text)) == 3u) &&
            (strcmp(text, "0.5") == 0) );
 
+    // D_REAL_G with D_REAL_POINT: the form of djinterp's option_env and
+    // uxoxo (their D32), every row of the reals table that came with it
+    {
+        static const struct
+        {
+            double      value;
+            const char* text;
+        } TABLE[] =
+        {
+            { 0.1,                     "0.1"                     },
+            { 1.0 / 3.0,               "0.3333333333333333"      },
+            { 420.0,                   "420.0"                   },
+            { -0.0,                    "-0.0"                    },
+            { 0.5,                     "0.5"                     },
+            { 1e15,                    "1e+15"                   },
+            { 1e16,                    "1e+16"                   },
+            { 1e21,                    "1e+21"                   },
+            { 1.5e-7,                  "1.5e-07"                 },
+            { 123456789.125,           "123456789.125"           },
+            { 2.5e-5,                  "2.5e-05"                 },
+            { 5e-324,                  "5e-324"                  },
+            { 1.7976931348623157e308,  "1.7976931348623157e+308" },
+            { -2.75,                   "-2.75"                   }
+        };
+
+        size_t row;
+
+        for (row = 0u; row < sizeof(TABLE) / sizeof(TABLE[0]); ++row)
+        {
+            CHECK( (d_real_write(TABLE[row].value,
+                                 (uint32_t)(D_REAL_G | D_REAL_POINT),
+                                 text,
+                                 sizeof(text)) ==
+                    strlen(TABLE[row].text)) &&
+                   (strcmp(text, TABLE[row].text) == 0) );
+        }
+    }
+
+    // the edges of %g's layout: the point lies among four leading zeros at
+    // most; a whole number of 16 digits stays plain; 2^-25, an exact tie at
+    // its seventeenth digit, goes to the even digit. Without D_REAL_POINT a
+    // whole number is %g's at its own digits' precision
+    CHECK( (d_real_write(0.0001, D_REAL_G, text, sizeof(text)) == 6u) &&
+           (strcmp(text, "0.0001") == 0) );
+    CHECK( (d_real_write(0.00001, D_REAL_G, text, sizeof(text)) == 5u) &&
+           (strcmp(text, "1e-05") == 0) );
+    CHECK( (d_real_write(1234567890123456.0,
+                         (uint32_t)(D_REAL_G | D_REAL_POINT),
+                         text,
+                         sizeof(text)) == 18u) &&
+           (strcmp(text, "1234567890123456.0") == 0) );
+    CHECK( (d_real_write(420.0, D_REAL_G, text, sizeof(text)) == 7u) &&
+           (strcmp(text, "4.2e+02") == 0) );    // as %.2g writes it
+    CHECK( (d_real_write(1e14, D_REAL_G, text, sizeof(text)) == 5u) &&
+           (strcmp(text, "1e+14") == 0) );
+    CHECK( (d_real_write(1e14,
+                         (uint32_t)(D_REAL_G | D_REAL_POINT),
+                         text,
+                         sizeof(text)) == 17u) &&
+           (strcmp(text, "100000000000000.0") == 0) );
+    CHECK( (d_real_write(2.98023223876953125e-08, D_REAL_G, text,
+                         sizeof(text)) == 22u) &&
+           (strcmp(text, "2.9802322387695312e-08") == 0) );
+
     // not written: a NaN, an infinity, or too little room
     CHECK(d_real_write(nan(""), 0u, text, sizeof(text)) == 0u);
     CHECK(d_real_write(real_of(UINT64_C(0x7ff0000000000000)), 0u, text,
@@ -1790,7 +1855,8 @@ test_reals(void)
         const double two = real_of((uint64_t)(i + 1u) << 52);
 
         if ( !round_trips(two, 0u) ||
-             !round_trips(-two, D_REAL_POINT) )
+             !round_trips(-two, D_REAL_POINT) ||
+             !round_trips(two, (uint32_t)(D_REAL_G | D_REAL_POINT)) )
         {
             ++wrong;
         }
@@ -1808,7 +1874,7 @@ test_reals(void)
             bits -= (UINT64_C(1) << 52);
         }
 
-        if (!round_trips(real_of(bits), (uint32_t)(i & 1u)))
+        if (!round_trips(real_of(bits), (uint32_t)(i & 3u)))
         {
             ++wrong;
         }

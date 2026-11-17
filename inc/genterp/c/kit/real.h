@@ -18,6 +18,14 @@
 * D_REAL_POINT gives a whole number written plainly a `.0` (`420.0`), for
 * a form that tells a real from an integer by its text. A NaN and an
 * infinity are not written: a document holds neither.
+*   D_REAL_G gives C's form instead: the layout of `%g` at the precision
+* of the shortest digits, an exponent of two digits at least (`1e+15`,
+* `1.5e-07`). With D_REAL_POINT as well it is the form djinterp's
+* option_env and uxoxo write (uxoxo's decision 32, genterp's HX15): a
+* whole number below 1e15 written plainly with `.0`, and any other text
+* with neither a point nor an exponent given one. Its digits are still
+* this kit's, made from the double's exact value, so no C library decides
+* a tie.
 *   This file is a kit: written in djinterp's style and names, to move to
 * djinterp, beside decimal.h, where genterp will forward to it.
 *
@@ -96,7 +104,8 @@ TABLE OF CONTENTS
 //   enum: how d_real_write writes.
 enum dj_real_flag
 {
-    D_REAL_POINT = 1  // a whole number written plainly ends in `.0`
+    D_REAL_POINT = 1, // a whole number written plainly ends in `.0`
+    D_REAL_G     = 2  // C's `%g` layout, an exponent of two digits at least
 };
 
 
@@ -497,9 +506,9 @@ d_real_shortest(
 
 // d_real_write
 //   _value as text into _out, terminated: the shortest that reads back to
-// it, in ECMAScript's form, with the two differences of the header. It
-// gives the length written, or 0, with nothing written, for a NaN, an
-// infinity, or room under D_REAL_TEXT.
+// it, in ECMAScript's form with the two differences of the header, or in
+// C's form under D_REAL_G. It gives the length written, or 0, with nothing
+// written, for a NaN, an infinity, or room under D_REAL_TEXT.
 D_REAL_FN_RT size_t
 d_real_write(
     double   _value,
@@ -514,6 +523,10 @@ d_real_write(
     size_t   at    = 0u;
     size_t   i     = 0u;
     uint64_t bits  = 0u;
+    int      whole = 0;
+    int      among = 0;
+    int      lead  = 0;
+    const int point_flag = ((_flags & (uint32_t)D_REAL_POINT) != 0u);
 
     if ( (_out == NULL) ||
          (_capacity < (size_t)D_REAL_TEXT) )
@@ -535,8 +548,24 @@ d_real_write(
         _out[at++] = '-';
     }
 
-    if ( (point >= (int32_t)n) &&
-         (point <= 21) )
+    // which layout: ECMAScript's ends, or %g's at a precision of n
+    if ((_flags & (uint32_t)D_REAL_G) == 0u)
+    {
+        whole = ( (point >= (int32_t)n) && (point <= 21) );
+        among = ( (point > 0) && (point <= 21) );
+        lead  = ( (point > -6) && (point <= 0) );
+    }
+    else
+    {
+        whole = ( ( point_flag &&
+                    (point >= (int32_t)n) &&
+                    (point <= 15) ) ||
+                  (point == (int32_t)n) );
+        among = ( (point > 0) && (point < (int32_t)n) );
+        lead  = ( (point >= -3) && (point <= 0) );
+    }
+
+    if (whole)
     {
         // a whole number: its digits, then zeros
         for (i = 0u; i < n; ++i)
@@ -549,14 +578,13 @@ d_real_write(
             _out[at++] = '0';
         }
 
-        if ((_flags & (uint32_t)D_REAL_POINT) != 0u)
+        if (point_flag)
         {
             _out[at++] = '.';
             _out[at++] = '0';
         }
     }
-    else if ( (point > 0) &&
-              (point <= 21) )
+    else if (among)
     {
         // a point among the digits
         for (i = 0u; i < n; ++i)
@@ -569,8 +597,7 @@ d_real_write(
             _out[at++] = digits[i];
         }
     }
-    else if ( (point > -6) &&
-              (point <= 0) )
+    else if (lead)
     {
         // a point, then zeros, then the digits
         _out[at++] = '0';
@@ -614,6 +641,13 @@ d_real_write(
             text[used++] = (char)('0' + (size % 10u));
             size        /= 10u;
         } while (size != 0u);
+
+        // %g writes two digits of an exponent at least
+        if ( ((_flags & (uint32_t)D_REAL_G) != 0u) &&
+             (used < 2) )
+        {
+            text[used++] = '0';
+        }
 
         while (used > 0)
         {
