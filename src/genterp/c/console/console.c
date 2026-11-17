@@ -107,7 +107,8 @@ gt_internal_source_of(const char* _word,
 }
 
 int32_t
-gt_console_stage_of(struct dj_option_env_registry* _registry,
+gt_console_stage_of_in(struct gt_djin_state*          _state,
+                       struct dj_option_env_registry* _registry,
                     const char*                    _name)
 {
     size_t size = 0u;
@@ -122,15 +123,22 @@ gt_console_stage_of(struct dj_option_env_registry* _registry,
     const struct dj_option_env* frame = d_option_env_registry_target(
                                             _registry, _name, size);
 
-    for (uint32_t i = 0u; i < gt_djin_count(); ++i)
+    for (uint32_t i = 0u; i < gt_djin_count_in(_state); ++i)
     {
-        if (&gt_djin_at(i)->frame == frame)
+        if (&gt_djin_at_in(_state, i)->frame == frame)
         {
-            return gt_djin_at(i)->stage;
+            return gt_djin_at_in(_state, i)->stage;
         }
     }
 
     return -1;
+}
+
+int32_t
+gt_console_stage_of(struct dj_option_env_registry* _registry,
+                    const char*                    _name)
+{
+    return gt_console_stage_of_in(gt_djin_state_current(), _registry, _name);
 }
 
 
@@ -167,14 +175,15 @@ static const char* const GT_CONSOLE_HELP[][2] =
 // what a source holds for instances the template lacks, as comments: they
 // bind again when a template has them
 static void
-gt_internal_held(int32_t           _source,
-                 struct gt_strbuf* _reply)
+gt_internal_held(struct gt_djin_state* _state,
+                 int32_t               _source,
+                 struct gt_strbuf*     _reply)
 {
     struct gt_strbuf held;
 
     gt_strbuf_init(&held);
 
-    if (gt_djin_held(_source, &held) > 0u)
+    if (gt_djin_held_in(_state, _source, &held) > 0u)
     {
         const char* line = gt_strbuf_text(&held);
 
@@ -252,11 +261,14 @@ gt_internal_cmd_set(struct gt_console* _console,
         }
     }
 
-    const int32_t stage  = gt_console_stage_of(_console->registry,
-                                               statement + (_unset ? 1 : 0));
-    const int32_t status = gt_settings_put(_console->registry, statement,
-                                           _console->source, message,
-                                           sizeof(message));
+    const int32_t stage  = gt_console_stage_of_in(_console->djins,
+                                                  _console->registry,
+                                                  statement +
+                                                      (_unset ? 1 : 0));
+    const int32_t status = gt_settings_put_in(_console->djins,
+                                              _console->registry, statement,
+                                              _console->source, message,
+                                              sizeof(message));
 
     if (status != GT_OK)
     {
@@ -278,7 +290,7 @@ gt_internal_cmd_set(struct gt_console* _console,
     }
 
     name[w] = '\0';
-    (void)gt_settings_get(_console->registry, name, _reply);
+    (void)gt_settings_get_in(_console->djins, _console->registry, name, _reply);
 
     return GT_CONSOLE_OK;
 }
@@ -291,9 +303,9 @@ gt_internal_cmd_settings(struct gt_console* _console,
 {
     int first = 1;
 
-    for (uint32_t d = 0u; d < gt_djin_count(); ++d)
+    for (uint32_t d = 0u; d < gt_djin_count_in(_console->djins); ++d)
     {
-        const struct gt_djin* djin = gt_djin_at(d);
+        const struct gt_djin* djin = gt_djin_at_in(_console->djins, d);
 
         if ( (_size > 0u) &&
              (!gt_internal_is(_djin, _size, djin->name)) )
@@ -383,12 +395,14 @@ gt_console_run(struct gt_console* _console,
 
         if (verbose)
         {
-            gt_settings_explain(_console->registry, name, _reply);
+            gt_settings_explain_in(_console->djins, _console->registry,
+                                   name, _reply);
 
             return GT_CONSOLE_OK;
         }
 
-        return (gt_settings_get(_console->registry, name, _reply) == GT_OK)
+        return (gt_settings_get_in(_console->djins, _console->registry,
+                                   name, _reply) == GT_OK)
                    ? GT_CONSOLE_OK : GT_CONSOLE_FAILED;
     }
 
@@ -417,8 +431,8 @@ gt_console_run(struct gt_console* _console,
                 return GT_CONSOLE_FAILED;
             }
 
-            gt_djin_script(source, _reply);
-            gt_internal_held(source, _reply);
+            gt_djin_script_in(_console->djins, source, _reply);
+            gt_internal_held(_console->djins, source, _reply);
 
             return GT_CONSOLE_OK;
         }
@@ -431,8 +445,8 @@ gt_console_run(struct gt_console* _console,
              s <= D_OPTION_ENV_SOURCE_OVERRIDE; ++s)
         {
             gt_strbuf_printf(_reply, "# %s\n", NAMES[s]);
-            gt_djin_script(s, _reply);
-            gt_internal_held(s, _reply);
+            gt_djin_script_in(_console->djins, s, _reply);
+            gt_internal_held(_console->djins, s, _reply);
         }
 
         return GT_CONSOLE_OK;
@@ -443,9 +457,9 @@ gt_console_run(struct gt_console* _console,
         static const char* const SCOPINGS[] = { "", ", per instance",
                                                 ", per named scope" };
 
-        for (uint32_t d = 0u; d < gt_djin_count(); ++d)
+        for (uint32_t d = 0u; d < gt_djin_count_in(_console->djins); ++d)
         {
-            const struct gt_djin* djin = gt_djin_at(d);
+            const struct gt_djin* djin = gt_djin_at_in(_console->djins, d);
 
             gt_strbuf_printf(_reply, "%s%-8s %u settings%s: %s",
                              (d > 0u) ? "\n" : "", djin->name,
@@ -459,7 +473,8 @@ gt_console_run(struct gt_console* _console,
     if (gt_internal_is(verb, size, "instances"))
     {
         uint32_t           count = 0u;
-        const char* const* names = gt_djin_instances(&count);
+        const char* const* names = gt_djin_instances_in(_console->djins,
+                                                        &count);
         uint32_t           shown = 0u;
 
         (void)gt_internal_word(_line, rest, &arg, &arg_size);
@@ -496,9 +511,9 @@ gt_console_run(struct gt_console* _console,
 
         uint32_t cleared = 0u;
 
-        for (uint32_t d = 0u; d < gt_djin_count(); ++d)
+        for (uint32_t d = 0u; d < gt_djin_count_in(_console->djins); ++d)
         {
-            struct gt_djin* djin = gt_djin_at(d);
+            struct gt_djin* djin = gt_djin_at_in(_console->djins, d);
 
             if ( (arg_size > 0u) &&
                  (!gt_internal_is(arg, arg_size, djin->name)) )
@@ -514,7 +529,7 @@ gt_console_run(struct gt_console* _console,
         // a reset of everything forgets what was held for lost instances
         if (arg_size == 0u)
         {
-            gt_djin_drop_held(_console->source);
+            gt_djin_drop_held_in(_console->djins, _console->source);
         }
 
         if (cleared == 0u)
@@ -595,6 +610,8 @@ gt_console_init(struct gt_console*             _console,
 {
     _console->registry = _registry;
     _console->world    = _world;
+    _console->djins    = (_world != NULL) ? gt_world_djins(_world)
+                                          : gt_djin_state_current();
     _console->source   = D_OPTION_ENV_SOURCE_OVERRIDE;
     _console->changed  = -1;
 

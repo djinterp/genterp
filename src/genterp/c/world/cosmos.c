@@ -3103,7 +3103,7 @@ gt_internal_cosmos(struct gt_world* _world,
 
     memset(&c, 0, sizeof(c));
     c.world = _world;
-    c.D     = gt_genterp_djin(GT_DJIN_COSMOS);
+    c.D     = gt_world_djin(_world, GT_DJIN_COSMOS);
     c.home  = -1;
 
     const struct gt_djin* D    = c.D;
@@ -3116,7 +3116,7 @@ gt_internal_cosmos(struct gt_world* _world,
     _world->cosmos_seed = c.seed32;
     _world->home        = -1;
     c.limit             = (uint32_t)gt_djin_int(
-                              gt_genterp_djin(GT_DJIN_WORLD),
+                              gt_world_djin(_world, GT_DJIN_WORLD),
                               GT_WORLD_CELL_LIMIT, NULL, 0u);
 
     // what is read once for the whole cosmos
@@ -3149,7 +3149,7 @@ gt_internal_cosmos(struct gt_world* _world,
     c.lane_step    = gt_djin_real(D, GT_COSMOS_LANE_STEP, NULL, 0u);
 
     // the biomes' colors, for the wilds
-    const struct gt_djin* B = gt_genterp_djin(GT_DJIN_BIOME);
+    const struct gt_djin* B = gt_world_djin(_world, GT_DJIN_BIOME);
 
     for (int32_t b = 0; b < GT_BIOMES; ++b)
     {

@@ -209,7 +209,7 @@ gt_internal_hex_line(int32_t  _aq,
 int32_t
 gt_internal_roads(struct gt_world* _world)
 {
-    const struct gt_djin* R          = gt_genterp_djin(GT_DJIN_ROAD);
+    const struct gt_djin* R          = gt_world_djin(_world, GT_DJIN_ROAD);
     const int32_t         alts       = gt_djin_bool(R, GT_ROAD_ALTERNATIVES,
                                                     NULL, 0u);
     const double          slope_cost = gt_djin_real(R, GT_ROAD_SLOPE_COST,
@@ -558,8 +558,8 @@ int32_t
 gt_internal_decor(struct gt_world* _world,
                   uint64_t         _seed)
 {
-    const struct gt_djin* D          = gt_genterp_djin(GT_DJIN_DECOR);
-    const struct gt_djin* B          = gt_genterp_djin(GT_DJIN_BIOME);
+    const struct gt_djin* D          = gt_world_djin(_world, GT_DJIN_DECOR);
+    const struct gt_djin* B          = gt_world_djin(_world, GT_DJIN_BIOME);
     const uint64_t        seed       = gt_internal_stage_seed(D,
                                                               GT_DECOR_SEED,
                                                               _seed, "decor");
@@ -723,7 +723,7 @@ gt_internal_sign(double _v)
 int32_t
 gt_internal_routes(struct gt_world* _world)
 {
-    const struct gt_djin*  RT      = gt_genterp_djin(GT_DJIN_ROUTE);
+    const struct gt_djin*  RT      = gt_world_djin(_world, GT_DJIN_ROUTE);
     const double           spacing = gt_djin_real(RT, GT_ROUTE_GRID, NULL,
                                                   0u) * GT_MATH_SQRT3;
     const int32_t          angles  = (int32_t)gt_djin_int(RT, GT_ROUTE_ANGLES,

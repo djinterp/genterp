@@ -506,7 +506,7 @@ static const char* const GT_BIOME_TABLES[GT_BIOMES] =
 #define GT_INTERNAL_BIOME_PROGRAM 8192u
 
 // the biome djin's script, which lies with the djins it is bound to
-static char* gt_internal_biome_text(void);
+static char* gt_internal_biome_text(struct gt_djin_state* _state);
 
 /*
 gt_internal_biome_program
@@ -515,9 +515,9 @@ written as the frame's script: "forest.tree=0.72;". A color starts with '#',
 which a script reads as a comment, so it is quoted.
 */
 static void
-gt_internal_biome_program(void)
+gt_internal_biome_program(struct gt_djin_state* _state)
 {
-    char*  program = gt_internal_biome_text();
+    char*  program = gt_internal_biome_text(_state);
     size_t w       = 0u;
 
     program[0] = '\0';
@@ -939,18 +939,18 @@ struct gt_internal_djins
     char           biome_program[GT_INTERNAL_BIOME_PROGRAM];
 };
 
-// gt_internal_djins_in_use
-//   the block of the state in use; null before gt_register.
+// gt_internal_djins_of
+//   the block of a state; null before gt_register.
 static struct gt_internal_djins*
-gt_internal_djins_in_use(void)
+gt_internal_djins_of(const struct gt_djin_state* _state)
 {
-    return (struct gt_internal_djins*)gt_djin_state_module();
+    return (struct gt_internal_djins*)gt_djin_state_module_in(_state);
 }
 
 static char*
-gt_internal_biome_text(void)
+gt_internal_biome_text(struct gt_djin_state* _state)
 {
-    return gt_internal_djins_in_use()->biome_program;
+    return gt_internal_djins_of(_state)->biome_program;
 }
 
 static void
@@ -979,11 +979,12 @@ gt_internal_djin_describe(struct gt_djin*           _djin,
 }
 
 int32_t
-gt_register(struct dj_option_env_registry* _registry,
-            char*                          _message,
-            size_t                         _capacity)
+gt_register_in(struct gt_djin_state*          _state,
+               struct dj_option_env_registry* _registry,
+               char*                          _message,
+               size_t                         _capacity)
 {
-    struct gt_internal_djins* d = gt_internal_djins_in_use();
+    struct gt_internal_djins* d = gt_internal_djins_of(_state);
 
     // the state's block, made once
     if (d == NULL)
@@ -995,7 +996,7 @@ gt_register(struct dj_option_env_registry* _registry,
             return GT_ERR_MEMORY;
         }
 
-        gt_djin_state_set_module(d, free);
+        gt_djin_state_set_module_in(_state, d, free);
     }
 
     // each frame over its storage, empty
@@ -1047,13 +1048,14 @@ gt_register(struct dj_option_env_registry* _registry,
 
     d->djin[GT_DJIN_BIOME].scope_names = GT_BIOME_NAMES;
     d->djin[GT_DJIN_BIOME].scope_count = GT_BIOMES;
-    gt_internal_biome_program();
+    gt_internal_biome_program(_state);
     d->djin[GT_DJIN_BIOME].program     = d->biome_program;
 
     for (int32_t i = 0; i < GT_DJINS; ++i)
     {
-        const int32_t status = gt_djin_register(&d->djin[i], _registry,
-                                                _message, _capacity);
+        const int32_t status = gt_djin_register_in(_state, &d->djin[i],
+                                                   _registry, _message,
+                                                   _capacity);
 
         if (status != GT_OK)
         {
@@ -1065,13 +1067,29 @@ gt_register(struct dj_option_env_registry* _registry,
 }
 
 struct gt_djin*
-gt_genterp_djin(int32_t _id)
+gt_genterp_djin_in(const struct gt_djin_state* _state,
+                   int32_t                     _id)
 {
-    struct gt_internal_djins* d = gt_internal_djins_in_use();
+    struct gt_internal_djins* d = gt_internal_djins_of(_state);
 
     return ( (d == NULL) ||
              (_id < 0)   ||
              (_id >= GT_DJINS) ) ? NULL : &d->djin[_id];
+}
+
+int32_t
+gt_register(struct dj_option_env_registry* _registry,
+            char*                          _message,
+            size_t                         _capacity)
+{
+    return gt_register_in(gt_djin_state_current(), _registry, _message,
+                          _capacity);
+}
+
+struct gt_djin*
+gt_genterp_djin(int32_t _id)
+{
+    return gt_genterp_djin_in(gt_djin_state_current(), _id);
 }
 
 const char*

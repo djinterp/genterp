@@ -337,11 +337,11 @@ gt_internal_terrain(struct gt_world* _world,
                     uint64_t         _seed,
                     int32_t          _stages)
 {
-    const struct gt_djin*      T  = gt_genterp_djin(GT_DJIN_TERRAIN);
-    const struct gt_djin*      W  = gt_genterp_djin(GT_DJIN_WATER);
-    const struct gt_djin*      B  = gt_genterp_djin(GT_DJIN_BIOME);
-    const struct gt_djin*      L  = gt_genterp_djin(GT_DJIN_LAYOUT);
-    const struct gt_djin*      WD = gt_genterp_djin(GT_DJIN_WORLD);
+    const struct gt_djin*      T  = gt_world_djin(_world, GT_DJIN_TERRAIN);
+    const struct gt_djin*      W  = gt_world_djin(_world, GT_DJIN_WATER);
+    const struct gt_djin*      B  = gt_world_djin(_world, GT_DJIN_BIOME);
+    const struct gt_djin*      L  = gt_world_djin(_world, GT_DJIN_LAYOUT);
+    const struct gt_djin*      WD = gt_world_djin(_world, GT_DJIN_WORLD);
     const struct gt_graph*     g  = &_world->graph;
     struct gt_internal_terrain t;
     int32_t                    chain[GT_INTERNAL_CHAIN];

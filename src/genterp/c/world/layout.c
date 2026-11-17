@@ -130,8 +130,8 @@ int32_t
 gt_internal_layout(struct gt_world* _world,
                    uint64_t         _seed)
 {
-    const struct gt_djin*  L  = gt_genterp_djin(GT_DJIN_LAYOUT);
-    const struct gt_djin*  T  = gt_genterp_djin(GT_DJIN_TERRAIN);
+    const struct gt_djin*  L  = gt_world_djin(_world, GT_DJIN_LAYOUT);
+    const struct gt_djin*  T  = gt_world_djin(_world, GT_DJIN_TERRAIN);
     const struct gt_graph* g  = &_world->graph;
     const uint32_t         nv = gt_graph_vertex_count(g);
 

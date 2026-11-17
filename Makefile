@@ -62,10 +62,23 @@ test: $(OUT)/genterp_tests $(OUT)/kit_tests $(OUT)/core_tests
 	$(OUT)/core_tests
 	$(OUT)/genterp_tests tests/data/course.uxo
 
+# worlds grown on threads at once, each over a state of its own. POSIX
+# only, so no rung of the ladder. TSAN=1 builds every source under
+# ThreadSanitizer, in a directory of its own.
+THREADS_OUT := $(if $(TSAN),$(OUT)/tsan,$(OUT)/threads)
+THREADS_FLAGS := $(if $(TSAN),-O1 -g -fsanitize=thread,$(CFLAGS))
+
+threads:
+	@mkdir -p $(THREADS_OUT)
+	$(CC) -std=c11 -ffp-contract=off $(THREADS_FLAGS) $(WARN) $(INC) \
+	    tests/genterp/posix/threads_tests.c $(SOURCES) $(OPTION_SRC) \
+	    -lm -lpthread -o $(THREADS_OUT)/threads_tests
+	$(THREADS_OUT)/threads_tests tests/data/course.uxo
+
 clean:
 	rm -rf $(OUT)
 
 # each object's headers, so a changed header rebuilds what includes it
 -include $(OBJECTS:.o=.d)
 
-.PHONY: all test clean
+.PHONY: all test threads clean

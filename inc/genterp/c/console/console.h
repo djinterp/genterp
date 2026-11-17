@@ -81,6 +81,8 @@ struct gt_console
 {
     struct dj_option_env_registry* registry;
     struct gt_world*               world;
+    struct gt_djin_state*          djins;    // its world's, or the state in
+                                             // use when it was made
     int32_t                        source;   // what `set` binds from:
                                              // OVERRIDE
     int32_t                        changed;  // -1, or the enum gt_stage the
@@ -112,6 +114,10 @@ int32_t gt_console_run(struct gt_console* _console,
 // name that is no setting
 int32_t gt_console_stage_of(struct dj_option_env_registry* _registry,
                             const char*                    _name);
+// the same, of a named state (djin.h, gt_djin_state)
+int32_t gt_console_stage_of_in(struct gt_djin_state*          _state,
+                               struct dj_option_env_registry* _registry,
+                               const char*                    _name);
 
 // a text preview of a world: one character a cell, row by row
 void    gt_console_preview(const struct gt_world* _world,

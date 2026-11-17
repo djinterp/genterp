@@ -249,6 +249,14 @@ int32_t                gt_register(struct dj_option_env_registry* _registry,
                                    size_t                         _capacity);
 // one of genterp's djins
 struct gt_djin*        gt_genterp_djin(int32_t _id);
+// the same, of a named state: the state registered in, and the djin of a
+// state (djin.h, gt_djin_state)
+int32_t                gt_register_in(struct gt_djin_state*          _state,
+                                      struct dj_option_env_registry* _registry,
+                                      char*                          _message,
+                                      size_t                         _capacity);
+struct gt_djin*        gt_genterp_djin_in(const struct gt_djin_state* _state,
+                                          int32_t                     _id);
 // a biome's name, or null
 const char*            gt_biome_name(int32_t _biome);
 // whether a biome is built
@@ -602,6 +610,11 @@ struct gt_asteroid
 // what was generated.
 struct gt_world
 {
+    // the djins' state it reads its settings from: the state in use when
+    // it was attached (gt_world_attach), so that what it does never
+    // reaches another world's
+    struct gt_djin_state* djins;
+
     // what it is generated from
     struct gt_template tmpl;
     struct gt_graph    graph;
@@ -661,6 +674,15 @@ void    gt_world_init(struct gt_world* _world);
 void    gt_world_free(struct gt_world* _world);
 // makes it the world settings naming cells make instances in
 void    gt_world_attach(struct gt_world* _world);
+// the same, in a named state (djin.h, gt_djin_state)
+void    gt_world_attach_in(struct gt_world*      _world,
+                           struct gt_djin_state* _state);
+// the djins' state a world reads: the one it was attached in, or, before
+// it is attached, the state in use
+struct gt_djin_state* gt_world_djins(const struct gt_world* _world);
+// one of genterp's djins, as a world reads it
+struct gt_djin*       gt_world_djin(const struct gt_world* _world,
+                                    int32_t                _id);
 
 /**
  * @brief Reads a template and builds its graph, by the graph djin's mapping.

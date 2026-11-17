@@ -218,8 +218,9 @@ gt_world_free(struct gt_world* _world)
 static void
 gt_internal_world_publish(struct gt_world* _world)
 {
-    gt_djin_set_instances((const char* const*)_world->instances.data,
-                          _world->instances.count);
+    gt_djin_set_instances_in(gt_world_djins(_world),
+                             (const char* const*)_world->instances.data,
+                             _world->instances.count);
 
     return;
 }
@@ -350,10 +351,34 @@ gt_internal_world_resolver(const char* _name,
 void
 gt_world_attach(struct gt_world* _world)
 {
-    gt_djin_set_resolver(gt_internal_world_resolver, _world);
+    gt_world_attach_in(_world, gt_djin_state_current());
+
+    return;
+}
+
+void
+gt_world_attach_in(struct gt_world*      _world,
+                   struct gt_djin_state* _state)
+{
+    _world->djins = _state;
+    gt_djin_set_resolver_in(_world->djins, gt_internal_world_resolver,
+                            _world);
     gt_internal_world_publish(_world);
 
     return;
+}
+
+struct gt_djin_state*
+gt_world_djins(const struct gt_world* _world)
+{
+    return (_world->djins != NULL) ? _world->djins : gt_djin_state_current();
+}
+
+struct gt_djin*
+gt_world_djin(const struct gt_world* _world,
+              int32_t                _id)
+{
+    return gt_genterp_djin_in(gt_world_djins(_world), _id);
 }
 
 const char*
@@ -379,9 +404,10 @@ gt_world_instance_count(const struct gt_world* _world)
 //==============================================================================
 
 static void
-gt_internal_world_mapping(struct gt_graph_mapping* _mapping)
+gt_internal_world_mapping(const struct gt_world*   _world,
+                          struct gt_graph_mapping* _mapping)
 {
-    const struct gt_djin* g = gt_genterp_djin(GT_DJIN_GRAPH);
+    const struct gt_djin* g = gt_world_djin(_world, GT_DJIN_GRAPH);
 
     _mapping->area_types     = gt_djin_text(g, GT_GRAPH_AREA_TYPES, NULL, 0u);
     _mapping->site_types     = gt_djin_text(g, GT_GRAPH_SITE_TYPES, NULL, 0u);
@@ -491,7 +517,7 @@ gt_world_rebuild(struct gt_world* _world)
         _world->loaded = 0;
     }
 
-    gt_internal_world_mapping(&mapping);
+    gt_internal_world_mapping(_world, &mapping);
 
     const int32_t status = gt_graph_build(&_world->graph, &_world->tmpl,
                                           &mapping);
@@ -698,7 +724,7 @@ gt_world_generate(struct gt_world* _world)
                                       "no template is loaded");
     }
 
-    const struct gt_djin* wd     = gt_genterp_djin(GT_DJIN_WORLD);
+    const struct gt_djin* wd     = gt_world_djin(_world, GT_DJIN_WORLD);
     const uint64_t        seed   = (uint64_t)gt_djin_int(wd, GT_WORLD_SEED,
                                                          NULL, 0u);
     const int32_t         stages = (int32_t)gt_djin_int(wd, GT_WORLD_STAGES,

@@ -1,0 +1,224 @@
+/*******************************************************************************
+* genterp [tests]                                                threads_tests.c
+*
+*   Worlds grown on threads at once, each over a djin state of its own
+* (ruling 12, second stage). Each thread registers the djins in its own
+* state and registry, attaches a world in that state, sets one of the
+* pinned worlds' lines through its own console, and grows it again and
+* again; every growing must give that pin's hash. No thread ever puts a
+* state in use, so nothing it does reads what another thread does.
+*   It needs POSIX threads, so it is no rung of the ladder; `make
+* threads` builds and runs it, and under ThreadSanitizer
+* (`make threads TSAN=1`) a race between two worlds is reported as one.
+* It prints `passed: N   failed: 0` last.
+*
+*     out/threads_tests COURSE.uxo
+*
+*
+* path:      /tests/genterp/posix/threads_tests.c
+* link(s):   TBA
+* author(s): Samuel 'teer' Neal-Blim                         created: 2026.11.17
+*******************************************************************************/
+
+// std
+#include <pthread.h>  // pthread_create, pthread_join
+#include <stdio.h>    // printf, fopen
+#include <stdlib.h>   // malloc, free
+#include <string.h>   // strlen
+// genterp
+#include "../../../inc/genterp/c/console/console.h"  // gt_console
+#include "../../../inc/genterp/c/core/strbuf.h"      // gt_strbuf
+#include "../../../inc/genterp/c/djin/djin.h"        // gt_djin_state
+#include "../../../inc/genterp/c/world/world.h"      // gt_world
+
+
+#define GROWINGS 6
+
+// one thread's world: the lines that make it, and the hash they must give
+struct job
+{
+    const char* lines[3];
+    uint32_t    hash;
+    int         passed;
+    int         failed;
+};
+
+static char*  g_text = NULL;
+static size_t g_size = 0u;
+
+// read_file
+//   a file's bytes, terminated; null when it cannot be read.
+static char*
+read_file(const char* _path,
+          size_t*     _size)
+{
+    FILE*  f    = fopen(_path, "rb");
+    char*  text = NULL;
+    long   size = 0;
+
+    if (f == NULL)
+    {
+        return NULL;
+    }
+
+    if ( (fseek(f, 0, SEEK_END) != 0) ||
+         ((size = ftell(f)) < 0)      ||
+         (fseek(f, 0, SEEK_SET) != 0) )
+    {
+        fclose(f);
+
+        return NULL;
+    }
+
+    text = (char*)malloc((size_t)size + 1u);
+
+    if ( (text != NULL) &&
+         (fread(text, 1u, (size_t)size, f) != (size_t)size) )
+    {
+        free(text);
+        text = NULL;
+    }
+
+    if (text != NULL)
+    {
+        text[size] = '\0';
+        *_size     = (size_t)size;
+    }
+
+    fclose(f);
+
+    return text;
+}
+
+// grow
+//   one thread: a state, a registry, a world and a console of its own.
+static void*
+grow(void* _job)
+{
+    struct job*                   job   = (struct job*)_job;
+    struct gt_djin_state*         state = gt_djin_state_new();
+    struct dj_option_env_registry registry;
+    struct gt_world               world;
+    struct gt_console             console;
+    struct gt_strbuf              reply;
+    char                          message[256];
+
+    if (state == NULL)
+    {
+        ++job->failed;
+
+        return NULL;
+    }
+
+    (void)d_option_env_registry_init(&registry, "genterp");
+
+    if (gt_register_in(state, &registry, message, sizeof(message)) != GT_OK)
+    {
+        ++job->failed;
+        gt_djin_state_free(state);
+
+        return NULL;
+    }
+
+    gt_world_init(&world);
+    gt_world_attach_in(&world, state);
+
+    if (gt_world_load(&world, g_text, g_size) != GT_OK)
+    {
+        ++job->failed;
+    }
+
+    gt_console_init(&console, &registry, &world);
+    gt_strbuf_init(&reply);
+
+    for (int i = 0; (i < 3) && (job->lines[i] != NULL); ++i)
+    {
+        if (gt_console_run(&console, job->lines[i], &reply) != GT_CONSOLE_OK)
+        {
+            ++job->failed;
+        }
+    }
+
+    gt_strbuf_free(&reply);
+
+    for (int n = 0; n < GROWINGS; ++n)
+    {
+        if ( (gt_world_rebuild(&world) == GT_OK)  &&
+             (gt_world_generate(&world) == GT_OK) &&
+             (world.hash == job->hash) )
+        {
+            ++job->passed;
+        }
+        else
+        {
+            ++job->failed;
+            printf("FAIL: %s gave %08x, not %08x\n",
+                   (job->lines[0] != NULL) ? job->lines[0] : "defaults",
+                   (unsigned)world.hash, (unsigned)job->hash);
+        }
+    }
+
+    gt_world_free(&world);
+    gt_djin_state_free(state);
+
+    return NULL;
+}
+
+int
+main(int    _argc,
+     char** _argv)
+{
+    struct job jobs[] =
+    {
+        { { NULL, NULL, NULL }, 0x3edd878bu, 0, 0 },
+        { { "set terrain.sigma=4", NULL, NULL }, 0x9c53bdfau, 0, 0 },
+        { { "set world.seed=99", NULL, NULL }, 0x077a47ebu, 0, 0 },
+        { { "set layout.kind=radial", NULL, NULL }, 0x87172de2u, 0, 0 },
+        { { "set layout.kind=spiral", "set world.stages=-decor", NULL },
+          0x66f83616u, 0, 0 },
+        { { "set cosmos.form=system", "set cosmos.algebra.holder=moon",
+            "set cosmos.geometry.tessellation=voxel" }, 0x15276ff5u, 0, 0 }
+    };
+    const int  count  = (int)(sizeof(jobs) / sizeof(jobs[0]));
+    pthread_t  threads[sizeof(jobs) / sizeof(jobs[0])];
+    int        passed = 0;
+    int        failed = 0;
+
+    if (_argc < 2)
+    {
+        printf("usage: threads_tests COURSE.uxo\n");
+
+        return 2;
+    }
+
+    g_text = read_file(_argv[1], &g_size);
+
+    if (g_text == NULL)
+    {
+        printf("cannot read %s\n", _argv[1]);
+
+        return 2;
+    }
+
+    for (int t = 0; t < count; ++t)
+    {
+        if (pthread_create(&threads[t], NULL, grow, &jobs[t]) != 0)
+        {
+            ++failed;
+        }
+    }
+
+    for (int t = 0; t < count; ++t)
+    {
+        (void)pthread_join(threads[t], NULL);
+        passed += jobs[t].passed;
+        failed += jobs[t].failed;
+    }
+
+    free(g_text);
+    printf("threads: %d, each growing its world %d times\n", count,
+           GROWINGS);
+    printf("passed: %d   failed: %d\n", passed, failed);
+
+    return (failed == 0) ? 0 : 1;
+}

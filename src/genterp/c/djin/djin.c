@@ -116,18 +116,40 @@ gt_djin_state_use(struct gt_djin_state* _state)
     return before;
 }
 
+struct gt_djin_state*
+gt_djin_state_current(void)
+{
+    return g_state;
+}
+
+void*
+gt_djin_state_module_in(const struct gt_djin_state* _state)
+{
+    return _state->module;
+}
+
+void
+gt_djin_state_set_module_in(struct gt_djin_state* _state,
+                            void*                 _module,
+                            void                (*_free)(void* _module))
+{
+    _state->module      = _module;
+    _state->module_free = _free;
+
+    return;
+}
+
 void*
 gt_djin_state_module(void)
 {
-    return g_state->module;
+    return gt_djin_state_module_in(g_state);
 }
 
 void
 gt_djin_state_set_module(void*   _module,
                          void  (*_free)(void* _module))
 {
-    g_state->module      = _module;
-    g_state->module_free = _free;
+    gt_djin_state_set_module_in(g_state, _module, _free);
 
     return;
 }
@@ -177,7 +199,8 @@ gt_internal_djin_bind_program(struct gt_djin* _djin)
 }
 
 static void
-gt_internal_djin_apply_scopes(struct gt_djin* _djin)
+gt_internal_djin_apply_scopes(struct gt_djin_state* _state,
+    struct gt_djin* _djin)
 {
     if (_djin->scoping == GT_SCOPING_NAMED)
     {
@@ -186,19 +209,22 @@ gt_internal_djin_apply_scopes(struct gt_djin* _djin)
     }
     else if (_djin->scoping == GT_SCOPING_INSTANCES)
     {
-        (void)d_option_env_set_scopes(&_djin->frame, g_state->instances,
-                                      g_state->instance_count);
+        (void)d_option_env_set_scopes(&_djin->frame, _state->instances,
+                                      _state->instance_count);
     }
 
     return;
 }
 
 int32_t
-gt_djin_register(struct gt_djin*                _djin,
-                 struct dj_option_env_registry* _registry,
-                 char*                          _message,
-                 size_t                         _capacity)
+gt_djin_register_in(struct gt_djin_state* _state,
+    struct gt_djin*                _djin,
+    struct dj_option_env_registry* _registry,
+    char*                          _message,
+    size_t                         _capacity)
 {
+    _djin->state = _state;
+
     char text[256];
 
     if ( (_djin == NULL) ||
@@ -215,7 +241,7 @@ gt_djin_register(struct gt_djin*                _djin,
         return GT_ERR_SETTING;
     }
 
-    if (g_state->djin_count >= GT_CFG_DJIN_MAX)
+    if (_state->djin_count >= GT_CFG_DJIN_MAX)
     {
         gt_internal_say(_message, _capacity,
                         "more djins than GT_CFG_DJIN_MAX allows");
@@ -284,11 +310,20 @@ gt_djin_register(struct gt_djin*                _djin,
     }
 
     _djin->registry          = _registry;
-    g_state->djins[g_state->djin_count++]  = _djin;
-    gt_internal_djin_apply_scopes(_djin);
+    _state->djins[_state->djin_count++]  = _djin;
+    gt_internal_djin_apply_scopes(_state, _djin);
     gt_internal_djin_bind_program(_djin);
 
     return GT_OK;
+}
+
+int32_t
+gt_djin_register(struct gt_djin*                _djin,
+                 struct dj_option_env_registry* _registry,
+                 char*                          _message,
+                 size_t                         _capacity)
+{
+    return gt_djin_register_in(g_state, _djin, _registry, _message, _capacity);
 }
 
 /*
@@ -298,11 +333,11 @@ djin's frame is made empty again by zeroing it: its module makes it over its
 storage again (GT_DJIN_VIEW) before it registers once more.
 */
 void
-gt_djin_unregister_all(void)
+gt_djin_unregister_all_in(struct gt_djin_state* _state)
 {
-    for (uint32_t i = 0u; i < g_state->djin_count; ++i)
+    for (uint32_t i = 0u; i < _state->djin_count; ++i)
     {
-        struct gt_djin* d = g_state->djins[i];
+        struct gt_djin* d = _state->djins[i];
 
         if (d->registry != NULL)
         {
@@ -313,47 +348,76 @@ gt_djin_unregister_all(void)
         memset(&d->frame, 0, sizeof(d->frame));
     }
 
-    g_state->djin_count = 0u;
+    _state->djin_count = 0u;
 
     return;
+}
+
+void
+gt_djin_unregister_all(void)
+{
+    gt_djin_unregister_all_in(g_state);
+    return;
+}
+
+uint32_t
+gt_djin_count_in(struct gt_djin_state* _state)
+{
+    return _state->djin_count;
 }
 
 uint32_t
 gt_djin_count(void)
 {
-    return g_state->djin_count;
+    return gt_djin_count_in(g_state);
+}
+
+struct gt_djin*
+gt_djin_at_in(struct gt_djin_state* _state,
+    uint32_t _index)
+{
+    return (_index < _state->djin_count) ? _state->djins[_index] : NULL;
 }
 
 struct gt_djin*
 gt_djin_at(uint32_t _index)
 {
-    return (_index < g_state->djin_count) ? g_state->djins[_index] : NULL;
+    return gt_djin_at_in(g_state, _index);
 }
 
 struct gt_djin*
-gt_djin_find(const char* _name,
-             size_t      _size)
+gt_djin_find_in(struct gt_djin_state* _state,
+    const char* _name,
+    size_t      _size)
 {
-    for (uint32_t i = 0u; i < g_state->djin_count; ++i)
+    for (uint32_t i = 0u; i < _state->djin_count; ++i)
     {
-        if ( (strlen(g_state->djins[i]->name) == _size) &&
-             (strncmp(g_state->djins[i]->name, _name, _size) == 0) )
+        if ( (strlen(_state->djins[i]->name) == _size) &&
+             (strncmp(_state->djins[i]->name, _name, _size) == 0) )
         {
-            return g_state->djins[i];
+            return _state->djins[i];
         }
     }
 
     return NULL;
 }
 
-static struct gt_djin*
-gt_internal_djin_of_frame(const struct dj_option_env* _frame)
+struct gt_djin*
+gt_djin_find(const char* _name,
+             size_t      _size)
 {
-    for (uint32_t i = 0u; i < g_state->djin_count; ++i)
+    return gt_djin_find_in(g_state, _name, _size);
+}
+
+static struct gt_djin*
+gt_internal_djin_of_frame(struct gt_djin_state* _state,
+    const struct dj_option_env* _frame)
+{
+    for (uint32_t i = 0u; i < _state->djin_count; ++i)
     {
-        if (&g_state->djins[i]->frame == _frame)
+        if (&_state->djins[i]->frame == _frame)
         {
-            return g_state->djins[i];
+            return _state->djins[i];
         }
     }
 
@@ -426,24 +490,26 @@ gt_djin_clear_source(struct gt_djin* _djin,
 
 // written in 6.: the scoped bindings of every instance-scoped djin made
 // from one source, as a script, and their removal
-static void gt_internal_scoped_script(int32_t           _source,
+static void gt_internal_scoped_script(struct gt_djin_state* _state,
+    int32_t           _source,
                                       struct gt_strbuf* _out);
-static void gt_internal_unbind_scoped(void);
+static void gt_internal_unbind_scoped(struct gt_djin_state* _state);
 
 // 1 when _names keeps the current list as its start: every scope id stands
 static int
-gt_internal_extends(const char* const* _names,
-                    uint32_t           _count)
+gt_internal_extends(struct gt_djin_state* _state,
+    const char* const* _names,
+    uint32_t           _count)
 {
-    if (_count < g_state->instance_count)
+    if (_count < _state->instance_count)
     {
         return 0;
     }
 
-    for (uint32_t i = 0u; i < g_state->instance_count; ++i)
+    for (uint32_t i = 0u; i < _state->instance_count; ++i)
     {
-        if ( (_names[i] != g_state->instances[i]) &&
-             (strcmp(_names[i], g_state->instances[i]) != 0) )
+        if ( (_names[i] != _state->instances[i]) &&
+             (strcmp(_names[i], _state->instances[i]) != 0) )
         {
             return 0;
         }
@@ -465,8 +531,9 @@ an edit outlives a template that loses its instance for a while (uxoxo's
 overlay rule). The resolver is not asked while carrying.
 */
 void
-gt_djin_set_instances(const char* const* _names,
-                      uint32_t           _count)
+gt_djin_set_instances_in(struct gt_djin_state* _state,
+    const char* const* _names,
+    uint32_t           _count)
 {
     struct gt_strbuf carried[GT_INTERNAL_SOURCES];
     size_t           bytes = 1u;
@@ -502,40 +569,40 @@ gt_djin_set_instances(const char* const* _names,
 
     // what was held is tried again whenever the list changes; the rest is
     // carried only when ids move
-    const int carry = !gt_internal_extends(names, _count);
-    const int retry = carry || (gt_djin_held(-1, NULL) > 0u);
+    const int carry = !gt_internal_extends(_state, names, _count);
+    const int retry = carry || (gt_djin_held_in(_state, -1, NULL) > 0u);
 
     for (int32_t s = D_OPTION_ENV_SOURCE_PROGRAM; retry &&
                                                   (s < GT_INTERNAL_SOURCES);
          ++s)
     {
         gt_strbuf_init(&carried[s]);
-        gt_strbuf_append(&carried[s], gt_strbuf_text(&g_state->held[s]));
-        gt_strbuf_clear(&g_state->held[s]);
+        gt_strbuf_append(&carried[s], gt_strbuf_text(&_state->held[s]));
+        gt_strbuf_clear(&_state->held[s]);
 
         if (carry)
         {
-            gt_internal_scoped_script(s, &carried[s]);
+            gt_internal_scoped_script(_state, s, &carried[s]);
         }
     }
 
     if (carry)
     {
-        gt_internal_unbind_scoped();
+        gt_internal_unbind_scoped(_state);
     }
 
-    char*              old_text  = g_state->instance_text;
-    const char* const* old_names = g_state->instances;
+    char*              old_text  = _state->instance_text;
+    const char* const* old_names = _state->instances;
 
-    g_state->instances      = names;
-    g_state->instance_count = _count;
-    g_state->instance_text  = text;
+    _state->instances      = names;
+    _state->instance_count = _count;
+    _state->instance_text  = text;
 
-    for (uint32_t i = 0u; i < g_state->djin_count; ++i)
+    for (uint32_t i = 0u; i < _state->djin_count; ++i)
     {
-        if (g_state->djins[i]->scoping == GT_SCOPING_INSTANCES)
+        if (_state->djins[i]->scoping == GT_SCOPING_INSTANCES)
         {
-            gt_internal_djin_apply_scopes(g_state->djins[i]);
+            gt_internal_djin_apply_scopes(_state, _state->djins[i]);
         }
     }
 
@@ -547,11 +614,11 @@ gt_djin_set_instances(const char* const* _names,
         return;
     }
 
-    struct dj_option_env_registry* registry = (g_state->djin_count > 0u)
-                                                  ? g_state->djins[0]->registry
+    struct dj_option_env_registry* registry = (_state->djin_count > 0u)
+                                                  ? _state->djins[0]->registry
                                                   : NULL;
 
-    g_state->carrying = 1;
+    _state->carrying = 1;
 
     for (int32_t s = D_OPTION_ENV_SOURCE_PROGRAM; s < GT_INTERNAL_SOURCES;
          ++s)
@@ -572,11 +639,11 @@ gt_djin_set_instances(const char* const* _names,
                 memcpy(statement, line, n);
                 statement[n] = '\0';
 
-                if (gt_settings_put(registry, statement, s, NULL, 0u) !=
-                    GT_OK)
+                if (gt_settings_put_in(_state, registry, statement, s, NULL,
+                                       0u) != GT_OK)
                 {
-                    gt_strbuf_append(&g_state->held[s], statement);
-                    gt_strbuf_append(&g_state->held[s], "\n");
+                    gt_strbuf_append(&_state->held[s], statement);
+                    gt_strbuf_append(&_state->held[s], "\n");
                 }
             }
 
@@ -586,14 +653,23 @@ gt_djin_set_instances(const char* const* _names,
         gt_strbuf_free(&carried[s]);
     }
 
-    g_state->carrying = 0;
+    _state->carrying = 0;
 
     return;
 }
 
+void
+gt_djin_set_instances(const char* const* _names,
+                      uint32_t           _count)
+{
+    gt_djin_set_instances_in(g_state, _names, _count);
+    return;
+}
+
 uint32_t
-gt_djin_held(int32_t           _source,
-             struct gt_strbuf* _out)
+gt_djin_held_in(struct gt_djin_state* _state,
+    int32_t           _source,
+    struct gt_strbuf* _out)
 {
     uint32_t lines = 0u;
 
@@ -606,22 +682,30 @@ gt_djin_held(int32_t           _source,
             continue;
         }
 
-        for (const char* p = gt_strbuf_text(&g_state->held[s]); *p != '\0'; ++p)
+        for (const char* p = gt_strbuf_text(&_state->held[s]); *p != '\0'; ++p)
         {
             lines += (*p == '\n') ? 1u : 0u;
         }
 
         if (_out != NULL)
         {
-            gt_strbuf_append(_out, gt_strbuf_text(&g_state->held[s]));
+            gt_strbuf_append(_out, gt_strbuf_text(&_state->held[s]));
         }
     }
 
     return lines;
 }
 
+uint32_t
+gt_djin_held(int32_t           _source,
+             struct gt_strbuf* _out)
+{
+    return gt_djin_held_in(g_state, _source, _out);
+}
+
 void
-gt_djin_drop_held(int32_t _source)
+gt_djin_drop_held_in(struct gt_djin_state* _state,
+    int32_t _source)
 {
     for (int32_t s = D_OPTION_ENV_SOURCE_PROGRAM; s < GT_INTERNAL_SOURCES;
          ++s)
@@ -629,22 +713,36 @@ gt_djin_drop_held(int32_t _source)
         if ( (_source < 0) ||
              (_source == s) )
         {
-            gt_strbuf_clear(&g_state->held[s]);
+            gt_strbuf_clear(&_state->held[s]);
         }
     }
 
     return;
 }
 
+void
+gt_djin_drop_held(int32_t _source)
+{
+    gt_djin_drop_held_in(g_state, _source);
+    return;
+}
+
 const char* const*
-gt_djin_instances(uint32_t* _count)
+gt_djin_instances_in(struct gt_djin_state* _state,
+    uint32_t* _count)
 {
     if (_count != NULL)
     {
-        *_count = g_state->instance_count;
+        *_count = _state->instance_count;
     }
 
-    return g_state->instances;
+    return _state->instances;
+}
+
+const char* const*
+gt_djin_instances(uint32_t* _count)
+{
+    return gt_djin_instances_in(g_state, _count);
 }
 
 uint32_t
@@ -655,12 +753,21 @@ gt_djin_scope(const struct gt_djin* _djin,
 }
 
 void
+gt_djin_set_resolver_in(struct gt_djin_state* _state,
+    gt_djin_resolver _resolver,
+    void*            _context)
+{
+    _state->resolver         = _resolver;
+    _state->resolver_context = _context;
+
+    return;
+}
+
+void
 gt_djin_set_resolver(gt_djin_resolver _resolver,
                      void*            _context)
 {
-    g_state->resolver         = _resolver;
-    g_state->resolver_context = _context;
-
+    gt_djin_set_resolver_in(g_state, _resolver, _context);
     return;
 }
 
@@ -966,13 +1073,14 @@ gt_internal_statement_name(const char*  _statement,
 }
 
 static void
-gt_internal_resolve_name(struct dj_option_env_registry* _registry,
-                         const char*                    _name,
-                         size_t                         _size,
-                         struct gt_internal_name*       _out)
+gt_internal_resolve_name(struct gt_djin_state* _state,
+    struct dj_option_env_registry* _registry,
+    const char*                    _name,
+    size_t                         _size,
+    struct gt_internal_name*       _out)
 {
     _out->frame = d_option_env_registry_target(_registry, _name, _size);
-    _out->djin  = gt_internal_djin_of_frame(_out->frame);
+    _out->djin  = gt_internal_djin_of_frame(_state, _out->frame);
     _out->row   = -1;
     _out->scope = D_OPTION_ENV_GLOBAL;
 
@@ -1220,11 +1328,12 @@ gt_internal_value_ok(const struct gt_djin_row*         _row,
 }
 
 int32_t
-gt_settings_put(struct dj_option_env_registry* _registry,
-                const char*                    _statement,
-                int32_t                        _source,
-                char*                          _message,
-                size_t                         _capacity)
+gt_settings_put_in(struct gt_djin_state* _state,
+    struct dj_option_env_registry* _registry,
+    const char*                    _statement,
+    int32_t                        _source,
+    char*                          _message,
+    size_t                         _capacity)
 {
     const char* name   = NULL;
     size_t      size   = 0u;
@@ -1247,7 +1356,7 @@ gt_settings_put(struct dj_option_env_registry* _registry,
     char                       previous_text[256];
     int                        had = 0;
 
-    gt_internal_resolve_name(_registry, name, size, &before);
+    gt_internal_resolve_name(_state, _registry, name, size, &before);
 
     if ( (!unset) &&
          (before.row >= 0) &&
@@ -1266,8 +1375,8 @@ gt_settings_put(struct dj_option_env_registry* _registry,
 
     // a scope that does not exist yet may be one the resolver can make
     if ( (status == D_OPTION_STATUS_KEY_ABSENT) &&
-         (g_state->resolver != NULL) &&
-         (!g_state->carrying) )
+         (_state->resolver != NULL) &&
+         (!_state->carrying) )
     {
         const char* first = (const char*)memchr(name, '.', size);
         const char* last  = NULL;
@@ -1284,8 +1393,8 @@ gt_settings_put(struct dj_option_env_registry* _registry,
         if ( (first != NULL) &&
              (last != NULL)  &&
              (last > first)  &&
-             g_state->resolver(first + 1, (size_t)(last - first - 1),
-                        g_state->resolver_context) )
+             _state->resolver(first + 1, (size_t)(last - first - 1),
+                        _state->resolver_context) )
         {
             r      = d_option_env_registry_put(_registry, _statement, _source);
             status = d_option_result_status(&r);
@@ -1294,7 +1403,7 @@ gt_settings_put(struct dj_option_env_registry* _registry,
 
     struct gt_internal_name resolved;
 
-    gt_internal_resolve_name(_registry, name, size, &resolved);
+    gt_internal_resolve_name(_state, _registry, name, size, &resolved);
 
     if (status != D_OPTION_STATUS_OK)
     {
@@ -1396,10 +1505,22 @@ gt_settings_put(struct dj_option_env_registry* _registry,
 }
 
 int32_t
-gt_settings_load(struct dj_option_env_registry* _registry,
-                 const char*                    _script,
-                 int32_t                        _source,
-                 struct gt_strbuf*              _report)
+gt_settings_put(struct dj_option_env_registry* _registry,
+                const char*                    _statement,
+                int32_t                        _source,
+                char*                          _message,
+                size_t                         _capacity)
+{
+    return gt_settings_put_in(g_state, _registry, _statement, _source,
+                              _message, _capacity);
+}
+
+int32_t
+gt_settings_load_in(struct gt_djin_state* _state,
+    struct dj_option_env_registry* _registry,
+    const char*                    _script,
+    int32_t                        _source,
+    struct gt_strbuf*              _report)
 {
     size_t   at       = 0u;
     uint32_t line     = 1u;
@@ -1460,7 +1581,7 @@ gt_settings_load(struct dj_option_env_registry* _registry,
         statement[size] = '\0';
 
         if ( (size > 0u) &&
-             (gt_settings_put(_registry, statement, _source, message,
+             (gt_settings_put_in(_state, _registry, statement, _source, message,
                               sizeof(message)) != GT_OK) )
         {
             ++failures;
@@ -1483,6 +1604,15 @@ gt_settings_load(struct dj_option_env_registry* _registry,
     return failures;
 }
 
+int32_t
+gt_settings_load(struct dj_option_env_registry* _registry,
+                 const char*                    _script,
+                 int32_t                        _source,
+                 struct gt_strbuf*              _report)
+{
+    return gt_settings_load_in(g_state, _registry, _script, _source, _report);
+}
+
 /*
 gt_settings_import
   The registry reads the environment itself; what genterp adds is what
@@ -1490,17 +1620,18 @@ option_env does not check -- real ranges, colors, cells -- over every global
 binding the environment made.
 */
 int32_t
-gt_settings_import(struct dj_option_env_registry* _registry,
-                   const char*                    _prefix,
-                   struct gt_strbuf*              _report)
+gt_settings_import_in(struct gt_djin_state* _state,
+    struct dj_option_env_registry* _registry,
+    const char*                    _prefix,
+    struct gt_strbuf*              _report)
 {
     int32_t refused = 0;
 
     (void)d_option_env_registry_import(_registry, _prefix);
 
-    for (uint32_t d = 0u; d < g_state->djin_count; ++d)
+    for (uint32_t d = 0u; d < _state->djin_count; ++d)
     {
-        struct gt_djin* djin = g_state->djins[d];
+        struct gt_djin* djin = _state->djins[d];
 
         if (djin->registry != _registry)
         {
@@ -1537,16 +1668,25 @@ gt_settings_import(struct dj_option_env_registry* _registry,
     return refused;
 }
 
+int32_t
+gt_settings_import(struct dj_option_env_registry* _registry,
+                   const char*                    _prefix,
+                   struct gt_strbuf*              _report)
+{
+    return gt_settings_import_in(g_state, _registry, _prefix, _report);
+}
+
 void
-gt_settings_explain(struct dj_option_env_registry* _registry,
-                    const char*                    _name,
-                    struct gt_strbuf*              _out)
+gt_settings_explain_in(struct gt_djin_state* _state,
+    struct dj_option_env_registry* _registry,
+    const char*                    _name,
+    struct gt_strbuf*              _out)
 {
     struct gt_internal_name resolved;
     const size_t            size = strlen(_name);
     char                    value[256];
 
-    gt_internal_resolve_name(_registry, _name, size, &resolved);
+    gt_internal_resolve_name(_state, _registry, _name, size, &resolved);
 
     if (resolved.row < 0)
     {
@@ -1626,19 +1766,30 @@ gt_settings_explain(struct dj_option_env_registry* _registry,
     return;
 }
 
+void
+gt_settings_explain(struct dj_option_env_registry* _registry,
+                    const char*                    _name,
+                    struct gt_strbuf*              _out)
+{
+    gt_settings_explain_in(g_state, _registry, _name, _out);
+    return;
+}
+
 int32_t
-gt_settings_get(struct dj_option_env_registry* _registry,
-                const char*                    _name,
-                struct gt_strbuf*              _out)
+gt_settings_get_in(struct gt_djin_state* _state,
+    struct dj_option_env_registry* _registry,
+    const char*                    _name,
+    struct gt_strbuf*              _out)
 {
     struct gt_internal_name resolved;
     char                    value[256];
 
-    gt_internal_resolve_name(_registry, _name, strlen(_name), &resolved);
+    gt_internal_resolve_name(_state, _registry, _name, strlen(_name),
+                             &resolved);
 
     if (resolved.row < 0)
     {
-        gt_settings_explain(_registry, _name, _out);
+        gt_settings_explain_in(_state, _registry, _name, _out);
 
         return GT_ERR_SETTING;
     }
@@ -1651,6 +1802,14 @@ gt_settings_get(struct dj_option_env_registry* _registry,
     gt_strbuf_printf(_out, "%s = %s", _name, value);
 
     return GT_OK;
+}
+
+int32_t
+gt_settings_get(struct dj_option_env_registry* _registry,
+                const char*                    _name,
+                struct gt_strbuf*              _out)
+{
+    return gt_settings_get_in(g_state, _registry, _name, _out);
 }
 
 
@@ -1766,7 +1925,8 @@ gt_internal_json_on(struct gt_strbuf* _out,
 }
 
 void
-gt_djin_schema_json(struct gt_strbuf* _out)
+gt_djin_schema_json_in(struct gt_djin_state* _state,
+    struct gt_strbuf* _out)
 {
     static const char* const STAGES[]   = { "view", "world", "graph" };
     static const char* const SCOPINGS[] = { "none", "instances", "named" };
@@ -1775,9 +1935,9 @@ gt_djin_schema_json(struct gt_strbuf* _out)
 
     gt_strbuf_append(_out, "[");
 
-    for (uint32_t d = 0u; d < g_state->djin_count; ++d)
+    for (uint32_t d = 0u; d < _state->djin_count; ++d)
     {
-        const struct gt_djin* djin = g_state->djins[d];
+        const struct gt_djin* djin = _state->djins[d];
 
         gt_strbuf_append(_out, (d > 0u) ? ",{\"name\":" : "{\"name\":");
         gt_strbuf_json_string(_out, djin->name);
@@ -1876,13 +2036,21 @@ gt_djin_schema_json(struct gt_strbuf* _out)
 }
 
 void
-gt_djin_values_json(struct gt_strbuf* _out)
+gt_djin_schema_json(struct gt_strbuf* _out)
+{
+    gt_djin_schema_json_in(g_state, _out);
+    return;
+}
+
+void
+gt_djin_values_json_in(struct gt_djin_state* _state,
+    struct gt_strbuf* _out)
 {
     gt_strbuf_append(_out, "{");
 
-    for (uint32_t d = 0u; d < g_state->djin_count; ++d)
+    for (uint32_t d = 0u; d < _state->djin_count; ++d)
     {
-        const struct gt_djin* djin = g_state->djins[d];
+        const struct gt_djin* djin = _state->djins[d];
 
         gt_strbuf_append(_out, (d > 0u) ? "," : "");
         gt_strbuf_json_string(_out, djin->name);
@@ -1908,6 +2076,13 @@ gt_djin_values_json(struct gt_strbuf* _out)
 
     gt_strbuf_append(_out, "}");
 
+    return;
+}
+
+void
+gt_djin_values_json(struct gt_strbuf* _out)
+{
+    gt_djin_values_json_in(g_state, _out);
     return;
 }
 
@@ -2002,7 +2177,7 @@ gt_internal_binding_out(const struct gt_djin*             _djin,
             ? NULL
             : (_djin->scoping == GT_SCOPING_NAMED)
                   ? _djin->scope_names[_scope_place - 1u]
-                  : g_state->instances[_scope_place - 1u];
+                  : _djin->state->instances[_scope_place - 1u];
     char                             value[256];
 
     if ( ( (ctx->source >= 0) &&
@@ -2062,15 +2237,16 @@ gt_internal_binding_out(const struct gt_djin*             _djin,
 }
 
 void
-gt_djin_bindings_json(struct gt_strbuf* _out)
+gt_djin_bindings_json_in(struct gt_djin_state* _state,
+    struct gt_strbuf* _out)
 {
     struct gt_internal_bindings_ctx ctx = { _out, -1, 1, 0, 0 };
 
     gt_strbuf_append(_out, "[");
 
-    for (uint32_t d = 0u; d < g_state->djin_count; ++d)
+    for (uint32_t d = 0u; d < _state->djin_count; ++d)
     {
-        gt_internal_each_binding(g_state->djins[d], gt_internal_binding_out,
+        gt_internal_each_binding(_state->djins[d], gt_internal_binding_out,
                                  &ctx);
     }
 
@@ -2080,31 +2256,48 @@ gt_djin_bindings_json(struct gt_strbuf* _out)
 }
 
 void
-gt_djin_script(int32_t           _source,
-               struct gt_strbuf* _out)
+gt_djin_bindings_json(struct gt_strbuf* _out)
+{
+    gt_djin_bindings_json_in(g_state, _out);
+    return;
+}
+
+void
+gt_djin_script_in(struct gt_djin_state* _state,
+    int32_t           _source,
+    struct gt_strbuf* _out)
 {
     struct gt_internal_bindings_ctx ctx = { _out, _source, 1, 1, 0 };
 
-    for (uint32_t d = 0u; d < g_state->djin_count; ++d)
+    for (uint32_t d = 0u; d < _state->djin_count; ++d)
     {
-        gt_internal_each_binding(g_state->djins[d], gt_internal_binding_out,
+        gt_internal_each_binding(_state->djins[d], gt_internal_binding_out,
                                  &ctx);
     }
 
     return;
 }
 
+void
+gt_djin_script(int32_t           _source,
+               struct gt_strbuf* _out)
+{
+    gt_djin_script_in(g_state, _source, _out);
+    return;
+}
+
 static void
-gt_internal_scoped_script(int32_t           _source,
-                          struct gt_strbuf* _out)
+gt_internal_scoped_script(struct gt_djin_state* _state,
+    int32_t           _source,
+    struct gt_strbuf* _out)
 {
     struct gt_internal_bindings_ctx ctx = { _out, _source, 1, 1, 1 };
 
-    for (uint32_t d = 0u; d < g_state->djin_count; ++d)
+    for (uint32_t d = 0u; d < _state->djin_count; ++d)
     {
-        if (g_state->djins[d]->scoping == GT_SCOPING_INSTANCES)
+        if (_state->djins[d]->scoping == GT_SCOPING_INSTANCES)
         {
-            gt_internal_each_binding(g_state->djins[d], gt_internal_binding_out,
+            gt_internal_each_binding(_state->djins[d], gt_internal_binding_out,
                                      &ctx);
         }
     }
@@ -2113,11 +2306,11 @@ gt_internal_scoped_script(int32_t           _source,
 }
 
 static void
-gt_internal_unbind_scoped(void)
+gt_internal_unbind_scoped(struct gt_djin_state* _state)
 {
-    for (uint32_t d = 0u; d < g_state->djin_count; ++d)
+    for (uint32_t d = 0u; d < _state->djin_count; ++d)
     {
-        struct gt_djin* djin = g_state->djins[d];
+        struct gt_djin* djin = _state->djins[d];
 
         if (djin->scoping != GT_SCOPING_INSTANCES)
         {
@@ -2145,18 +2338,19 @@ gt_internal_unbind_scoped(void)
 }
 
 void
-gt_djin_chain_json(const int32_t*    _chain,
-                   uint32_t          _count,
-                   int32_t           _on,
-                   struct gt_strbuf* _out)
+gt_djin_chain_json_in(struct gt_djin_state* _state,
+    const int32_t*    _chain,
+    uint32_t          _count,
+    int32_t           _on,
+    struct gt_strbuf* _out)
 {
     int first_djin = 1;
 
     gt_strbuf_append(_out, "{");
 
-    for (uint32_t d = 0u; d < g_state->djin_count; ++d)
+    for (uint32_t d = 0u; d < _state->djin_count; ++d)
     {
-        const struct gt_djin* djin = g_state->djins[d];
+        const struct gt_djin* djin = _state->djins[d];
         int                   first = 1;
 
         if (djin->scoping != GT_SCOPING_INSTANCES)
@@ -2204,5 +2398,15 @@ gt_djin_chain_json(const int32_t*    _chain,
 
     gt_strbuf_append(_out, "}");
 
+    return;
+}
+
+void
+gt_djin_chain_json(const int32_t*    _chain,
+                   uint32_t          _count,
+                   int32_t           _on,
+                   struct gt_strbuf* _out)
+{
+    gt_djin_chain_json_in(g_state, _chain, _count, _on, _out);
     return;
 }

@@ -1152,6 +1152,46 @@ test_states(void)
     CHECK(gt_world_generate(&other) == GT_OK);
     CHECK(other.hash == 0x9c53bdfau);
 
+    // each world reads its own state, whichever is in use: the second
+    // grown while the first's is in use, and the first while the second's
+    // is (ruling 12, second stage)
+    (void)gt_djin_state_use(NULL);
+    CHECK(gt_world_djins(&other) == state);
+    CHECK(gt_world_djins(&g_world) != state);
+    CHECK(gt_world_rebuild(&other) == GT_OK);
+    CHECK(gt_world_generate(&other) == GT_OK);
+    CHECK(other.hash == 0x9c53bdfau);
+    (void)gt_djin_state_use(state);
+    CHECK(gt_world_rebuild(&g_world) == GT_OK);
+    CHECK(gt_world_generate(&g_world) == GT_OK);
+    CHECK(g_world.hash == 0x3edd878bu);
+
+    // and a console over a world reads that world's state: a setting made
+    // through the first's console, with the second's state in use, reaches
+    // the first alone
+    {
+        struct gt_console own;
+        struct gt_strbuf  said;
+
+        gt_console_init(&own, &g_reg, &g_world);
+        CHECK(own.djins == gt_world_djins(&g_world));
+        gt_strbuf_init(&said);
+        CHECK(gt_console_run(&own, "set world.seed=99", &said)
+              == GT_CONSOLE_OK);
+        gt_strbuf_free(&said);
+        CHECK(gt_world_rebuild(&g_world) == GT_OK);
+        CHECK(gt_world_generate(&g_world) == GT_OK);
+        CHECK(g_world.hash == 0x077a47ebu);
+        CHECK(gt_world_generate(&other) == GT_OK);
+        CHECK(other.hash == 0x9c53bdfau);
+        (void)gt_djin_state_use(NULL);
+        clear_all();
+        CHECK(gt_world_rebuild(&g_world) == GT_OK);
+        CHECK(gt_world_generate(&g_world) == GT_OK);
+        CHECK(g_world.hash == 0x3edd878bu);
+        (void)gt_djin_state_use(state);
+    }
+
     gt_world_free(&other);
     (void)gt_djin_state_use(NULL);
     gt_djin_state_free(state);

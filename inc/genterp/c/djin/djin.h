@@ -235,6 +235,8 @@ struct gt_djin
     int32_t                        stage;        // enum gt_stage
     int32_t                        scoping;      // enum gt_scoping
     int32_t                        viewed;       // 1 for a view's djin
+    struct gt_djin_state*          state;        // the state it is
+                                                 // registered in
     int32_t                        reserved;
 };
 
@@ -283,6 +285,8 @@ struct gt_djin_state* gt_djin_state_use(struct gt_djin_state* _state);
 void* gt_djin_state_module(void);
 void  gt_djin_state_set_module(void*   _module,
                                void  (*_free)(void* _module));
+
+
 
 /**
  * @brief Registers a djin: names its frame, declares its rows, adds it to a
@@ -520,6 +524,83 @@ void    gt_djin_script(int32_t           _source,
 
 
 D_EXTERN_C_END
+
+
+//==============================================================================
+// THE SAME, OF A NAMED STATE
+//==============================================================================
+//   Each function of this header that reaches the djins' state has a form
+// that names it, its name ending in `_in` and its state first. A world
+// calls these with its own state (gt_world_attach records it), so what one
+// world does never reaches another, whatever state is in use. The forms
+// without `_in` act on the state in use, as before (decision 32: A runs).
+struct gt_djin_state* gt_djin_state_current(void);
+void* gt_djin_state_module_in(const struct gt_djin_state* _state);
+void  gt_djin_state_set_module_in(struct gt_djin_state* _state,
+                                  void*                 _module,
+                                  void                (*_free)(void* _module));
+int32_t gt_djin_register_in(struct gt_djin_state* _state,
+    struct gt_djin*                _djin,
+    struct dj_option_env_registry* _registry,
+    char*                          _message,
+    size_t                         _capacity);
+void gt_djin_unregister_all_in(struct gt_djin_state* _state);
+uint32_t gt_djin_count_in(struct gt_djin_state* _state);
+struct gt_djin* gt_djin_at_in(struct gt_djin_state* _state,
+    uint32_t _index);
+struct gt_djin* gt_djin_find_in(struct gt_djin_state* _state,
+    const char* _name,
+    size_t      _size);
+void gt_djin_set_instances_in(struct gt_djin_state* _state,
+    const char* const* _names,
+    uint32_t           _count);
+uint32_t gt_djin_held_in(struct gt_djin_state* _state,
+    int32_t           _source,
+    struct gt_strbuf* _out);
+void gt_djin_drop_held_in(struct gt_djin_state* _state,
+    int32_t _source);
+const char* const* gt_djin_instances_in(struct gt_djin_state* _state,
+    uint32_t* _count);
+void gt_djin_set_resolver_in(struct gt_djin_state* _state,
+    gt_djin_resolver _resolver,
+    void*            _context);
+int32_t gt_settings_put_in(struct gt_djin_state* _state,
+    struct dj_option_env_registry* _registry,
+    const char*                    _statement,
+    int32_t                        _source,
+    char*                          _message,
+    size_t                         _capacity);
+int32_t gt_settings_load_in(struct gt_djin_state* _state,
+    struct dj_option_env_registry* _registry,
+    const char*                    _script,
+    int32_t                        _source,
+    struct gt_strbuf*              _report);
+int32_t gt_settings_import_in(struct gt_djin_state* _state,
+    struct dj_option_env_registry* _registry,
+    const char*                    _prefix,
+    struct gt_strbuf*              _report);
+void gt_settings_explain_in(struct gt_djin_state* _state,
+    struct dj_option_env_registry* _registry,
+    const char*                    _name,
+    struct gt_strbuf*              _out);
+int32_t gt_settings_get_in(struct gt_djin_state* _state,
+    struct dj_option_env_registry* _registry,
+    const char*                    _name,
+    struct gt_strbuf*              _out);
+void gt_djin_schema_json_in(struct gt_djin_state* _state,
+    struct gt_strbuf* _out);
+void gt_djin_values_json_in(struct gt_djin_state* _state,
+    struct gt_strbuf* _out);
+void gt_djin_bindings_json_in(struct gt_djin_state* _state,
+    struct gt_strbuf* _out);
+void gt_djin_script_in(struct gt_djin_state* _state,
+    int32_t           _source,
+    struct gt_strbuf* _out);
+void gt_djin_chain_json_in(struct gt_djin_state* _state,
+    const int32_t*    _chain,
+    uint32_t          _count,
+    int32_t           _on,
+    struct gt_strbuf* _out);
 
 
 #endif  // GENTERP_C_DJIN_H
