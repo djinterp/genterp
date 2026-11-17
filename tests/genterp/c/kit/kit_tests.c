@@ -6,9 +6,10 @@
 * (randomgen's Xoshiro256 and NumPy's PCG64DXSM, each started from the state
 * this kit's seeding gives, and equal draw for draw over a thousand draws on
 * five seeds); then a record's field list and a table of rows, their hashes
-* against a model written apart from the C. It needs nothing of genterp but
-* the kit, and is built as C and as C++. It prints `passed: N   failed: 0`
-* last.
+* against a model written apart from the C; then reals written as text,
+* against node's own String() and read back by djinterp's exact reader. It
+* needs nothing of genterp but the kit, and is built as C and as C++. It
+* prints `passed: N   failed: 0` last.
 *
 *     out/kit_tests
 *
@@ -28,6 +29,9 @@
 #include "../../../../inc/genterp/c/kit/record.h"  // d_record_*, d_field_*
 #include "../../../../inc/genterp/c/kit/row.h"     // d_row_*, d_rows_*
 #include "../../../../inc/genterp/c/kit/table.h"   // d_tables_*, d_text_*
+#include "../../../../inc/genterp/c/kit/real.h"    // d_real_*
+// djinterp: the exact reader the writer is held to
+#include <djinterp/c/modules/math/decimal.h>       // d_math_decimal_to_d
 
 
 static int g_passed = 0;
@@ -1597,6 +1601,223 @@ test_tables(void)
 }
 
 
+//==============================================================================
+// 7.  REALS AS TEXT
+//==============================================================================
+
+// real_of
+//   the double of _bits.
+static double
+real_of(uint64_t _bits)
+{
+    double value = 0.0;
+
+    memcpy(&value, &_bits, sizeof(value));
+
+    return value;
+}
+
+// round_trips
+//   whether _value written (with _flags) reads back, by djinterp's reader,
+// to the same bits.
+static bool
+round_trips(double   _value,
+            uint32_t _flags)
+{
+    char     text[D_REAL_TEXT];
+    double   back   = 0.0;
+    uint64_t before = 0u;
+    uint64_t after  = 0u;
+    size_t   length = d_real_write(_value, _flags, text, sizeof(text));
+
+    if (length == 0u)
+    {
+        return false;
+    }
+
+    (void)d_math_decimal_to_d(&back, text, length);
+    memcpy(&before, &_value, sizeof(before));
+    memcpy(&after, &back, sizeof(after));
+
+    return (before == after);
+}
+
+// test_reals
+//   the writer against node's String() on the edges of the double, both
+// signs; the form's two differences; and a round trip through djinterp's
+// reader for a hundred thousand doubles of every exponent.
+static void
+test_reals(void)
+{
+    static const struct
+    {
+        uint64_t    bits;
+        const char* text;
+    } NODE[] =
+    {
+        { UINT64_C(0x0000000000000000), "0" },
+        { UINT64_C(0x8000000000000000), "-0" },
+        { UINT64_C(0x0000000000000001), "5e-324" },
+        { UINT64_C(0x8000000000000001), "-5e-324" },
+        { UINT64_C(0x0000000000000002), "1e-323" },
+        { UINT64_C(0x8000000000000002), "-1e-323" },
+        { UINT64_C(0x000fffffffffffff), "2.225073858507201e-308" },
+        { UINT64_C(0x800fffffffffffff), "-2.225073858507201e-308" },
+        { UINT64_C(0x0010000000000000), "2.2250738585072014e-308" },
+        { UINT64_C(0x8010000000000000), "-2.2250738585072014e-308" },
+        { UINT64_C(0x7fefffffffffffff), "1.7976931348623157e+308" },
+        { UINT64_C(0xffefffffffffffff), "-1.7976931348623157e+308" },
+        { UINT64_C(0x3fb999999999999a), "0.1" },
+        { UINT64_C(0xbfb999999999999a), "-0.1" },
+        { UINT64_C(0x3fc999999999999a), "0.2" },
+        { UINT64_C(0xbfc999999999999a), "-0.2" },
+        { UINT64_C(0x3fd3333333333333), "0.3" },
+        { UINT64_C(0xbfd3333333333333), "-0.3" },
+        { UINT64_C(0x3fd5555555555555), "0.3333333333333333" },
+        { UINT64_C(0xbfd5555555555555), "-0.3333333333333333" },
+        { UINT64_C(0x3fe5555555555555), "0.6666666666666666" },
+        { UINT64_C(0xbfe5555555555555), "-0.6666666666666666" },
+        { UINT64_C(0x3ff0000000000000), "1" },
+        { UINT64_C(0xbff0000000000000), "-1" },
+        { UINT64_C(0x4024000000000000), "10" },
+        { UINT64_C(0xc024000000000000), "-10" },
+        { UINT64_C(0x4059000000000000), "100" },
+        { UINT64_C(0xc059000000000000), "-100" },
+        { UINT64_C(0x444b1ae4d6e2ef50), "1e+21" },
+        { UINT64_C(0xc44b1ae4d6e2ef50), "-1e+21" },
+        { UINT64_C(0x4415af1d78b58c40), "100000000000000000000" },
+        { UINT64_C(0xc415af1d78b58c40), "-100000000000000000000" },
+        { UINT64_C(0x444b1ae4d6e2ef4f), "999999999999999900000" },
+        { UINT64_C(0xc44b1ae4d6e2ef4f), "-999999999999999900000" },
+        { UINT64_C(0x4480f0cf064dd592), "1e+22" },
+        { UINT64_C(0xc480f0cf064dd592), "-1e+22" },
+        { UINT64_C(0x3eb0c6f7a0b5ed8d), "0.000001" },
+        { UINT64_C(0xbeb0c6f7a0b5ed8d), "-0.000001" },
+        { UINT64_C(0x3e7ad7f29abcaf48), "1e-7" },
+        { UINT64_C(0xbe7ad7f29abcaf48), "-1e-7" },
+        { UINT64_C(0x3e8421f5f40d8376), "1.5e-7" },
+        { UINT64_C(0xbe8421f5f40d8376), "-1.5e-7" },
+        { UINT64_C(0x3eb4b6231abfd271), "0.0000012345" },
+        { UINT64_C(0xbeb4b6231abfd271), "-0.0000012345" },
+        { UINT64_C(0x441ac53a7e04bcda), "123456789012345680000" },
+        { UINT64_C(0xc41ac53a7e04bcda), "-123456789012345680000" },
+        { UINT64_C(0x4340000000000000), "9007199254740992" },
+        { UINT64_C(0xc340000000000000), "-9007199254740992" },
+        { UINT64_C(0x4011666666666666), "4.35" },
+        { UINT64_C(0xc011666666666666), "-4.35" },
+        { UINT64_C(0x3fb1eb851eb851ec), "0.07" },
+        { UINT64_C(0xbfb1eb851eb851ec), "-0.07" },
+        { UINT64_C(0x00005c0ab9347ed7), "5e-310" },
+        { UINT64_C(0x80005c0ab9347ed7), "-5e-310" },
+        { UINT64_C(0x4005bf0a8b145769), "2.718281828459045" },
+        { UINT64_C(0xc005bf0a8b145769), "-2.718281828459045" },
+        { UINT64_C(0x44b52d02c7e14af6), "1e+23" },
+        { UINT64_C(0xc4b52d02c7e14af6), "-1e+23" },
+        { UINT64_C(0x405edd2f1a9fbe77), "123.456" },
+        { UINT64_C(0xc05edd2f1a9fbe77), "-123.456" },
+        { UINT64_C(0x3ea0c6f7a0b5ed8d), "5e-7" },
+        { UINT64_C(0xbea0c6f7a0b5ed8d), "-5e-7" },
+        { UINT64_C(0x3ea0c6f7a0b5ed8c), "4.999999999999999e-7" },
+        { UINT64_C(0xbea0c6f7a0b5ed8c), "-4.999999999999999e-7" },
+    };
+    char              text[D_REAL_TEXT];
+    char              digits[D_REAL_DIGITS];
+    int32_t           point = 0;
+    size_t            i     = 0u;
+    struct dj_random  stream;
+    uint32_t          wrong = 0u;
+
+    // what node's String() gives, save -0
+    for (i = 0u; i < sizeof(NODE) / sizeof(NODE[0]); ++i)
+    {
+        const size_t length = d_real_write(real_of(NODE[i].bits), 0u, text,
+                                           sizeof(text));
+
+        CHECK( (length == strlen(NODE[i].text)) &&
+               (strcmp(text, NODE[i].text) == 0) );
+
+        if (strcmp(text, NODE[i].text) != 0)
+        {
+            printf("  %016llx: %s, not %s\n",
+                   (unsigned long long)NODE[i].bits, text, NODE[i].text);
+        }
+    }
+
+    // the digits and the point of a few, as they are found
+    CHECK(d_real_shortest(0.1, digits, &point) == 1u);
+    CHECK( (digits[0] == '1') && (point == 0) );
+    CHECK(d_real_shortest(1.0 / 3.0, digits, &point) == 16u);
+    CHECK( (memcmp(digits, "3333333333333333", 16u) == 0) && (point == 0) );
+    CHECK(d_real_shortest(1.7976931348623157e308, digits, &point) == 17u);
+    CHECK( (memcmp(digits, "17976931348623157", 17u) == 0) &&
+           (point == 309) );
+    CHECK(d_real_shortest(real_of(1u), digits, &point) == 1u);
+    CHECK( (digits[0] == '5') && (point == -323) );
+    CHECK(d_real_shortest(1200.0, digits, &point) == 2u);
+    CHECK( (memcmp(digits, "12", 2u) == 0) && (point == 4) );
+
+    // D_REAL_POINT: a whole number written plainly gains `.0`; nothing else
+    // changes
+    CHECK( (d_real_write(420.0, D_REAL_POINT, text, sizeof(text)) == 5u) &&
+           (strcmp(text, "420.0") == 0) );
+    CHECK( (d_real_write(-0.0, D_REAL_POINT, text, sizeof(text)) == 4u) &&
+           (strcmp(text, "-0.0") == 0) );
+    CHECK( (d_real_write(0.0, D_REAL_POINT, text, sizeof(text)) == 3u) &&
+           (strcmp(text, "0.0") == 0) );
+    CHECK( (d_real_write(1e21, D_REAL_POINT, text, sizeof(text)) == 5u) &&
+           (strcmp(text, "1e+21") == 0) );
+    CHECK( (d_real_write(1e20, D_REAL_POINT, text, sizeof(text)) == 23u) &&
+           (strcmp(text, "100000000000000000000.0") == 0) );
+    CHECK( (d_real_write(0.5, D_REAL_POINT, text, sizeof(text)) == 3u) &&
+           (strcmp(text, "0.5") == 0) );
+
+    // not written: a NaN, an infinity, or too little room
+    CHECK(d_real_write(nan(""), 0u, text, sizeof(text)) == 0u);
+    CHECK(d_real_write(real_of(UINT64_C(0x7ff0000000000000)), 0u, text,
+                       sizeof(text)) == 0u);
+    CHECK(d_real_write(real_of(UINT64_C(0xfff0000000000000)), 0u, text,
+                       sizeof(text)) == 0u);
+    CHECK(d_real_write(1.0, 0u, text, (size_t)D_REAL_TEXT - 1u) == 0u);
+    CHECK(d_real_write(1.0, 0u, NULL, (size_t)D_REAL_TEXT) == 0u);
+    CHECK(d_real_shortest(nan(""), digits, &point) == 0u);
+
+    // every power of two read back, and a hundred thousand doubles of
+    // random bits, both forms
+    for (i = 0u; i < 2046u; ++i)
+    {
+        const double two = real_of((uint64_t)(i + 1u) << 52);
+
+        if ( !round_trips(two, 0u) ||
+             !round_trips(-two, D_REAL_POINT) )
+        {
+            ++wrong;
+        }
+    }
+
+    CHECK(d_random_start(&stream, D_RANDOM_XOSHIRO256, UINT64_C(0x5eed)));
+
+    for (i = 0u; i < 100000u; ++i)
+    {
+        uint64_t bits = d_random_next(&stream);
+
+        // no NaN or infinity: an exponent of all ones is made one less
+        if (((bits >> 52) & 0x7ffu) == 0x7ffu)
+        {
+            bits -= (UINT64_C(1) << 52);
+        }
+
+        if (!round_trips(real_of(bits), (uint32_t)(i & 1u)))
+        {
+            ++wrong;
+        }
+    }
+
+    CHECK(wrong == 0u);
+
+    return;
+}
+
+
 int
 main(void)
 {
@@ -1614,6 +1835,7 @@ main(void)
     test_rows_hash();
     test_text();
     test_tables();
+    test_reals();
 
     printf("passed: %d   failed: %d\n", g_passed, g_failed);
 
