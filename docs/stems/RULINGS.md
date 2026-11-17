@@ -4,9 +4,10 @@ Rulings on the decisions of 2026-11-15 and 2026-11-16, as the owner sent
 them on 2026-11-16 in three parts, with what each asks of the build. Where a
 ruling and a recommendation differ, the ruling is what is built.
 
-Status of this file: all 46 rulings recorded (sections 2, 5 and 6). None is
-open. What is built under them is in sections 4 and 7. Section 8 records
-the ruling of 2026-11-16, 21:03, on the plan `play_first_2026-11-16`.
+Status of this file: all 46 rulings recorded (sections 2, 5 and 6). What is
+built under them is in sections 4 and 7. Section 8 records the ruling of
+2026-11-16, 21:03, on the plan `play_first_2026-11-16`. Section 9 puts one
+new decision, 32, which building ruling 12 left.
 
 
 ## 1. The ground rule (2026-11-16)
@@ -258,17 +259,22 @@ All 46 decisions are ruled. None is open.
 | `d11cc11` | A choice by whole-number weights; these rulings | 1 |
 | `11d8f26` | `kit/record.h`, a record's field list, and `kit/row.h`, a table of rows | 4a, 4b, 16, 18a, 18b |
 | `96ad60f` | `modules/world/records`: the world's eighteen tables, each with its field list; the world's hash taken through them | 16, 18a |
-| the one after | The wasm32 rung: the kit's suite and the twelve pinned worlds, in node | 5 |
+| `f5d21ae` | The wasm32 rung: the kit's suite and the twelve pinned worlds, in node | 5 |
+| `8cefa1f` | The core: `kit/table.h` (links and spans), `stem.h`, `session.h`; sessions, the registry, contexts, instances, artifacts, budgets; the core's suite | 1, 2, 9a, 10, 10a, 11b, 13, 15, 17, 18a, 28, 28a; PL13 run as A |
+| `763f578` | The old generator's state in one struct, put in use around a call | 12, first stage |
 
 Measured on 2026-11-16:
 
-- On each of the fourteen native rungs: 748 passed in the suite, 635 in the
-  kit's suite, 0 failed, hash `3edd878b`. On the six C++ rungs the kit's
-  compile-time suite builds, so its 28 static assertions hold, and its 8
-  checks at run time pass.
-- On the wasm32 rung (Clang 18.1, node 22): the kit's 635 passed, and each
-  of the twelve pinned worlds has the hash it has natively, in 32 and in 64
-  bits.
+- On each of the fourteen native rungs at `763f578` (2026-11-17): 767
+  passed in genterp's suite, 701 in the kit's and 433 in the core's, 0
+  failed, hash `3edd878b`. On the six C++ rungs the kit's compile-time
+  suite builds, so its 34 static assertions hold, and its 8 checks at run
+  time pass.
+- On the wasm32 rung (Clang 18.1, node 22): the kit's 701 and the core's
+  433 passed, and each of the twelve pinned worlds has the hash it has
+  natively, in 32 and in 64 bits.
+- The kit, the core and genterp's suite are clean under the address and
+  undefined-behaviour sanitizers.
 - The tool, timed over 40 runs each way before and after the hash moved to
   the field lists: 25 and 27 ms before, 26 and 24 ms after.
 
@@ -333,3 +339,28 @@ The plan asked for wasm32 as a rung before step 3 goes further. It was
 built at `f5d21ae`, before the plan arrived.
 
 genterp's answers are in `docs/stems/TO_PLAY_FIRST.md`.
+
+
+## 9. Open: what building ruling 12 left
+
+**32. The calls of today, once every call takes its state.** Put
+2026-11-17.
+
+Ruling 12 C moves the old generator's globals into a session, one regime.
+The first stage is built (`763f578`): the djins' state is one struct,
+`gt_djin_state`, and every function acts on the state in use. Two objects
+remain at file scope: the process's own state, and which state is in use.
+So two threads cannot each grow a world at once, and a call made with the
+wrong state in use acts on another world without a word. The second stage
+passes the state to every call; 21 calls of `djin.h` and 2 of `world.h`
+take neither a djin nor a world, and gain a parameter. That is ruled. What
+is not: whether the calls of today stay beside the new ones.
+
+| | Option | Advantages | Disadvantages |
+|---|---|---|---|
+| A | Keep them, over the process's own state, for good (runs until ruled) | Nothing a program does today breaks | Two forms of 23 calls; one regime never quite reached; the two forms can be mixed |
+| **B** | Keep them until the old files move (step 8), and remove them in that commit | A host changes once, where its include paths change anyway (ruling 30); ends at one regime | 23 calls written twice until step 8 |
+| C | Remove them in the second stage | One regime at once | Every host changes now and again at step 8 |
+
+Recommended: **B**. The page `decisions_2026-11-17.html` puts it with
+PL7, PL9 and PL13 of the plan, which also decide genterp's order of work.
