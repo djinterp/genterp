@@ -10,12 +10,15 @@
 * footprints.
 *   Positions are worked out in cells -- x across, y along the course --
 * turned to the course's direction, and only then made world units.
+*   layout.kind=trail is path.c's: it lays places hex by hex. Every kind
+* ends with each place's footprint planned (slot_hexes): a hexagon, or the
+* chain path.footprint asks for, shaped first so the spot keeps room for it.
 *
 *
 * path:      /src/genterp/c/world/layout.c
 * link(s):   TBA
 * author(s): Samuel 'teer' Neal-Blim                         created: 2026.11.10
-*                                                            revised: 2026.11.10
+*                                                            revised: 2026.11.12
 *******************************************************************************/
 
 #include "./world_internal.h"  // the stages
@@ -117,6 +120,30 @@ gt_internal_layout_unturn(int32_t _direction,
     }
 
     return;
+}
+
+// stations, for a route stage that runs without terrain
+static int32_t
+gt_internal_layout_stations(struct gt_world* _world)
+{
+    const struct gt_place* places = (const struct gt_place*)
+                                        _world->places.data;
+
+    for (uint32_t p = 0u; p < _world->places.count; ++p)
+    {
+        float* s = (float*)gt_vec_push(&_world->stations);
+
+        if (s == NULL)
+        {
+            return gt_internal_world_fail(_world, GT_ERR_MEMORY,
+                                          "out of memory laying out");
+        }
+
+        s[0] = places[p].x;
+        s[1] = places[p].z;
+    }
+
+    return GT_OK;
 }
 
 /*
@@ -431,12 +458,98 @@ gt_internal_layout(struct gt_world* _world,
         }
     }
 
+    // the trail lays its places itself, hex by hex
+    if (kind == GT_LAYOUT_TRAIL)
+    {
+        for (uint32_t p = 0u; p < np; ++p)
+        {
+            places[p].radius = spot[p].radius;
+
+            if (spot[p].fixed)
+            {
+                places[p].q = spot[p].pin_q;
+                places[p].r = spot[p].pin_r;
+            }
+        }
+
+        free(spot);
+
+        const int32_t status = gt_internal_trail_layout(_world, _seed);
+
+        if (status != GT_OK)
+        {
+            return status;
+        }
+
+        return gt_internal_layout_stations(_world);
+    }
+
+    // chain footprints, shaped now: the spot keeps room for the shape
+    const double heading = (direction == 1) ? 0.0
+                         : (direction == 2) ? GT_MATH_PI * 0.5
+                         : (direction == 3) ? GT_MATH_PI
+                                            : -GT_MATH_PI * 0.5;
+    uint32_t     total   = 0u;
+
+    for (uint32_t p = 0u; p < np; ++p)
+    {
+        const struct gt_vertex* v = gt_graph_vertex(g, places[p].vertex);
+
+        total += (v->child_count > 0) ? (uint32_t)v->child_count : 1u;
+    }
+
+    int32_t* shape       = (int32_t*)malloc(sizeof(int32_t) * 2u * total +
+                                            sizeof(int32_t) * 2u * np);
+
+    if (shape == NULL)
+    {
+        free(spot);
+
+        return gt_internal_world_fail(_world, GT_ERR_MEMORY,
+                                      "out of memory laying out");
+    }
+
+    int32_t* shape_first = shape + 2u * total;
+    int32_t* shape_count = shape_first + np;
+    uint32_t used        = 0u;
+
+    for (uint32_t p = 0u; p < np; ++p)
+    {
+        const struct gt_vertex* v  = gt_graph_vertex(g, places[p].vertex);
+        const int32_t           fp = gt_internal_footprint_of(_world,
+                                                              (int32_t)p);
+        const int32_t           n  = (v->child_count > 0) ? v->child_count
+                                                          : 1;
+
+        shape_first[p] = (int32_t)used;
+        shape_count[p] = 0;
+
+        if (gt_internal_is_disc(fp))
+        {
+            continue;
+        }
+
+        int32_t radius = 0;
+        const uint32_t made = gt_internal_footprint_shape(
+                                  _world, (int32_t)p, n, heading,
+                                  gt_internal_stage_seed(
+                                      gt_genterp_djin(GT_DJIN_PATH),
+                                      GT_PATH_SEED, _seed, "path"),
+                                  shape + used, shape + total + used,
+                                  &radius);
+
+        shape_count[p] = (int32_t)made;
+        spot[p].radius = radius;
+        used          += made;
+    }
+
     // the tiers in use, ascending, and each area's place across
     double* area_x = (double*)calloc(na + 1u, sizeof(double));
 
     if (area_x == NULL)
     {
         free(spot);
+        free(shape);
 
         return gt_internal_world_fail(_world, GT_ERR_MEMORY,
                                       "out of memory laying out");
@@ -614,6 +727,7 @@ gt_internal_layout(struct gt_world* _world,
         free(order);
         free(done);
         free(spot);
+        free(shape);
 
         return gt_internal_world_fail(_world, GT_ERR_MEMORY,
                                       "out of memory laying out");
@@ -692,22 +806,54 @@ gt_internal_layout(struct gt_world* _world,
     free(done);
     free(spot);
 
-    // stations, for a route stage that runs without terrain
+    // every footprint's hexes, by slot
+    struct gt_hex disc[1801];
+
     for (uint32_t p = 0u; p < np; ++p)
     {
-        float* s = (float*)gt_vec_push(&_world->stations);
+        const int32_t fp = gt_internal_footprint_of(_world, (int32_t)p);
+        uint32_t      n  = 0u;
 
-        if (s == NULL)
+        places[p].first_slot = (int32_t)_world->slot_hexes.count;
+
+        if (gt_internal_is_disc(fp))
         {
-            return gt_internal_world_fail(_world, GT_ERR_MEMORY,
-                                          "out of memory laying out");
+            n = gt_internal_disc_cells(fp, places[p].q, places[p].r,
+                                       places[p].radius, disc);
+        }
+        else
+        {
+            n = (uint32_t)shape_count[p];
+
+            for (uint32_t i = 0u; i < n; ++i)
+            {
+                disc[i].q = places[p].q + shape[shape_first[p] + (int32_t)i];
+                disc[i].r = places[p].r +
+                            shape[total + (uint32_t)shape_first[p] + i];
+            }
         }
 
-        s[0] = places[p].x;
-        s[1] = places[p].z;
+        for (uint32_t i = 0u; i < n; ++i)
+        {
+            int32_t* h = (int32_t*)gt_vec_push(&_world->slot_hexes);
+
+            if (h == NULL)
+            {
+                free(shape);
+
+                return gt_internal_world_fail(_world, GT_ERR_MEMORY,
+                                              "out of memory laying out");
+            }
+
+            h[0] = disc[i].q;
+            h[1] = disc[i].r;
+        }
+
+        places[p].slot_count = (int32_t)n;
     }
 
+    free(shape);
     (void)max_tier;
 
-    return GT_OK;
+    return gt_internal_layout_stations(_world);
 }

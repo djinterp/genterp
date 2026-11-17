@@ -9,7 +9,7 @@
 * path:      /src/genterp/c/world/export.c
 * link(s):   TBA
 * author(s): Samuel 'teer' Neal-Blim                         created: 2026.11.10
-*                                                            revised: 2026.11.10
+*                                                            revised: 2026.11.12
 *******************************************************************************/
 
 #include "./world_internal.h"  // the world
@@ -114,6 +114,26 @@ gt_world_json(const struct gt_world* _world,
     GT_INTERNAL_COLUMN("slot", _world->cells, struct gt_cell, slot, 0);
     gt_strbuf_append(_out, ",");
     GT_INTERNAL_COLUMN("area", _world->cells, struct gt_cell, area, 0);
+
+    // each cell's water level and feature
+    gt_strbuf_append(_out, ",\"level\":[");
+
+    for (uint32_t i = 0u; i < _world->levels.count; ++i)
+    {
+        gt_strbuf_append(_out, (i > 0u) ? "," : "");
+        gt_internal_json_short(_out,
+                               (double)((const float*)_world->levels.data)[i]);
+    }
+
+    gt_strbuf_append(_out, "],\"feature\":[");
+
+    for (uint32_t i = 0u; i < _world->cell_features.count; ++i)
+    {
+        gt_strbuf_printf(_out, "%s%d", (i > 0u) ? "," : "",
+                         (int)((const int32_t*)_world->cell_features.data)[i]);
+    }
+
+    gt_strbuf_append(_out, "]");
 
     // places
     gt_strbuf_append(_out, "},\"places\":[");
@@ -330,8 +350,67 @@ gt_world_json(const struct gt_world* _world,
                          (int)lane->point_count);
     }
 
-    gt_strbuf_printf(_out, "],\"asteroids\":%u}}",
+    gt_strbuf_printf(_out, "],\"asteroids\":%u}",
                      (unsigned)_world->asteroids.count);
+
+    // the layout's trails, as hexes
+    static const char* const TRAIL_KINDS[GT_TRAIL_KINDS] =
+    {
+        "trunk", "side", "cross", "shortcut", "spur", "through"
+    };
+
+    gt_strbuf_append(_out, ",\"trails\":[");
+
+    for (uint32_t t = 0u; t < _world->trails.count; ++t)
+    {
+        const struct gt_trail* tr = (const struct gt_trail*)gt_vec_at(
+                                        &_world->trails, t);
+
+        gt_strbuf_printf(_out, "%s{\"from\":%d,\"to\":%d,\"edge\":%d,"
+                         "\"kind\":\"%s\",\"hexes\":[",
+                         (t > 0u) ? "," : "", (int)tr->from, (int)tr->to,
+                         (int)tr->edge,
+                         ( (tr->kind >= 0) && (tr->kind < GT_TRAIL_KINDS) )
+                             ? TRAIL_KINDS[tr->kind] : "?");
+
+        for (int32_t i = 0; i < tr->hex_count; ++i)
+        {
+            const int32_t* h = (const int32_t*)gt_vec_at(
+                                   &_world->trail_hexes,
+                                   (uint32_t)(tr->first_hex + i));
+
+            gt_strbuf_printf(_out, "%s[%d,%d]", (i > 0) ? "," : "",
+                             (int)h[0], (int)h[1]);
+        }
+
+        gt_strbuf_append(_out, "]}");
+    }
+
+    // the wilds' features, named
+    gt_strbuf_append(_out, "],\"features\":[");
+
+    for (uint32_t k = 0u; k < _world->features.count; ++k)
+    {
+        const struct gt_feature* f = (const struct gt_feature*)gt_vec_at(
+                                         &_world->features, k);
+        char                     name[96];
+
+        gt_world_feature_name(_world, (int32_t)k, name, sizeof(name));
+        gt_strbuf_printf(_out, "%s{\"kind\":\"%s\",\"name\":",
+                         (k > 0u) ? "," : "",
+                         gt_feature_kind_name(f->kind)
+                             ? gt_feature_kind_name(f->kind) : "?");
+        gt_strbuf_json_string(_out, name);
+        gt_strbuf_printf(_out, ",\"cell\":%d,\"end\":%d,\"area\":%d,"
+                         "\"cells\":%d,\"size\":", (int)f->cell,
+                         (int)f->end, (int)f->area, (int)f->cell_count);
+        gt_internal_json_short(_out, (double)f->size);
+        gt_strbuf_append(_out, ",\"level\":");
+        gt_internal_json_short(_out, (double)f->level);
+        gt_strbuf_append(_out, "}");
+    }
+
+    gt_strbuf_append(_out, "]}");
 
     return;
 }

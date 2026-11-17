@@ -55,15 +55,15 @@ TABLE OF CONTENTS
 // 1.1.2
 // GT_CFG_WORLD_STAGES
 //   brief: the stages that run, as bits: layout 1, terrain 2, water 4,
-// biome 8, road 16, decor 32, route 64, cosmos 128. A view that draws no
-// land can leave terrain out, one that draws no space the cosmos; the
-// default runs them all.
+// biome 8, road 16, decor 32, route 64, cosmos 128, feature 256. A view
+// that draws no land can leave terrain out, one that draws no space the
+// cosmos; the default runs them all.
 #ifndef GT_CFG_WORLD_STAGES
-    #define GT_CFG_WORLD_STAGES 255
+    #define GT_CFG_WORLD_STAGES 511
 #endif
 
-#if (GT_CFG_WORLD_STAGES < 0) || (GT_CFG_WORLD_STAGES > 255)
-    #error "GT_CFG_WORLD_STAGES must be bits within 255"
+#if (GT_CFG_WORLD_STAGES < 0) || (GT_CFG_WORLD_STAGES > 511)
+    #error "GT_CFG_WORLD_STAGES must be bits within 511"
 #endif
 
 // 1.1.3

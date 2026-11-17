@@ -10,12 +10,18 @@
 * relief is noise whose amplitude follows difficulty and roughness. A place
 * stands on a plateau whose edge blends into the land around it.
 *
-*   CELLS. Candidates are taken around every place, more beyond the last rank
-* where the range climbs. The coast follows the places: a cell is land when
-* it is near enough to a footprint, the distance wandering with noise. Each
-* cell's biome is the nearest place's, by a warped distance so borders
-* wander. Settings scoped to a cell's instance (terrain.c4_m2.lift) apply
-* last.
+*   CELLS. Candidates are taken around every hex the layout planned -- its
+* footprints and its trails -- more beyond the last rank where the range
+* climbs, breadth first, so each knows the nearest planned hex. The coast
+* follows the plan: a cell is land when it is near enough, the distance
+* wandering with noise. Each cell's biome is the nearest place's, by a
+* warped distance so borders wander. Settings scoped to a cell's instance
+* (terrain.c4_m2.lift) apply last.
+*   TRAILS climb evenly from the plateau they leave to the one they reach,
+* bent toward the ground's own height by path.follow; land near a trail
+* blends into it as land near a plateau does.
+*   FEATURES (feature.c) then shape the wilds; water keeps its level in
+* `levels`, so a lake or a river stands above the sea.
 *
 *   COLOR. A cell's color is its biome's ground mixed by noise, cliff where
 * it is steep, lighter with height. Water, sand, snow and plazas are flags:
@@ -25,7 +31,7 @@
 * path:      /src/genterp/c/world/terrain.c
 * link(s):   TBA
 * author(s): Samuel 'teer' Neal-Blim                         created: 2026.11.10
-*                                                            revised: 2026.11.10
+*                                                            revised: 2026.11.12
 *******************************************************************************/
 
 #include "./world_internal.h"  // the stages
@@ -565,75 +571,260 @@ gt_internal_terrain(struct gt_world* _world,
         summit = gt_math_max(summit, t.px[p] * ux + t.pz[p] * uz);
     }
 
-    // candidates: around every place, and far past the summit for the range
-    struct gt_vec     candidates;
-    struct gt_hex_map seen;
-    struct gt_hex*    ring = NULL;
+    // the plan: every footprint's hexes at its plateau's height, and every
+    // trail's, climbing from the place it leaves to the one it reaches
+    const struct gt_djin* PD     = gt_genterp_djin(GT_DJIN_PATH);
+    const double          follow = gt_djin_real(PD, GT_PATH_FOLLOW, NULL, 0u);
+    const uint32_t        nslot  = _world->slot_hexes.count;
+    const uint32_t        nplan  = nslot + _world->trail_hexes.count;
+    int32_t*              plan_q     = (int32_t*)malloc(sizeof(int32_t) *
+                                                        (nplan + 1u) * 3u);
+    double*               plan_h     = (double*)malloc(sizeof(double) *
+                                                       (nplan + 1u));
+    struct gt_hex_map     plan_index;
+    struct gt_hex_map     seen;
+    int32_t               status = GT_OK;
 
-    gt_vec_init(&candidates, (uint32_t)sizeof(struct gt_hex));
-
-    if (gt_hex_map_init(&seen, 4096u) != GT_OK)
+    if ( (plan_q == NULL) ||
+         (plan_h == NULL) ||
+         (gt_hex_map_init(&plan_index, nplan * 2u + 64u) != GT_OK) )
     {
+        free(plan_q);
+        free(plan_h);
         gt_internal_terrain_free(&t);
 
         return gt_internal_world_fail(_world, GT_ERR_MEMORY,
                                       "out of memory shaping the terrain");
     }
 
-    int32_t status = GT_OK;
+    int32_t* plan_r     = plan_q + (nplan + 1u);
+    int32_t* plan_owner = plan_r + (nplan + 1u);
+    uint32_t planned    = 0u;
 
     for (uint32_t p = 0u; (p < np) && (status == GT_OK); ++p)
     {
-        const double  along  = (summit - (t.px[p] * ux + t.pz[p] * uz)) /
-                               GT_MATH_SQRT3;
-        const int32_t extra  = (along < depth_step * 1.3)
-                                   ? (int32_t)t.summit_reach : 0;
-        const int32_t radius = places[p].radius + 10 + extra;
-        const uint32_t count = gt_hex_cluster_size(radius);
-
-        free(ring);
-        ring = (struct gt_hex*)malloc(sizeof(struct gt_hex) * count);
-
-        if (ring == NULL)
+        for (int32_t k = 0; k < places[p].slot_count; ++k)
         {
-            status = GT_ERR_MEMORY;
-            break;
-        }
+            const int32_t* h = (const int32_t*)gt_vec_at(
+                                   &_world->slot_hexes,
+                                   (uint32_t)(places[p].first_slot + k));
 
-        gt_hex_spiral(places[p].q, places[p].r, radius, ring, count);
-
-        for (uint32_t c = 0u; c < count; ++c)
-        {
-            if (gt_hex_map_get(&seen, ring[c].q, ring[c].r) >= 0)
+            if (gt_hex_map_get(&plan_index, h[0], h[1]) >= 0)
             {
                 continue;
             }
 
-            struct gt_hex* slot = (struct gt_hex*)gt_vec_push(&candidates);
+            plan_q[planned]     = h[0];
+            plan_r[planned]     = h[1];
+            plan_owner[planned] = (int32_t)p;
+            plan_h[planned]     = t.ph[p];
 
-            if ( (slot == NULL) ||
-                 (gt_hex_map_put(&seen, ring[c].q, ring[c].r,
-                                 (int32_t)candidates.count - 1) != GT_OK) )
+            if (gt_hex_map_put(&plan_index, h[0], h[1], (int32_t)planned) !=
+                GT_OK)
             {
                 status = GT_ERR_MEMORY;
                 break;
             }
 
-            *slot = ring[c];
-        }
-
-        if (candidates.count > limit)
-        {
-            status = GT_ERR_CAPACITY;
+            ++planned;
         }
     }
 
-    free(ring);
+    for (uint32_t k = 0u; (k < _world->trails.count) && (status == GT_OK);
+         ++k)
+    {
+        const struct gt_trail* tr   = (const struct gt_trail*)gt_vec_at(
+                                          &_world->trails, k);
+        const double           from = (tr->from >= 0) ? t.ph[tr->from] : 1.0;
+        const double           to   = (tr->to >= 0) ? t.ph[tr->to] : from;
+
+        for (int32_t i = 0; i < tr->hex_count; ++i)
+        {
+            const int32_t* h = (const int32_t*)gt_vec_at(
+                                   &_world->trail_hexes,
+                                   (uint32_t)(tr->first_hex + i));
+
+            // a hex two trails share is the first one's
+            if (gt_hex_map_get(&plan_index, h[0], h[1]) >= 0)
+            {
+                continue;
+            }
+
+            double x = 0.0;
+            double z = 0.0;
+
+            gt_hex_to_world(h[0], h[1], &x, &z);
+
+            const struct gt_internal_fields fl = gt_internal_fields_at(&t, x,
+                                                                       z);
+            const double even   = gt_math_lerp(from, to,
+                                               (double)(i + 1) /
+                                               (double)(tr->hex_count + 1));
+            const double lay    = gt_math_clamp(
+                                      gt_internal_raw_height(&t, x, z, &fl),
+                                      even - 2.5, even + 2.5);
+
+            plan_q[planned]     = h[0];
+            plan_r[planned]     = h[1];
+            plan_owner[planned] = ( (tr->to >= 0) &&
+                                    (2 * i >= tr->hex_count) ) ? tr->to
+                                                               : tr->from;
+            plan_owner[planned] = (plan_owner[planned] >= 0)
+                                      ? plan_owner[planned] : 0;
+            plan_h[planned]     = gt_math_max(0.25,
+                                      gt_math_quantize(
+                                          gt_math_lerp(even, lay, follow),
+                                          t.step));
+
+            if (gt_hex_map_put(&plan_index, h[0], h[1], (int32_t)planned) !=
+                GT_OK)
+            {
+                status = GT_ERR_MEMORY;
+                break;
+            }
+
+            ++planned;
+        }
+    }
+
+    /*
+      candidates: every hex within reach of the plan, breadth first, so each
+      knows its nearest planned hex and how far it is; the plan near the
+      summit reaches farther, for the range beyond it
+    */
+    struct gt_vec candidates;   // int32_t q, r, distance, nearest plan hex
+    struct gt_vec queue;        // the same, as the search goes
+
+    gt_vec_init(&candidates, (uint32_t)(4u * sizeof(int32_t)));
+    gt_vec_init(&queue, (uint32_t)(4u * sizeof(int32_t)));
+
+    if ( (status == GT_OK) &&
+         (gt_hex_map_init(&seen, 4096u) != GT_OK) )
+    {
+        status = GT_ERR_MEMORY;
+    }
+
+    for (int32_t pass = 0; (pass < 2) && (status == GT_OK); ++pass)
+    {
+        const int32_t     reach = 10 + ((pass == 1) ? (int32_t)t.summit_reach
+                                                    : 0);
+        struct gt_hex_map local;
+
+        if ( (pass == 1) &&
+             (t.summit_reach <= 0.0) )
+        {
+            break;
+        }
+
+        if (gt_hex_map_init(&local, 4096u) != GT_OK)
+        {
+            status = GT_ERR_MEMORY;
+            break;
+        }
+
+        gt_vec_clear(&queue);
+
+        for (uint32_t i = 0u; (i < planned) && (status == GT_OK); ++i)
+        {
+            double x = 0.0;
+            double z = 0.0;
+
+            gt_hex_to_world(plan_q[i], plan_r[i], &x, &z);
+
+            if ( (pass == 1) &&
+                 ((summit - (x * ux + z * uz)) / GT_MATH_SQRT3 >=
+                  depth_step * 1.3) )
+            {
+                continue;
+            }
+
+            int32_t* e = (int32_t*)gt_vec_push(&queue);
+
+            if ( (e == NULL) ||
+                 (gt_hex_map_put(&local, plan_q[i], plan_r[i], 1) != GT_OK) )
+            {
+                status = GT_ERR_MEMORY;
+                break;
+            }
+
+            e[0] = plan_q[i];
+            e[1] = plan_r[i];
+            e[2] = 0;
+            e[3] = (int32_t)i;
+        }
+
+        for (uint32_t head = 0u; (head < queue.count) && (status == GT_OK);
+             ++head)
+        {
+            int32_t at[4];
+
+            memcpy(at, gt_vec_at(&queue, head), sizeof(at));
+
+            if (gt_hex_map_get(&seen, at[0], at[1]) < 0)
+            {
+                int32_t* c = (int32_t*)gt_vec_push(&candidates);
+
+                if ( (c == NULL) ||
+                     (gt_hex_map_put(&seen, at[0], at[1],
+                                     (int32_t)candidates.count - 1) !=
+                      GT_OK) )
+                {
+                    status = GT_ERR_MEMORY;
+                    break;
+                }
+
+                memcpy(c, at, sizeof(at));
+
+                if (candidates.count > limit)
+                {
+                    status = GT_ERR_CAPACITY;
+                    break;
+                }
+            }
+
+            if (at[2] >= reach)
+            {
+                continue;
+            }
+
+            for (int32_t k = 0; k < 6; ++k)
+            {
+                const int32_t nq = at[0] + GT_HEX_DIRECTIONS[k][0];
+                const int32_t nr = at[1] + GT_HEX_DIRECTIONS[k][1];
+
+                if (gt_hex_map_get(&local, nq, nr) >= 0)
+                {
+                    continue;
+                }
+
+                int32_t* e = (int32_t*)gt_vec_push(&queue);
+
+                if ( (e == NULL) ||
+                     (gt_hex_map_put(&local, nq, nr, 1) != GT_OK) )
+                {
+                    status = GT_ERR_MEMORY;
+                    break;
+                }
+
+                e[0] = nq;
+                e[1] = nr;
+                e[2] = at[2] + 1;
+                e[3] = at[3];
+            }
+        }
+
+        gt_hex_map_free(&local);
+    }
+
+    gt_vec_free(&queue);
     gt_hex_map_free(&seen);
 
     if (status != GT_OK)
     {
         gt_vec_free(&candidates);
+        gt_hex_map_free(&plan_index);
+        free(plan_q);
+        free(plan_h);
         gt_internal_terrain_free(&t);
 
         return gt_internal_world_fail(
@@ -647,28 +838,23 @@ gt_internal_terrain(struct gt_world* _world,
     // every candidate becomes a cell, or open sea a view draws as ocean
     for (uint32_t i = 0u; i < candidates.count; ++i)
     {
-        const struct gt_hex* h = (const struct gt_hex*)gt_vec_at(&candidates,
-                                                                 i);
-        double               x = 0.0;
-        double               z = 0.0;
+        const int32_t* h = (const int32_t*)gt_vec_at(&candidates, i);
 
-        gt_hex_to_world(h->q, h->r, &x, &z);
-
-        // the nearest footprint, by its edge
-        int32_t best      = 0;
-        int32_t best_edge = 0x7fffffff;
-
-        for (uint32_t p = 0u; p < np; ++p)
+        if (gt_hex_map_get(&_world->index, h[0], h[1]) >= 0)
         {
-            const int32_t e = gt_hex_distance(h->q, h->r, places[p].q,
-                                              places[p].r) - places[p].radius;
-
-            if (e < best_edge)
-            {
-                best_edge = e;
-                best      = (int32_t)p;
-            }
+            continue;
         }
+
+        double x = 0.0;
+        double z = 0.0;
+
+        gt_hex_to_world(h[0], h[1], &x, &z);
+
+        // the nearest planned hex, and its place
+        const int32_t near      = h[3];
+        const int32_t best      = plan_owner[near];
+        const int32_t best_edge = h[2];
+        const double  target    = plan_h[near];
 
         const double beyond = gt_math_max(0.0, ((x * ux + z * uz) - summit) /
                                                GT_MATH_SQRT3);
@@ -679,8 +865,8 @@ gt_internal_terrain(struct gt_world* _world,
                                            x * t.coast_frequency + 11.3,
                                            z * t.coast_frequency - 4.7, 3,
                                            2.03, 0.5) * t.coast_warp;
-        const int32_t cell_instance = gt_world_cell_instance(_world, h->q,
-                                                             h->r, 0);
+        const int32_t cell_instance = gt_world_cell_instance(_world, h[0],
+                                                             h[1], 0);
         int32_t      land   = (t.water_kind != 0)  ||
                               (best_edge <= 1)     ||
                               (coast < margin);
@@ -726,11 +912,11 @@ gt_internal_terrain(struct gt_world* _world,
 
             if (best_edge <= 0)
             {
-                height = t.ph[best];
+                height = target;
             }
             else if ((double)best_edge <= t.plateau_blend)
             {
-                height = gt_math_lerp(t.ph[best], height,
+                height = gt_math_lerp(target, height,
                                       gt_math_smoothstep(0.0, t.plateau_blend,
                                                          (double)best_edge));
             }
@@ -759,7 +945,7 @@ gt_internal_terrain(struct gt_world* _world,
                                                x * t.warp_frequency + 43.0,
                                                z * t.warp_frequency,
                                                3, 2.03, 0.5) * t.warp;
-            double       near = 1e300;
+            double       nearest = 1e300;
 
             for (uint32_t p = 0u; p < np; ++p)
             {
@@ -769,10 +955,10 @@ gt_internal_terrain(struct gt_world* _world,
                                   GT_MATH_SQRT3 -
                                   (double)places[p].radius * 0.8;
 
-                if (d < near)
+                if (d < nearest)
                 {
-                    near   = d;
-                    region = (int32_t)p;
+                    nearest = d;
+                    region  = (int32_t)p;
                 }
             }
         }
@@ -803,18 +989,21 @@ gt_internal_terrain(struct gt_world* _world,
         struct gt_cell* c = (struct gt_cell*)gt_vec_push(&_world->cells);
 
         if ( (c == NULL) ||
-             (gt_hex_map_put(&_world->index, h->q, h->r,
+             (gt_hex_map_put(&_world->index, h[0], h[1],
                              (int32_t)_world->cells.count - 1) != GT_OK) )
         {
             gt_vec_free(&candidates);
+            gt_hex_map_free(&plan_index);
+            free(plan_q);
+            free(plan_h);
             gt_internal_terrain_free(&t);
 
             return gt_internal_world_fail(_world, GT_ERR_MEMORY,
                                           "out of memory shaping the terrain");
         }
 
-        c->q          = h->q;
-        c->r          = h->r;
+        c->q          = h[0];
+        c->r          = h[1];
         c->x          = (float)x;
         c->z          = (float)z;
         c->height     = (float)height;
@@ -834,34 +1023,35 @@ gt_internal_terrain(struct gt_world* _world,
     struct gt_cell* cells = (struct gt_cell*)_world->cells.data;
     const uint32_t  nc    = _world->cells.count;
 
-    // footprints: a place's cells, center first, one per child
+    // footprints: a place's cells, by slot, as the layout planned them
+    for (uint32_t i = 0u; i < nslot; ++i)
+    {
+        const int32_t* h    = (const int32_t*)gt_vec_at(&_world->slot_hexes,
+                                                        i);
+        const int32_t  cell = gt_hex_map_get(&_world->index, h[0], h[1]);
+        int32_t*       slot = (int32_t*)gt_vec_push(&_world->slots);
+
+        if (slot == NULL)
+        {
+            gt_hex_map_free(&plan_index);
+            free(plan_q);
+            free(plan_h);
+            gt_internal_terrain_free(&t);
+
+            return gt_internal_world_fail(_world, GT_ERR_MEMORY,
+                                          "out of memory placing "
+                                          "footprints");
+        }
+
+        *slot = cell;
+    }
+
     for (uint32_t p = 0u; p < np; ++p)
     {
-        const uint32_t count = gt_hex_cluster_size(places[p].radius);
-        struct gt_hex  cluster[1801];
-        const uint32_t made  = gt_hex_spiral(places[p].q, places[p].r,
-                                             places[p].radius, cluster,
-                                             (count < 1801u) ? count : 1801u);
-
-        places[p].first_slot = (int32_t)_world->slots.count;
-        places[p].slot_count = (int32_t)((made < 1801u) ? made : 1801u);
-
         for (int32_t k = 0; k < places[p].slot_count; ++k)
         {
-            const int32_t cell = gt_hex_map_get(&_world->index, cluster[k].q,
-                                                cluster[k].r);
-            int32_t*      slot = (int32_t*)gt_vec_push(&_world->slots);
-
-            if (slot == NULL)
-            {
-                gt_internal_terrain_free(&t);
-
-                return gt_internal_world_fail(_world, GT_ERR_MEMORY,
-                                              "out of memory placing "
-                                              "footprints");
-            }
-
-            *slot = cell;
+            const int32_t cell = ((const int32_t*)_world->slots.data)
+                                     [places[p].first_slot + k];
 
             if (cell >= 0)
             {
@@ -873,28 +1063,119 @@ gt_internal_terrain(struct gt_world* _world,
         }
     }
 
-    // lakes: low land, away from footprints, holds water
+    // trails: their hexes
+    for (uint32_t k = 0u; k < _world->trails.count; ++k)
+    {
+        const struct gt_trail* tr = (const struct gt_trail*)gt_vec_at(
+                                        &_world->trails, k);
+
+        for (int32_t i = 0; i < tr->hex_count; ++i)
+        {
+            const int32_t* h    = (const int32_t*)gt_vec_at(
+                                      &_world->trail_hexes,
+                                      (uint32_t)(tr->first_hex + i));
+            const int32_t  cell = gt_hex_map_get(&_world->index, h[0], h[1]);
+
+            if ( (cell < 0) ||
+                 (cells[cell].flags & GT_CELL_PLAZA) )
+            {
+                continue;
+            }
+
+            cells[cell].flags |= GT_CELL_TRAIL;
+        }
+    }
+
+    // a junction: a trail's hex with three ways or more out of it
+    for (uint32_t i = 0u; i < nc; ++i)
+    {
+        int32_t ways = 0;
+
+        if (!(cells[i].flags & GT_CELL_TRAIL))
+        {
+            continue;
+        }
+
+        for (int k = 0; k < 6; ++k)
+        {
+            const int32_t j = gt_hex_map_get(&_world->index,
+                                             cells[i].q +
+                                             GT_HEX_DIRECTIONS[k][0],
+                                             cells[i].r +
+                                             GT_HEX_DIRECTIONS[k][1]);
+
+            ways += ( (j >= 0) &&
+                      (cells[j].flags & GT_CELL_TRAIL) ) ? 1 : 0;
+        }
+
+        if (ways >= 3)
+        {
+            cells[i].flags |= GT_CELL_JUNCTION;
+        }
+    }
+
+    gt_hex_map_free(&plan_index);
+    free(plan_q);
+    free(plan_h);
+
+    // every cell's water level and feature, before the features
+    for (uint32_t i = 0u; i < nc; ++i)
+    {
+        float*   level   = (float*)gt_vec_push(&_world->levels);
+        int32_t* feature = (int32_t*)gt_vec_push(&_world->cell_features);
+
+        if ( (level == NULL) ||
+             (feature == NULL) )
+        {
+            gt_internal_terrain_free(&t);
+
+            return gt_internal_world_fail(_world, GT_ERR_MEMORY,
+                                          "out of memory shaping the terrain");
+        }
+
+        *level   = (cells[i].flags & GT_CELL_WATER) ? 0.0f : cells[i].height;
+        *feature = -1;
+    }
+
+    // the wilds' landforms
+    if (_stages & GT_STAGE_FEATURE_BIT)
+    {
+        const int32_t fs = gt_internal_features(_world, _seed, t.step);
+
+        if (fs != GT_OK)
+        {
+            gt_internal_terrain_free(&t);
+
+            return fs;
+        }
+    }
+
+    float* levels = (float*)_world->levels.data;
+
+    // lakes: low land, away from footprints and trails, holds water
     if (t.water_kind == 2)
     {
         for (uint32_t i = 0u; i < nc; ++i)
         {
-            if ( (!(cells[i].flags & (GT_CELL_WATER | GT_CELL_PLAZA))) &&
+            if ( (!(cells[i].flags & (GT_CELL_WATER | GT_CELL_PLAZA |
+                                      GT_CELL_TRAIL | GT_CELL_LAVA))) &&
                  ((double)cells[i].height < t.lake) )
             {
-                cells[i].flags  |= GT_CELL_WATER;
-                cells[i].height  = (float)t.lake;
+                cells[i].flags |= GT_CELL_WATER | GT_CELL_LAKE;
+                levels[i]       = (float)t.lake;
             }
         }
     }
 
-    // steepness, sand, snow, cliff and color
+    // steepness, sand, snow, cliff and color; water stands at its level
     for (uint32_t i = 0u; i < nc; ++i)
     {
         struct gt_cell* c          = &cells[i];
         double          steep      = 0.0;
         int             near_water = 0;
         const double    top        = (c->flags & GT_CELL_WATER)
-                                         ? 0.0 : (double)c->height;
+                                         ? (double)levels[i]
+                                         : (double)c->height;
 
         for (int k = 0; k < 6; ++k)
         {
@@ -902,11 +1183,17 @@ gt_internal_terrain(struct gt_world* _world,
                                              c->q + GT_HEX_DIRECTIONS[k][0],
                                              c->r + GT_HEX_DIRECTIONS[k][1]);
 
-            if ( (j < 0) ||
-                 (cells[j].flags & GT_CELL_WATER) )
+            if (j < 0)
             {
                 near_water = 1;
                 steep      = gt_math_max(steep, top);
+                continue;
+            }
+
+            if (cells[j].flags & GT_CELL_WATER)
+            {
+                near_water = 1;
+                steep      = gt_math_max(steep, top - (double)levels[j]);
                 continue;
             }
 
@@ -933,7 +1220,31 @@ gt_internal_terrain(struct gt_world* _world,
             continue;
         }
 
-        if (!(c->flags & GT_CELL_PLAZA))
+        if (c->flags & GT_CELL_LAVA)
+        {
+            const double lava[3] = { 1.0, 0.36, 0.1 };
+
+            c->color = gt_internal_pack(lava);
+            continue;
+        }
+
+        if (c->flags & GT_CELL_ICE)
+        {
+            const double ice[3] = { 0.86, 0.93, 0.97 };
+
+            gt_internal_mix(col, col, ice, 0.88);
+            c->color = gt_internal_pack(col);
+            continue;
+        }
+
+        if (c->flags & GT_CELL_MARSH)
+        {
+            const double marsh[3] = { 0.36, 0.47, 0.30 };
+
+            gt_internal_mix(col, col, marsh, 0.55);
+        }
+
+        if (!(c->flags & (GT_CELL_PLAZA | GT_CELL_MARSH)))
         {
             const double line = gt_djin_named_real(B, GT_BIOME_SNOW_LINE,
                                                    (uint32_t)b) + t.snow +
@@ -947,7 +1258,8 @@ gt_internal_terrain(struct gt_world* _world,
                 c->flags |= GT_CELL_SNOW;
             }
             else if ( near_water &&
-                      ((double)c->height <= t.beach) )
+                      ((double)c->height <= t.beach) &&
+                      !(c->flags & GT_CELL_TRAIL) )
             {
                 c->flags |= GT_CELL_SAND;
             }

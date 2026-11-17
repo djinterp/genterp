@@ -18,8 +18,12 @@
 *              land
 *     cosmos   the land wrapped onto worlds in space: a planet and its moons,
 *              a star system, or many; their orbits, facets and landings
-*   and the djins `world` (seed, stages, size) and `graph` (how a template
-* maps to a graph).
+*     feature  the wilds' landforms: valleys, ridges, canyons, mesas, buttes,
+*              plateaus, hills, peaks, volcanoes, craters, dunes, lakes,
+*              ponds, marshes, islands, glaciers and rivers
+*   and the djins `world` (seed, stages, size), `graph` (how a template
+* maps to a graph) and `path` (how linear the course is: trails where every
+* hex borders the next, side paths, cross paths, and a site's own hexes).
 *
 *   ONE WORLD. Djins are a program's, so a program generates one world at a
 * time from one set of settings: gt_world_attach makes a world the one that
@@ -29,7 +33,7 @@
 * path:      /inc/genterp/c/world/world.h
 * link(s):   TBA
 * author(s): Samuel 'teer' Neal-Blim                         created: 2026.11.10
-*                                                            revised: 2026.11.11
+*                                                            revised: 2026.11.12
 *******************************************************************************/
 
 #ifndef GENTERP_C_WORLD_H
@@ -52,6 +56,8 @@ TABLE OF CONTENTS
     5.  gt_area
     6.  gt_route
     7.  The cosmos: gt_body, gt_facet, gt_landing, gt_lane, gt_asteroid
+    8.  Trails: gt_trail
+    9.  Features: gt_feature
 3.  THE WORLD
     ---------
     1.  gt_world
@@ -102,7 +108,9 @@ enum gt_djin_id
     GT_DJIN_DECOR   = 7,
     GT_DJIN_ROUTE   = 8,
     GT_DJIN_COSMOS  = 9,
-    GT_DJINS        = 10
+    GT_DJIN_PATH    = 10,
+    GT_DJIN_FEATURE = 11,
+    GT_DJINS        = 12
 };
 
 // 1.2    Rows
@@ -160,7 +168,8 @@ enum gt_biome_row
     GT_BIOME_GROUND, GT_BIOME_GROUND_ALT, GT_BIOME_GROUND_LIGHT,
     GT_BIOME_CLIFF, GT_BIOME_ROUGHNESS, GT_BIOME_RIDGE, GT_BIOME_SNOW_LINE,
     GT_BIOME_TREE, GT_BIOME_PINE, GT_BIOME_BUSH, GT_BIOME_FLOWER,
-    GT_BIOME_ROCK, GT_BIOME_CACTUS, GT_BIOME_ROWS
+    GT_BIOME_ROCK, GT_BIOME_CACTUS, GT_BIOME_REED, GT_BIOME_FEATURES,
+    GT_BIOME_ROWS
 };
 
 enum gt_road_row
@@ -209,6 +218,59 @@ enum gt_cosmos_row
     GT_COSMOS_ROWS
 };
 
+enum gt_path_row
+{
+    // the trail
+    GT_PATH_SEED, GT_PATH_LINEARITY, GT_PATH_BRANCH, GT_PATH_GAP,
+    GT_PATH_WINDING, GT_PATH_DRIFT, GT_PATH_FOLLOW, GT_PATH_CLEARANCE,
+    // side paths
+    GT_PATH_SIDE, GT_PATH_FORK, GT_PATH_SIDE_REACH,
+    // cross paths, loops and spurs
+    GT_PATH_CROSS, GT_PATH_CROSSING, GT_PATH_SHORTCUTS, GT_PATH_SPURS,
+    GT_PATH_SPUR_LENGTH,
+    // a site's own hexes
+    GT_PATH_FOOTPRINT,
+    GT_PATH_ROWS
+};
+
+enum gt_feature_row
+{
+    // the wilds
+    GT_FEATURE_SEED, GT_FEATURE_DENSITY, GT_FEATURE_SCALE,
+    GT_FEATURE_CLEARANCE, GT_FEATURE_PLACE,
+    // lines
+    GT_FEATURE_VALLEYS, GT_FEATURE_VALLEY_WIDTH, GT_FEATURE_VALLEY_DEPTH,
+    GT_FEATURE_VALLEY_LENGTH,
+    GT_FEATURE_RIDGES, GT_FEATURE_RIDGE_WIDTH, GT_FEATURE_RIDGE_HEIGHT,
+    GT_FEATURE_RIDGE_LENGTH, GT_FEATURE_RIDGE_BORDERS,
+    GT_FEATURE_CANYONS, GT_FEATURE_CANYON_WIDTH, GT_FEATURE_CANYON_DEPTH,
+    GT_FEATURE_CANYON_LENGTH,
+    // raised ground
+    GT_FEATURE_MESAS, GT_FEATURE_MESA_RADIUS, GT_FEATURE_MESA_HEIGHT,
+    GT_FEATURE_BUTTES, GT_FEATURE_BUTTE_RADIUS, GT_FEATURE_BUTTE_HEIGHT,
+    GT_FEATURE_PLATEAUS, GT_FEATURE_PLATEAU_RADIUS,
+    GT_FEATURE_PLATEAU_HEIGHT,
+    GT_FEATURE_HILLS, GT_FEATURE_HILL_RADIUS, GT_FEATURE_HILL_HEIGHT,
+    GT_FEATURE_PEAKS, GT_FEATURE_PEAK_RADIUS, GT_FEATURE_PEAK_HEIGHT,
+    GT_FEATURE_VOLCANOES, GT_FEATURE_VOLCANO_RADIUS,
+    GT_FEATURE_VOLCANO_HEIGHT, GT_FEATURE_LAVA,
+    GT_FEATURE_DUNES, GT_FEATURE_DUNE_RADIUS, GT_FEATURE_DUNE_HEIGHT,
+    GT_FEATURE_DUNE_SPACING,
+    // hollows
+    GT_FEATURE_CRATERS, GT_FEATURE_CRATER_RADIUS, GT_FEATURE_CRATER_DEPTH,
+    GT_FEATURE_CRATER_LAKES,
+    // water and ice
+    GT_FEATURE_LAKES, GT_FEATURE_LAKE_RADIUS, GT_FEATURE_LAKE_DEPTH,
+    GT_FEATURE_PONDS, GT_FEATURE_POND_RADIUS, GT_FEATURE_POND_DEPTH,
+    GT_FEATURE_MARSHES, GT_FEATURE_MARSH_RADIUS, GT_FEATURE_MARSH_WET,
+    GT_FEATURE_ISLANDS, GT_FEATURE_ISLAND_RADIUS,
+    GT_FEATURE_GLACIERS, GT_FEATURE_GLACIER_WIDTH,
+    GT_FEATURE_GLACIER_LENGTH, GT_FEATURE_MELT,
+    GT_FEATURE_RIVERS, GT_FEATURE_RIVER_LENGTH, GT_FEATURE_RIVER_DEPTH,
+    GT_FEATURE_MEANDER, GT_FEATURE_FALLS, GT_FEATURE_RIVER_LAKES,
+    GT_FEATURE_ROWS
+};
+
 // 1.2.1
 // gt_biome
 //   enum: the biomes, in the biome table's scope order.
@@ -220,7 +282,7 @@ enum gt_biome
 };
 
 // 1.2.2
-// GT_STAGE_LAYOUT_BIT .. GT_STAGE_COSMOS_BIT
+// GT_STAGE_LAYOUT_BIT .. GT_STAGE_FEATURE_BIT
 //   constant: world.stages' bits.
 #define GT_STAGE_LAYOUT_BIT  1
 #define GT_STAGE_TERRAIN_BIT 2
@@ -230,12 +292,49 @@ enum gt_biome
 #define GT_STAGE_DECOR_BIT   32
 #define GT_STAGE_ROUTE_BIT   64
 #define GT_STAGE_COSMOS_BIT  128
+#define GT_STAGE_FEATURE_BIT 256
+
+// 1.2.3
+// gt_layout_kind
+//   enum: layout.kind's values.
+enum gt_layout_kind
+{
+    GT_LAYOUT_LAYERED, GT_LAYOUT_RADIAL, GT_LAYOUT_SPIRAL, GT_LAYOUT_GRID,
+    GT_LAYOUT_FORCE,   // ruled, not built
+    GT_LAYOUT_TRAIL,   // every place on a trail of hexes, each beside the next
+    GT_LAYOUT_KIND_COUNT
+};
+
+// 1.2.4
+// gt_footprint
+//   enum: path.footprint's values: how a site's own hexes lie.
+enum gt_footprint
+{
+    GT_FOOTPRINT_CLUSTER,  // a hexagon, child k in spiral slot k
+    GT_FOOTPRINT_COIL,     // the same hexagon wound as one chain
+    GT_FOOTPRINT_TRAIL,    // a winding chain, each hex beside the next
+    GT_FOOTPRINT_LINE,     // a straight chain
+    GT_FOOTPRINT_BRANCH,   // each hex beside the one it needs: forks, crosses
+    GT_FOOTPRINTS
+};
+
+// 1.2.5
+// gt_feature_kind
+//   enum: what a feature is (GT_FK_: a feature's kind, apart from the
+// feature djin's rows). A host names them by gt_feature_kind_name.
+enum gt_feature_kind
+{
+    GT_FK_VALLEY, GT_FK_RIDGE, GT_FK_CANYON, GT_FK_MESA, GT_FK_BUTTE,
+    GT_FK_PLATEAU, GT_FK_HILL, GT_FK_PEAK, GT_FK_VOLCANO, GT_FK_DUNES,
+    GT_FK_CRATER, GT_FK_LAKE, GT_FK_POND, GT_FK_MARSH, GT_FK_ISLAND,
+    GT_FK_GLACIER, GT_FK_RIVER, GT_FK_KINDS
+};
 
 // 1.3    Registering
 //------------------------------------------------------------------------------
 
 /**
- * @brief Registers genterp's ten djins in a registry.
+ * @brief Registers genterp's twelve djins in a registry.
  *
  * @param[in,out] _registry  the registry; its room for djins
  *                           (D_CFG_OPTION_ENV_REGISTRY_DJINS) must hold them
@@ -253,6 +352,8 @@ struct gt_djin*        gt_genterp_djin(int32_t _id);
 const char*            gt_biome_name(int32_t _biome);
 // whether a biome is built
 int32_t                gt_biome_built(int32_t _biome);
+// a feature kind's name ("lake"), or null
+const char*            gt_feature_kind_name(int32_t _kind);
 
 
 //==============================================================================
@@ -273,6 +374,16 @@ int32_t                gt_biome_built(int32_t _biome);
 #define GT_CELL_PLAZA   32u
 #define GT_CELL_GATE    64u
 #define GT_CELL_EDITED  128u
+#define GT_CELL_TRAIL     256u    // a trail's hex: the way between places
+#define GT_CELL_JUNCTION  512u    // where trails meet or cross
+#define GT_CELL_BRIDGE    1024u   // a way over running water: its height is
+                                  // the deck's, its level the water's
+#define GT_CELL_RIVER     2048u   // running water
+#define GT_CELL_LAKE      4096u   // standing water above the sea
+#define GT_CELL_FALLS     8192u   // a river drops from it: a waterfall
+#define GT_CELL_ICE       16384u  // a glacier
+#define GT_CELL_MARSH     32768u  // wet ground
+#define GT_CELL_LAVA      65536u  // a volcano's fire; its level the lava's
 
 // 2.1.2
 // gt_cell
@@ -283,7 +394,8 @@ struct gt_cell
     int32_t  r;
     float    x;           // its center
     float    z;
-    float    height;      // its top; a sea cell's is its floor's, below 0
+    float    height;      // its top; a water cell's is its floor's (the
+                          // sea's below 0); a bridge's is its deck's
     float    steep;       // the most it stands above a neighbour
     float    mastery;     // the mastery field: 0 at the start, 1 the summit
     float    difficulty;  // the difficulty field
@@ -347,7 +459,7 @@ struct gt_road
 enum gt_prop_type
 {
     GT_PROP_TREE, GT_PROP_PINE, GT_PROP_BUSH, GT_PROP_FLOWER, GT_PROP_ROCK,
-    GT_PROP_CACTUS, GT_PROP_TYPES
+    GT_PROP_CACTUS, GT_PROP_REED, GT_PROP_TYPES
 };
 
 // 2.4.2
@@ -478,6 +590,9 @@ enum gt_tessellation
 #define GT_FACET_CRATER  4096u
 #define GT_FACET_SITE    8192u   // a place stands on it
 #define GT_FACET_TILE    16384u  // a place's footprint slot is it
+#define GT_FACET_TRAIL   32768u  // its cell is a trail's
+#define GT_FACET_POOL    65536u  // water above the sea: a lake, a river;
+                                 // its height is the water's
 
 // 2.7.7
 // gt_body
@@ -588,6 +703,73 @@ struct gt_asteroid
     uint32_t color;
 };
 
+// 2.8    Trails
+//------------------------------------------------------------------------------
+//   The layout's plan of the ways between places, made before there is any
+// land: layout.kind=trail lays every place on trails of hexes, each beside
+// the next; the terrain stage then raises them, and the road stage lays an
+// edge's road along its trail.
+
+// 2.8.1
+// gt_trail_kind
+//   enum: the part a trail plays.
+enum gt_trail_kind
+{
+    GT_TRAIL_TRUNK,     // the main way, in course order
+    GT_TRAIL_SIDE,      // a side path: off the main way to a place
+    GT_TRAIL_CROSS,     // an edge the trail does not follow, laid on its own
+    GT_TRAIL_SHORTCUT,  // a loop: joins two near places the course does not
+    GT_TRAIL_SPUR,      // a dead end, to a lookout
+    GT_TRAIL_THROUGH,   // an edge between two places one of which is on the
+                        // other's way: it follows the way laid, through the
+                        // places between
+    GT_TRAIL_KINDS
+};
+
+// 2.8.2
+// gt_trail
+//   struct: one trail: the hexes between two footprints, in order from the
+// one it leaves. Two footprints that touch have a trail of no hexes.
+struct gt_trail
+{
+    int32_t from;       // place
+    int32_t to;         // place; -1 for a spur
+    int32_t edge;       // the graph edge it serves, or -1
+    int32_t kind;       // enum gt_trail_kind
+    int32_t first_hex;  // into trail_hexes: q, r each
+    int32_t hex_count;
+    int32_t from_q;     // the footprint's hex it leaves
+    int32_t from_r;
+    int32_t to_q;       // the footprint's hex it reaches (a spur's last)
+    int32_t to_r;
+};
+
+// 2.9    Features
+//------------------------------------------------------------------------------
+//   The wilds' landforms, made by the feature stage within the terrain: it
+// shapes ground the course does not stand on. A cell's water stands at its
+// level (levels: one a cell), and cell_features names the feature it is part
+// of.
+
+// 2.9.1
+// gt_feature
+//   struct: one feature: 12 fields of 4 bytes.
+struct gt_feature
+{
+    int32_t  kind;        // enum gt_feature_kind: GT_FK_*
+    int32_t  cell;        // its center; a line's start; a river's source
+    int32_t  end;         // a line's end, a river's mouth; else its center
+    int32_t  area;        // the area it lies in, or -1
+    int32_t  first_cell;  // into feature_cells
+    int32_t  cell_count;
+    float    x;           // where its label goes
+    float    y;
+    float    z;
+    float    size;        // its radius, or its length, in cells
+    float    level;       // a water body's surface; else its highest
+    uint32_t name;        // the seed its name is made from
+};
+
 
 //==============================================================================
 // 3.  THE WORLD
@@ -633,6 +815,15 @@ struct gt_world
     struct gt_vec      lanes;          // struct gt_lane
     struct gt_vec      lane_points;    // float x, y, z, height
     struct gt_vec      asteroids;      // struct gt_asteroid
+    struct gt_vec      slot_hexes;     // int32_t q, r: each footprint's hexes,
+                                       // by slot, as the layout planned them
+    struct gt_vec      trails;         // struct gt_trail
+    struct gt_vec      trail_hexes;    // int32_t q, r
+    struct gt_vec      levels;         // float: a cell's water surface; its
+                                       // height where it is dry
+    struct gt_vec      cell_features;  // int32_t: a cell's feature, or -1
+    struct gt_vec      features;       // struct gt_feature
+    struct gt_vec      feature_cells;  // int32_t: a feature's cells
     uint32_t           cosmos_seed;    // the cosmos's names are made from it
     int32_t            home;           // the body the course starts on, or -1
     struct gt_hex_map  index;          // cell coordinates -> cell
@@ -727,6 +918,12 @@ size_t      gt_world_body_name(const struct gt_world* _world,
                                int32_t                _body,
                                char*                  _out,
                                size_t                 _capacity);
+// a feature's name, made from its seed and kind ("Lake Ilo", "Varo Falls",
+// "Mount Teshu"); how long it is
+size_t      gt_world_feature_name(const struct gt_world* _world,
+                                  int32_t                _feature,
+                                  char*                  _out,
+                                  size_t                 _capacity);
 
 // 3.5    Describing
 //------------------------------------------------------------------------------

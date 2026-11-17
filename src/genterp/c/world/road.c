@@ -3,11 +3,13 @@
 *
 *   The road, decor and route stages.
 *
-*   ROADS follow the graph's edges between places. A road finds its way by
-* A* over the cells, paying for every unit it climbs, for water and for
-* crossing another place's footprint, and paying less on a road already
-* laid, so roads share their way where they can. Required edges are laid
-* first, so alternatives join them.
+*   ROADS follow the graph's edges between places. Where the layout planned
+* a trail between two places (layout.kind=trail), the road runs along it.
+* Otherwise a road finds its way by A* over the cells, paying for every
+* unit it climbs, for water and for crossing another place's footprint, and
+* paying less on a road already laid, so roads share their way where they
+* can. Required edges are laid first, so alternatives join them. A road
+* over a river or a lake crosses on a bridge.
 *   DECOR grows on open land: each biome's densities, scaled per instance,
 * with more rock where it is hard or steep and fewer trees up high.
 *   ROUTES are for views that draw no land: stations snapped to a coarse
@@ -17,7 +19,7 @@
 * path:      /src/genterp/c/world/road.c
 * link(s):   TBA
 * author(s): Samuel 'teer' Neal-Blim                         created: 2026.11.10
-*                                                            revised: 2026.11.10
+*                                                            revised: 2026.11.12
 *******************************************************************************/
 
 #include "./world_internal.h"  // the stages
@@ -206,6 +208,61 @@ gt_internal_hex_line(int32_t  _aq,
     return w;
 }
 
+// where a road runs over a cell: a bridge's deck over a river or a lake,
+// just above the sea, else the ground
+static double
+gt_internal_road_top(const struct gt_world* _world,
+                     const struct gt_cell*  _c,
+                     int32_t                _cell)
+{
+    const double level = (double)((const float*)_world->levels.data)[_cell];
+
+    if (_c->flags & (GT_CELL_RIVER | GT_CELL_LAKE | GT_CELL_BRIDGE))
+    {
+        return gt_math_max((double)_c->height, level + 0.35);
+    }
+
+    return (_c->flags & GT_CELL_WATER) ? 0.12 : (double)_c->height;
+}
+
+// the trail the layout planned between two places, or null; _reversed
+// when it runs from the second to the first
+static const struct gt_trail*
+gt_internal_planned(const struct gt_world* _world,
+                    int32_t                _from,
+                    int32_t                _to,
+                    int*                   _reversed)
+{
+    for (uint32_t t = 0u; t < _world->trails.count; ++t)
+    {
+        const struct gt_trail* tr = (const struct gt_trail*)gt_vec_at(
+                                        &_world->trails, t);
+
+        if (tr->kind == GT_TRAIL_SPUR)
+        {
+            continue;
+        }
+
+        if ( (tr->from == _from) &&
+             (tr->to == _to) )
+        {
+            *_reversed = 0;
+
+            return tr;
+        }
+
+        if ( (tr->from == _to) &&
+             (tr->to == _from) )
+        {
+            *_reversed = 1;
+
+            return tr;
+        }
+    }
+
+    return NULL;
+}
+
 int32_t
 gt_internal_roads(struct gt_world* _world)
 {
@@ -223,6 +280,13 @@ gt_internal_roads(struct gt_world* _world)
     const double          heuristic  = gt_djin_real(R, GT_ROAD_HEURISTIC,
                                                     NULL, 0u);
     const double          lift       = gt_djin_real(R, GT_ROAD_LIFT, NULL, 0u);
+    const int32_t         trail      = ((int32_t)gt_djin_int(
+                                           gt_genterp_djin(GT_DJIN_LAYOUT),
+                                           GT_LAYOUT_KIND, NULL, 0u) ==
+                                        GT_LAYOUT_TRAIL);
+    const int32_t         cross      = (int32_t)gt_djin_int(
+                                           gt_genterp_djin(GT_DJIN_PATH),
+                                           GT_PATH_CROSS, NULL, 0u);
     struct gt_cell*       cells      = (struct gt_cell*)_world->cells.data;
     const uint32_t        nc         = _world->cells.count;
     const struct gt_place* places    = (const struct gt_place*)
@@ -285,9 +349,60 @@ gt_internal_roads(struct gt_world* _world)
             continue;
         }
 
-        uint32_t length = 0u;
+        uint32_t               length   = 0u;
+        int                    reversed = 0;
+        const struct gt_trail* plan     = gt_internal_planned(_world,
+                                                              link->from,
+                                                              link->to,
+                                                              &reversed);
 
-        if (kind == 1)
+        if (plan != NULL)
+        {
+            // along the trail: its footprints' hexes at either end
+            const int32_t a_cell = gt_hex_map_get(
+                                       &_world->index,
+                                       reversed ? plan->to_q : plan->from_q,
+                                       reversed ? plan->to_r : plan->from_r);
+            const int32_t b_cell = gt_hex_map_get(
+                                       &_world->index,
+                                       reversed ? plan->from_q : plan->to_q,
+                                       reversed ? plan->from_r : plan->to_r);
+
+            if ( (a_cell < 0) ||
+                 (b_cell < 0) )
+            {
+                continue;
+            }
+
+            path[length++] = a_cell;
+
+            for (int32_t i = 0; i < plan->hex_count; ++i)
+            {
+                const int32_t  j = reversed ? plan->hex_count - 1 - i : i;
+                const int32_t* h = (const int32_t*)gt_vec_at(
+                                       &_world->trail_hexes,
+                                       (uint32_t)(plan->first_hex + j));
+                const int32_t  c = gt_hex_map_get(&_world->index, h[0], h[1]);
+
+                if ( (c >= 0) &&
+                     (length < nc) )
+                {
+                    path[length++] = c;
+                }
+            }
+
+            if (length < nc)
+            {
+                path[length++] = b_cell;
+            }
+        }
+        else if ( trail &&
+                  (cross != 1) )
+        {
+            // the trail lays its own ways; an edge it left out has none
+            continue;
+        }
+        else if (kind == 1)
         {
             // straight: the cells of a line
             int32_t*       lq = (int32_t*)malloc(sizeof(int32_t) * 2u * nc);
@@ -461,15 +576,49 @@ gt_internal_roads(struct gt_world* _world)
         road->kind        = (int32_t)kind;
         road->first_point = (int32_t)_world->points.count;
 
+        // footprints that touch: a short way over the seam
+        if (b == a + 1u)
+        {
+            const struct gt_cell* c0 = &cells[path[a]];
+            const struct gt_cell* c1 = &cells[path[b]];
+            const double          t  = gt_math_max(
+                                           gt_internal_road_top(_world, c0,
+                                                                path[a]),
+                                           gt_internal_road_top(_world, c1,
+                                                                path[b])) +
+                                       lift;
+
+            for (int e = 0; e < 2; ++e)
+            {
+                const float f = e ? 0.75f : 0.25f;
+                float*      p = (float*)gt_vec_push(&_world->points);
+
+                if (p == NULL)
+                {
+                    status = GT_ERR_MEMORY;
+                    break;
+                }
+
+                p[0] = c0->x + (c1->x - c0->x) * f;
+                p[1] = (float)t;
+                p[2] = c0->z + (c1->z - c0->z) * f;
+            }
+
+            road->point_count = (int32_t)_world->points.count -
+                                road->first_point;
+            continue;
+        }
+
         // a point at each cell's center and each crossing's middle
         for (uint32_t i = a; i < b; ++i)
         {
             const struct gt_cell* c0 = &cells[path[i]];
             const struct gt_cell* c1 = &cells[path[i + 1u]];
-            const double          t0 = ((c0->flags & GT_CELL_WATER)
-                                           ? 0.12 : (double)c0->height) + lift;
-            const double          t1 = ((c1->flags & GT_CELL_WATER)
-                                           ? 0.12 : (double)c1->height) + lift;
+            const double          t0 = gt_internal_road_top(_world, c0,
+                                                            path[i]) + lift;
+            const double          t1 = gt_internal_road_top(_world, c1,
+                                                            path[i + 1u]) +
+                                       lift;
 
             if (i > a)
             {
@@ -504,6 +653,12 @@ gt_internal_roads(struct gt_world* _world)
         for (uint32_t i = a + 1u; i < b; ++i)
         {
             cells[path[i]].flags |= GT_CELL_ROAD;
+
+            // over a river or a lake: a bridge
+            if (cells[path[i]].flags & (GT_CELL_RIVER | GT_CELL_LAKE))
+            {
+                cells[path[i]].flags |= GT_CELL_BRIDGE;
+            }
         }
     }
 
@@ -584,7 +739,7 @@ gt_internal_decor(struct gt_world* _world,
     static const int32_t  ROWS[GT_PROP_TYPES] =
     {
         GT_BIOME_TREE, GT_BIOME_PINE, GT_BIOME_BUSH, GT_BIOME_FLOWER,
-        GT_BIOME_ROCK, GT_BIOME_CACTUS
+        GT_BIOME_ROCK, GT_BIOME_CACTUS, GT_BIOME_REED
     };
     double                density[GT_BIOMES][GT_PROP_TYPES];
     int32_t               chain[GT_INTERNAL_CHAIN];
@@ -603,11 +758,27 @@ gt_internal_decor(struct gt_world* _world,
                                       &_world->cells, i);
 
         if ( (c->flags & (GT_CELL_WATER | GT_CELL_PLAZA | GT_CELL_SNOW |
-                          GT_CELL_SAND)) ||
+                          GT_CELL_SAND | GT_CELL_TRAIL | GT_CELL_ICE |
+                          GT_CELL_LAVA | GT_CELL_BRIDGE)) ||
              ( clear &&
                (c->flags & GT_CELL_ROAD) ) )
         {
             continue;
+        }
+
+        // standing water beside it: reeds grow there
+        int wet = 0;
+
+        for (int d = 0; (d < 6) && !wet; ++d)
+        {
+            const int32_t j = gt_hex_map_get(&_world->index,
+                                             c->q + GT_HEX_DIRECTIONS[d][0],
+                                             c->r + GT_HEX_DIRECTIONS[d][1]);
+
+            wet = (j >= 0) &&
+                  ( ((const struct gt_cell*)gt_vec_at(&_world->cells,
+                                                      (uint32_t)j))->flags &
+                    (GT_CELL_LAKE | GT_CELL_RIVER) );
         }
 
         const uint32_t n     = gt_world_cell_chain(_world, (int32_t)i, chain,
@@ -645,6 +816,17 @@ gt_internal_decor(struct gt_world* _world,
                  (t != GT_PROP_ROCK) )
             {
                 p *= 0.3;
+            }
+
+            if (t == GT_PROP_REED)
+            {
+                p += ((c->flags & GT_CELL_MARSH) ? 0.55 : 0.0) +
+                     (wet ? 0.18 : 0.0);
+            }
+            else if ( (c->flags & GT_CELL_MARSH) &&
+                      (t != GT_PROP_BUSH) )
+            {
+                p *= 0.4;
             }
 
             if (gt_rng_real(&rng) >= p)

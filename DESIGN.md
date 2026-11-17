@@ -135,3 +135,52 @@ in an initializer list, whose order of evaluation C leaves unspecified.
 takes 1 to 4294967295; 65536 is an arbitrary default. It bounds each stage
 on its own -- the land's cells, the cosmos's facets -- and a generation
 past it stops with what it would have needed, before it allocates.
+
+**D18. A trail is laid before there is land.** `layout.kind=trail` walks
+the course hex by hex on the bare grid: places in course order (tier,
+area, rank), each hung off another -- the main way's last place, or, down
+a side path, its latest prerequisite; `path.linearity` is the share of
+forks that go straight on. A walk steers by an ideal point moving along its
+heading, so a way between two hex directions zigzags as a drawn one does;
+it keeps `path.clearance` from what it does not join, never touches itself,
+and backs up from a dead end. What a walk cannot place is put in the
+nearest room and joined by a routed trail, so the layout never fails. An
+edge the tree does not follow is routed afterwards: through the places
+between when one end is on the other's way (it adds no hexes), else round
+footprints as a cross path that shares trails already laid and parts from
+them at junctions. The plan -- every footprint's hexes by slot
+(`slot_hexes`) and every trail's (`trails`, `trail_hexes`) -- is the
+layout's output for every kind; the terrain raises land around the plan
+breadth first, each cell blending toward its nearest planned hex, a
+trail's hexes climbing evenly from plateau to plateau; the road stage lays
+an edge's road along its trail. So the older kinds still work as before:
+their plan is hexagons and no trails.
+
+**D19. Footprints are shapes.** `path.footprint` is read per site in any
+layout: `cluster` (the hexagon, spiral order), `coil` (the same hexagon as
+one chain), `trail`, `line`, or `branch`, which reads the site's own edges:
+each child stands beside its latest earlier prerequisite, straight on the
+first time and to a side after, and beside a second prerequisite too when
+a hex allows -- forks and crossings among a unit's own hexes. A chain is
+shaped before it is placed, so a free layout keeps room for it.
+
+**D20. Features shape only the wilds.** The stage `feature` (bit 256) runs
+inside the terrain, after the course's ground is set and before slopes and
+colors. Nothing it does touches a footprint or a trail; ground within
+`feature.clearance` fades back to the course's, so a world's course is the
+same with the stage off. How many an area holds is its count row, or its
+biome's weight (`biome.<b>.features`) scaled by its wild ground. Order
+matters and is fixed: lines, raised ground, craters, terraces again,
+glaciers, basins, rivers, islands.
+
+**D21. Water has a level.** A cell's water stands at `levels[cell]`; its
+height stays its floor. A basin's level is set from its real shores -- every
+cell beside one it floods -- so a lake always holds, and a new lake raises
+a bank where wild ground is low rather than draining. Rivers follow a
+drainage worked out once by a priority flood from the sea, the map's edge
+and the lakes: each cell knows where its water runs and the level it would
+stand at, so a river never climbs, falls where the ground drops
+(`GT_CELL_FALLS`), fills a small hollow on its way as a lake, and passes
+under a trail on a bridge (`GT_CELL_BRIDGE`: the cell's height is its
+deck's) rather than cutting the course. Roads laid later bridge rivers the
+same way.

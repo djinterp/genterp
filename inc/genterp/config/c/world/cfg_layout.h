@@ -62,13 +62,16 @@ TABLE OF CONTENTS
 // GT_CFG_LAYOUT_KIND
 //   brief: how places are arranged: 0 layered (ranks of prerequisites in
 // rows, regions side by side), 1 radial (ranks as rings), 2 spiral (one
-// winding road in course order), 3 grid (ranks as straight rows).
+// winding road in course order), 3 grid (ranks as straight rows), 5 trail
+// (every place on trails of hexes, each beside the next: the path djin
+// says how linear). 4, force, is ruled but not built.
 #ifndef GT_CFG_LAYOUT_KIND
     #define GT_CFG_LAYOUT_KIND 0
 #endif
 
-#if (GT_CFG_LAYOUT_KIND < 0) || (GT_CFG_LAYOUT_KIND > 3)
-    #error "GT_CFG_LAYOUT_KIND must be 0, 1, 2 or 3"
+#if (GT_CFG_LAYOUT_KIND < 0) || (GT_CFG_LAYOUT_KIND > 5) || \
+    (GT_CFG_LAYOUT_KIND == 4)
+    #error "GT_CFG_LAYOUT_KIND must be 0, 1, 2, 3 or 5"
 #endif
 
 // 2.1.2

@@ -640,13 +640,22 @@ gt_console_preview(const struct gt_world* _world,
                                                     gt_vec_at(&_world->cells,
                                                               (uint32_t)i);
 
+            // a place's first hex is its letter; trails ':', a bridge
+            // 'H', rivers 'w', lakes 'o', ice '^', lava '!', marsh ','
             line[k] = (c == NULL)                    ? ' '
+                    : (c->flags & GT_CELL_BRIDGE)    ? 'H'
+                    : (c->flags & GT_CELL_RIVER)     ? 'w'
+                    : (c->flags & GT_CELL_LAKE)      ? 'o'
                     : (c->flags & GT_CELL_WATER)     ? '~'
                     : (c->flags & GT_CELL_PLAZA)     ? ( (c->slot == 0)
                                                            ? (char)('A' +
                                                                c->place % 26)
                                                            : '#' )
                     : (c->flags & GT_CELL_ROAD)      ? '='
+                    : (c->flags & GT_CELL_TRAIL)     ? ':'
+                    : (c->flags & GT_CELL_LAVA)      ? '!'
+                    : (c->flags & GT_CELL_ICE)       ? '^'
+                    : (c->flags & GT_CELL_MARSH)     ? ','
                     : (c->flags & GT_CELL_SNOW)      ? '*'
                     : (c->flags & GT_CELL_SAND)      ? '.'
                                                      : BIOMES[c->biome % 10];
