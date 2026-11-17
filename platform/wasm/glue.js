@@ -15,21 +15,54 @@ const dec = new TextDecoder();
 
 // ---------------------------------------------------------------------------
 //  printf's real conversions (%f %e %g, upper-case forms, flags + space #).
-//  ECMAScript's toFixed/toExponential are exact, so the digits are C's.
+//  Every digit is made from the double's exact value, in BigInt, and an
+//  exact tie goes to the even digit, as C's printf does on Linux, macOS and
+//  Windows since 10's 2004 update (HX8). ECMAScript's toFixed and
+//  toExponential take the larger digit on a tie, so they are not used.
 // ---------------------------------------------------------------------------
+const VIEW = new DataView(new ArrayBuffer(8));
+const TEN = 10n;
+
+// a finite a >= 0 as m * 2^e exactly, m a BigInt
+function exact(a) {
+  VIEW.setFloat64(0, a);
+  const hi = VIEW.getUint32(0), lo = VIEW.getUint32(4);
+  const bits = (hi >>> 20) & 0x7ff;
+  const m = (BigInt(hi & 0xfffff) << 32n) | BigInt(lo);
+  return bits === 0 ? { m, e: -1074 } : { m: m | (1n << 52n), e: bits - 1075 };
+}
+// a * 10^k rounded to a whole number, a tie to the even one
+function scaled(x, k) {
+  let num = x.m, den = 1n;
+  if (x.e >= 0) num <<= BigInt(x.e); else den <<= BigInt(-x.e);
+  if (k >= 0) num *= TEN ** BigInt(k); else den *= TEN ** BigInt(-k);
+  const q = num / den, r2 = (num % den) * 2n;
+  return (r2 > den || (r2 === den && (q & 1n) === 1n)) ? q + 1n : q;
+}
+// the decimal exponent of a > 0: 10^X <= a < 10^(X+1)
+function decade(x, a) {
+  let X = Math.floor(Math.log10(a));
+  const below = (k) => { // a < 10^k, exactly
+    let num = x.m, den = 1n;
+    if (x.e >= 0) num <<= BigInt(x.e); else den <<= BigInt(-x.e);
+    return k >= 0 ? num < den * TEN ** BigInt(k) : num * TEN ** BigInt(-k) < den;
+  };
+  while (below(X)) X -= 1;
+  while (!below(X + 1)) X += 1;
+  return X;
+}
 function fixedDigits(a, p) {
-  if (a < 1e21) {
-    const q = Math.min(p, 100);
-    return a.toFixed(q) + (p > q ? '0'.repeat(p - q) : '');
-  }
-  // 1e21 and above are integers, which BigInt holds exactly
-  return BigInt(a).toString() + (p > 0 ? '.' + '0'.repeat(p) : '');
+  const s = scaled(exact(a), p).toString().padStart(p + 1, '0');
+  return p > 0 ? s.slice(0, s.length - p) + '.' + s.slice(s.length - p) : s;
 }
 function expDigits(a, p) {
-  const q = Math.min(p, 100);
-  const [mant, exp] = a.toExponential(q).split('e');
-  const e = parseInt(exp, 10);
-  return { mant: mant + (p > q ? '0'.repeat(p - q) : ''), e };
+  if (a === 0) return { mant: p > 0 ? '0.' + '0'.repeat(p) : '0', e: 0 };
+  const x = exact(a);
+  let e = decade(x, a);
+  let n = scaled(x, p - e);
+  if (n >= TEN ** BigInt(p + 1)) { e += 1; n = scaled(x, p - e); }
+  const s = n.toString();
+  return { mant: p > 0 ? s[0] + '.' + s.slice(1) : s, e };
 }
 function expText(e) {
   return (e < 0 ? '-' : '+') + String(Math.abs(e)).padStart(2, '0');

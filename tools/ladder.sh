@@ -15,7 +15,8 @@
 #  One rung more is wasm32: the library as platform/wasm builds it, linked
 #  with the suites' harness and run in node. It passes when the kit's suite
 #  reports no failure there and each pinned world has the hash it has
-#  natively, in 32 and in 64 bits. It needs clang with the wasm32 target,
+#  natively, in 32 and in 64 bits, and the glue's printf of a real writes
+#  what the C library's does on 200,000 cases. It needs clang with the wasm32 target,
 #  wasm-ld and node; where one is missing the rung is reported absent, and
 #  is not a failure.
 #
@@ -298,6 +299,22 @@ wasm_rung() {
             *"failed: 0") ;;
             *) state="kit" ;;
         esac
+
+        # the glue's printf of a real, held to the C library's (HX8)
+        if cc -std=c99 -O2 tests/genterp/wasm/printf_oracle.c \
+               -o "${dir}/printf_oracle" >>"${log}" 2>&1
+        then
+            glue="$(node tests/genterp/wasm/glue_reals.mjs \
+                        "${dir}/printf_oracle" 2>&1)"
+            echo "glue ${glue}" >>"${log}"
+
+            case "$(echo "${glue}" | tail -1)" in
+                *"failed: 0") ;;
+                *) state="glue" ;;
+            esac
+        else
+            state="build"
+        fi
     fi
 
     [ "${state}" = "ok" ] || failed=$((failed + 1))
