@@ -533,7 +533,10 @@ D_EXTERN_C_END
 // that names it, its name ending in `_in` and its state first. A world
 // calls these with its own state (gt_world_attach records it), so what one
 // world does never reaches another, whatever state is in use. The forms
-// without `_in` act on the state in use, as before (decision 32: A runs).
+// without `_in` act on the state in use, as before. They go at step 8, in
+// the commit that moves the old files, with the process's own state and
+// the pointer to the state in use (decision 32 B): a program that is to
+// outlive step 8 calls the `_in` forms.
 struct gt_djin_state* gt_djin_state_current(void);
 void* gt_djin_state_module_in(const struct gt_djin_state* _state);
 void  gt_djin_state_set_module_in(struct gt_djin_state* _state,

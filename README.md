@@ -397,7 +397,7 @@ files go there from the first, and the old ones move in one commit.
 | 6 | The context document in its two forms, comments kept; reals read and written exactly; the file of tables; drivers (PL7) | Next. The JSON reader and the real writer are built |
 | 7 | The journal; undo by replay, then checkpoints | |
 | 5 | The C++ face at 17, 20 and 23, with the parity suite | After 7 (PL9 A) |
-| 8 | The old files move; their words are made neutral; a check enforces what genterp may depend on | |
+| 8 | The old files move; their words are made neutral; a check enforces what genterp may depend on; the calls without `_in` go, with the two objects at file scope (decision 32 B) | |
 | 9 | The seam for couplings; `couplings/simterp/`; the first audit | Waits on simterp |
 | 10 | `world` split by algorithm at version 2; roles, and swapping one stem for another | |
 | 11 | The optional tools; genterp.js | Waits on djinterp.js |

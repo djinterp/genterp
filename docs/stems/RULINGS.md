@@ -362,7 +362,7 @@ built at `f5d21ae`, before the plan arrived.
 genterp's answers are in `docs/stems/TO_PLAY_FIRST.md`.
 
 
-## 9. Open: what building ruling 12 left
+## 9. What building ruling 12 left (ruled 2026-11-18)
 
 **32. The calls of today, now that every call takes its state.** Put
 2026-11-17, and narrowed the same day as ruling 12's second stage was
@@ -387,8 +387,10 @@ them is the question.
 | **B** | Keep them until the old files move (step 8), and remove them in that commit, with the two objects | A host changes once, where its include paths change anyway (ruling 30); ends with nothing at file scope | 26 calls kept twice until step 8 |
 | C | Remove them now | Nothing at file scope at once | Every host changes now, and again at step 8 |
 
-Recommended: **B**. The page `decisions_2026-11-17.html` puts it with
-PL7, PL9 and PL13 of the plan, which also decide genterp's order of work.
+Recommended: **B**. **Ruled B** on 2026-11-18, as recommended. The 26
+calls stay until step 8, and the commit that moves the old files removes
+them with the two objects at file scope; nothing is at file scope after
+it. Until then `djin.h` says so beside them. A host changes once, there.
 
 
 ## 10. The rulings of 2026-11-17, on hexcourse's page
@@ -444,7 +446,7 @@ built at `8cefa1f` and in every stem; it stays until the owner says the
 note reaches it. That is decision 33.
 
 
-## 11. Open: what the note on HX5 raises
+## 11. What the note on HX5 raised (ruled 2026-11-18)
 
 **33. Whether the note on HX5 reaches a stem's version.** Put 2026-11-17.
 
@@ -462,5 +464,9 @@ it). Step 6 would write it into the document.
 | B | A stem is known by its name alone until versions are wanted; the two worlds are two stems named by day | No code says version anywhere | Part of ruling 17 undone and redone later; the hashes of stems with no hash of their own move once; a day in a name is a version under another word |
 | C | Keep the field under another word (`edition`, or the day) | The mechanism stays; the word goes | A rename for its word alone, across the record, the registry, the hash and the tests |
 
-Recommended: **A**. The page `decisions_2026-11-17.html` (evening) puts it
-beside 32.
+Recommended: **A**. **Ruled A** on 2026-11-18, as recommended. The note
+is met by naming the two worlds by day; ruling 17 stands as built, and
+nothing changes. Step 6 writes a stem's version into the document as
+ruling 17 has it.
+
+With 32 and 33 ruled, no decision is open.
