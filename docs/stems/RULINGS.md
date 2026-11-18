@@ -470,3 +470,40 @@ nothing changes. Step 6 writes a stem's version into the document as
 ruling 17 has it.
 
 With 32 and 33 ruled, no decision is open.
+
+
+## 12. Open: genterp's wasm library, now that djinterp has a kit
+
+**34. genterp's own wasm C library, now that djinterp has a wasm kit.**
+Put 2026-11-18.
+
+djinterp's wasm lane built a kit for djinterp (seven steps, cut on main at
+`6fe35d43`, given here as a beta on 2026-11-18): a small C library for
+wasm32, a host interface of five imports (`d_host_*`), the host in JS
+(`js/host.mjs`), a loader (`js/load.mjs`) and a console. Its library began
+as genterp's copy, byte for byte at its first step, and now makes and reads
+reals exactly in C, so a module needs no host to format or read one.
+
+wasm32 stays optional in genterp either way (ruling 31): nothing of genterp
+needs it. Since 2026-11-18 `platform/wasm/build.sh` builds on either library
+(`GT_WASM_LIBC`), and the ladder runs one rung on each.
+
+Measured on 2026-11-18, the kit laid over djinterp at `d20c0b23`:
+
+| Build | Pins of 2026-11-13 | The module imports |
+|---|---|---|
+| On djinterp's kit | 19 of 19 | `d_host_write` |
+| On genterp's own library, the kit present | 19 of 19 | `gt_host_strtod`, `gt_host_format_real` |
+| On genterp's own library, no kit (`auto`) | 19 of 19 | `gt_host_strtod`, `gt_host_format_real` |
+
+| | Option | Advantages | Disadvantages |
+|---|---|---|---|
+| **A** | Both until djinterp lands its kit on main; then genterp's copy goes (`platform/wasm/libc`, `glue.js`, the two `gt_host_*` imports, the glue's check), and `platform/wasm` builds on djinterp's kit alone (runs until ruled: `auto`) | One wasm C library, djinterp's, as ruling 4c has general pieces go; a module needs no host for reals; nothing breaks before djinterp's kit lands | Until then two libraries and two rungs; after, a wasm build needs a djinterp with the kit |
+| B | Keep genterp's own for good, beside djinterp's | genterp's wasm build never waits on djinterp | Two copies of one library, which diverge; the reals asked of a host for good on one of them |
+| C | Retire genterp's copy now; djinterp's kit alone | One library at once | A wasm build of genterp needs djinterp's beta, which is not yet on its main |
+
+Recommended: **A**.
+
+The ladder, on the same tree, measured: every rung passes, `wasm32` on
+genterp's library and `wasm32-dj` on djinterp's alike (103, 867 and 449).
+`docs/stems/TO_DJINTERP_WASM.md` answers the kit's notes.

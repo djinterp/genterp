@@ -84,10 +84,22 @@ python3 tools/check_style.py                 # banners, guards, 80 columns
 `DJINTERP_ROOT` defaults to `../../djinterp`. Everything built goes to
 `out/`. Each suite prints `passed: N   failed: 0` last.
 
-`platform/wasm/build.sh` builds the library for wasm32, with a C library of
-its own and three imports a host supplies (`platform/wasm/glue.js`). The
-ladder builds it, links it with the suites' harness and runs it in node; that
-rung needs clang with the wasm32 target, `wasm-ld` and node.
+wasm32 is an optional build: nothing of genterp needs it, and a native
+build never reads `platform/`. `platform/wasm/build.sh` builds the library
+for wasm32 over a small C library, chosen by `GT_WASM_LIBC`:
+
+| `GT_WASM_LIBC` | C library | What a module imports | Its host |
+|---|---|---|---|
+| `djinterp` | djinterp's wasm kit (`DJINTERP_ROOT/platform/wasm`): reals made and read exactly in C, files, time | the `d_host_*` it calls (the pins' module: `d_host_write` alone) | djinterp's `js/host.mjs` |
+| `genterp` | genterp's own, `platform/wasm/libc` | `gt_host_format_real`, `gt_host_strtod`, and output | `platform/wasm/glue.js` |
+| `auto` (default) | djinterp's when `DJINTERP_ROOT` has the kit, else genterp's | | |
+
+Either way the build writes `glue.js` beside its archive, the host for what
+it built, with one interface. The ladder links the archive with the suites'
+harness and runs it in node, once on genterp's library (`wasm32`) and once
+on djinterp's where the tree has the kit (`wasm32-dj`); those rungs need
+clang with the wasm32 target, `wasm-ld` and node. genterp.js (ruling 31) is
+the C core as wasm with a face on djinterp.js, and optional too.
 
 
 ## The world generator
@@ -342,7 +354,9 @@ in genterp's suite, 867 in the kit's and 449 in the core's, with 0 failed;
 on wasm32 the kit's 867 and the core's 449 passed, the nineteen worlds of
 2026-11-13 matched, grown directly and through the stem `world`, and the
 twelve of 2026-11-11 through the stem's day; the glue matched glibc's printf
-on every case; the pins held, natively and in wasm32.
+on every case; the pins held, natively and in wasm32. On 2026-11-18, with
+djinterp's wasm kit (beta) laid over djinterp, the rung on its library
+passed the same 103, 867 and 449.
 
 The C++ face will stand on C++17, with a C++20 form beside it wherever the
 level has one: `snake_case` types in `namespace genterp`. A C++

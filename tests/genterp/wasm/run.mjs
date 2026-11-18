@@ -7,15 +7,24 @@
 //  through the stem by its day, each held to the value it has natively, in
 //  32 and in 64 bits. Prints `passed: N   failed: 0` last, as the native suites do.
 //
-//      node tests/genterp/wasm/run.mjs HARNESS.wasm TEMPLATE
+//      node tests/genterp/wasm/run.mjs HARNESS.wasm TEMPLATE [GLUE]
+//
+//  GLUE is the host the harness was built for: the glue.js that
+//  platform/wasm/build.sh wrote beside its archive. Default: genterp's own,
+//  platform/wasm/glue.js.
 //
 //  path:      /tests/genterp/wasm/run.mjs
 //  author(s): Samuel 'teer' Neal-Blim                       created: 2026.11.16
 // =============================================================================
 import fs from 'node:fs';
-import { createHost } from '../../../platform/wasm/glue.js';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const [wasmPath, templatePath] = process.argv.slice(2);
+const [wasmPath, templatePath, gluePath] = process.argv.slice(2);
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const { createHost } = await import(pathToFileURL(
+  gluePath ? path.resolve(gluePath)
+           : path.resolve(HERE, '../../../platform/wasm/glue.js')).href);
 
 if (!wasmPath || !templatePath) {
   console.log('usage: node run.mjs HARNESS.wasm TEMPLATE');

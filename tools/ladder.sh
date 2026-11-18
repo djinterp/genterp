@@ -16,7 +16,10 @@
 #  with the suites' harness and run in node. It passes when the kit's suite
 #  reports no failure there and each pinned world has the hash it has
 #  natively, in 32 and in 64 bits, and the glue's printf of a real writes
-#  what the C library's does on 200,000 cases. It needs clang with the wasm32 target,
+#  what the C library's does on 200,000 cases. That rung is built on
+#  genterp's own C library (platform/wasm/libc); where DJINTERP_ROOT has
+#  djinterp's wasm kit, the rung wasm32-dj builds and runs the same on its
+#  library, and is reported absent where it has none. It needs clang with the wasm32 target,
 #  wasm-ld and node; where one is missing the rung is reported absent, and
 #  is not a failure.
 #
@@ -230,9 +233,12 @@ do
     done
 done
 
-# the wasm32 rung
+# the wasm32 rung, on one C library (platform/wasm/build.sh's GT_WASM_LIBC):
+# wasm_rung NAME LIBRARY
 wasm_rung() {
-    dir="${OUT}/wasm32"
+    name="$1"
+    library="$2"
+    dir="${OUT}/${name}"
     log="${dir}/log.txt"
 
     mkdir -p "${dir}"
@@ -244,7 +250,7 @@ wasm_rung() {
        || ! clang --print-targets 2>/dev/null | grep -q wasm32
     then
         printf '%-14s %-6s %-8s %-11s %-11s %-11s %s\n' \
-            "wasm32" "absent" "-" "-" "-" "-" \
+            "${name}" "absent" "-" "-" "-" "-" \
             "needs clang (wasm32), wasm-ld, node"
 
         return 0
@@ -256,17 +262,20 @@ wasm_rung() {
     core="-"
     hash="-"
 
-    platform/wasm/build.sh "${DJINTERP_ROOT}" "${dir}" >>"${log}" 2>&1 \
+    GT_WASM_LIBC="${library}" \
+        platform/wasm/build.sh "${DJINTERP_ROOT}" "${dir}" >>"${log}" 2>&1 \
         || state="build"
+    flags="$(GT_WASM_LIBC="${library}" \
+                 platform/wasm/build.sh --cflags "${DJINTERP_ROOT}")"
 
     # shellcheck disable=SC2046
-    clang $(platform/wasm/build.sh --cflags "${DJINTERP_ROOT}") -Wall -Wextra \
+    clang ${flags} -Wall -Wextra \
         -Werror -c tests/genterp/wasm/harness.c -o "${dir}/harness.o" \
         >>"${log}" 2>&1 || state="build"
 
     # the core's suite is its own file, its main given another name
     # shellcheck disable=SC2046
-    clang $(platform/wasm/build.sh --cflags "${DJINTERP_ROOT}") -Wall -Wextra \
+    clang ${flags} -Wall -Wextra \
         -Werror -include tests/genterp/wasm/host.h \
         -Dmain=gt_internal_core_main -c tests/genterp/c/core_tests.c \
         -o "${dir}/core_tests.o" >>"${log}" 2>&1 || state="build"
@@ -279,7 +288,7 @@ wasm_rung() {
     if [ "${state}" = "ok" ]
     then
         said="$(node tests/genterp/wasm/run.mjs "${dir}/harness.wasm" \
-                    tests/data/course.uxo 2>&1)"
+                    tests/data/course.uxo "${dir}/glue.js" 2>&1)"
         echo "${said}" >>"${log}"
         suite="$(echo "${said}" | tail -1)"
         kit="$(echo "${said}" | sed -n 's/^kit //p' | tail -1)"
@@ -300,8 +309,12 @@ wasm_rung() {
             *) state="kit" ;;
         esac
 
-        # the glue's printf of a real, held to the C library's (HX8)
-        if cc -std=c99 -O2 tests/genterp/wasm/printf_oracle.c \
+        # the glue's printf of a real, held to the C library's (HX8): the
+        # host of genterp's own library alone; djinterp's kit checks its own
+        if [ "${library}" != genterp ]
+        then
+            :
+        elif cc -std=c99 -O2 tests/genterp/wasm/printf_oracle.c \
                -o "${dir}/printf_oracle" >>"${log}" 2>&1
         then
             glue="$(node tests/genterp/wasm/glue_reals.mjs \
@@ -320,11 +333,23 @@ wasm_rung() {
     [ "${state}" = "ok" ] || failed=$((failed + 1))
 
     printf '%-14s %-6s %-8s %-11s %-11s %-11s %s\n' \
-        "wasm32" "${state}" "${hash}" "$(tally "${suite}")" \
-        "$(tally "${kit}")" "$(tally "${core}")" "c11, in node"
+        "${name}" "${state}" "${hash}" "$(tally "${suite}")" \
+        "$(tally "${kit}")" "$(tally "${core}")" \
+        "c11, in node, on ${library}'s C library"
 }
 
-wasm_rung
+wasm_rung wasm32 genterp
+
+# djinterp's wasm kit, where the djinterp tree has one: an optional build of
+# an optional build, so its absence is not a failure
+if [ -f "${DJINTERP_ROOT}/platform/wasm/build.sh" ]
+then
+    wasm_rung wasm32-dj djinterp
+else
+    printf '%-14s %-6s %-8s %-11s %-11s %-11s %s\n' \
+        "wasm32-dj" "absent" "-" "-" "-" "-" \
+        "DJINTERP_ROOT has no platform/wasm"
+fi
 
 # pins_rung
 #   the pins (tests/pins, HX2): genterp's tool and genterp alone as a wasm32

@@ -44,6 +44,11 @@
 // 1.  WHAT THE HOST SUPPLIES, AND WHAT STANDS IN FOR A C LIBRARY
 //==============================================================================
 
+// genterp's own library (GT_WASM_LIBC=genterp) has no printf, so the
+// harness gives one, over the host's gt_host_write; djinterp's kit has its
+// own, over d_host_write
+#if !defined(GT_WASM_LIBC_DJINTERP)
+
 // text for the host to show
 __attribute__((import_module("env"), import_name("gt_host_write")))
 void gt_host_write(const char* _text,
@@ -72,6 +77,8 @@ printf(const char* _format, ...)
 
     return length;
 }
+
+#endif  // !GT_WASM_LIBC_DJINTERP
 
 double
 nan(const char* _tag)

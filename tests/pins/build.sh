@@ -11,7 +11,10 @@
 #  Nothing is written into GENTERP_ROOT: the native build goes to
 #  OUT/native, the module to OUT/genterp_pins.wasm. WORLD is the world
 #  whose pins are held, by its day, as 2026-11-13 (default: any -- the one
-#  the tree grows whole). Exits non-zero when a hash differs.
+#  the tree grows whole). Exits non-zero when a hash differs. The module is
+#  built on the C library platform/wasm/build.sh chooses (GT_WASM_LIBC:
+#  djinterp's wasm kit when DJINTERP_ROOT has one, else genterp's own) and
+#  run on the host it writes beside the archive.
 #
 #  This is the whole of what a session on genterp needs to check its
 #  branch: a commit that changes no world passes with the world it began
@@ -31,7 +34,7 @@ WORLD=${4:-any}
 CC=${CC:-clang}
 LD=${LD:-wasm-ld}
 WASM_BUILD=$GENTERP_ROOT/platform/wasm/build.sh
-GLUE=$GENTERP_ROOT/platform/wasm/glue.js
+GLUE=$OUT/wasm/glue.js  # the host build.sh wrote for the library it chose
 
 # 1. genterp's tool, natively, its products kept out of its tree
 make -s -C "$GENTERP_ROOT" DJINTERP_ROOT="$DJINTERP_ROOT" OUT="$OUT/native" \
