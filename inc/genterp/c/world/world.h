@@ -837,6 +837,12 @@ struct gt_world
     struct gt_vec      cell_features;  // int32_t: a cell's feature, or -1
     struct gt_vec      features;       // struct gt_feature
     struct gt_vec      feature_cells;  // int32_t: a feature's cells
+    struct gt_vec      feature_keys;   // int32_t: a feature's place among
+                                       // those its area plans of its kind,
+                                       // from 1; 0 for one that follows
+                                       // from another; -1 for a cell's own.
+                                       // Not hashed: what names it
+                                       // (gt_world_feature_key)
     uint32_t           cosmos_seed;    // the cosmos's names are made from it
     int32_t            home;           // the body the course starts on, or -1
     struct gt_hex_map  index;          // cell coordinates -> cell
@@ -946,6 +952,20 @@ size_t      gt_world_feature_name(const struct gt_world* _world,
                                   int32_t                _feature,
                                   char*                  _out,
                                   size_t                 _capacity);
+// a feature's key: what a setting names it by, and what it draws a spread
+// for -- its kind, its area's instance and its place among those the area
+// plans of that kind, "volcano_algebra_2"; the cell's name for one a cell's
+// own setting placed, "c3_m12"; "" for one that follows from another, a
+// river from a canyon or a crater's lake, which reads its area's. A key is
+// made an instance when a setting first names it, as a cell's name is:
+// "feature.volcano_algebra_2.volcano_height=9". How long it is
+size_t      gt_world_feature_key(const struct gt_world* _world,
+                                 int32_t                _feature,
+                                 char*                  _out,
+                                 size_t                 _capacity);
+// the instance of a name, or -1
+int32_t     gt_world_find_instance(const struct gt_world* _world,
+                                   const char*            _name);
 
 // 3.5    Describing
 //------------------------------------------------------------------------------

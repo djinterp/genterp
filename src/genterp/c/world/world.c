@@ -17,7 +17,7 @@
 // std
 #include <stdio.h>   // snprintf
 #include <stdlib.h>  // malloc, free, strtol
-#include <string.h>  // memcpy, memset, strlen
+#include <string.h>  // memcpy, memset, strlen, strcmp, strncmp
 // genterp
 #include "../../../../inc/genterp/c/core/random.h"  // gt_seed_derive
 #include "../../../../inc/genterp/c/modules/world/records.h"  // the hash
@@ -162,6 +162,7 @@ gt_world_init(struct gt_world* _world)
     gt_vec_init(&_world->cell_features, (uint32_t)sizeof(int32_t));
     gt_vec_init(&_world->features, (uint32_t)sizeof(struct gt_feature));
     gt_vec_init(&_world->feature_cells, (uint32_t)sizeof(int32_t));
+    gt_vec_init(&_world->feature_keys, (uint32_t)sizeof(int32_t));
     _world->home = -1;
     (void)gt_hex_map_init(&_world->index, 4096u);
 
@@ -216,6 +217,7 @@ gt_world_free(struct gt_world* _world)
     gt_vec_free(&_world->cell_features);
     gt_vec_free(&_world->features);
     gt_vec_free(&_world->feature_cells);
+    gt_vec_free(&_world->feature_keys);
     gt_hex_map_free(&_world->index);
     free(_world->place_of);
     _world->place_of = NULL;
@@ -345,6 +347,88 @@ gt_world_cell_instance(struct gt_world* _world,
     return index;
 }
 
+int32_t
+gt_world_find_instance(const struct gt_world* _world,
+                       const char*            _name)
+{
+    for (uint32_t i = 0u; (_name != NULL) && (i < _world->instances.count);
+         ++i)
+    {
+        if (strcmp(*(const char* const*)gt_vec_at(&_world->instances, i),
+                   _name) == 0)
+        {
+            return (int32_t)i;
+        }
+    }
+
+    return -1;
+}
+
+/*
+gt_internal_feature_key_name
+  Whether a name is a feature's key: a kind's name, '_', an area's
+instance, '_', a place from 1 -- "volcano_algebra_2".
+*/
+static int
+gt_internal_feature_key_name(const struct gt_world* _world,
+                             const char*            _name,
+                             size_t                 _size)
+{
+    char   area[128];
+    size_t digits = 0u;
+    size_t last   = _size;
+
+    while ( (last > 0u) &&
+            (_name[last - 1u] >= '0') &&
+            (_name[last - 1u] <= '9') )
+    {
+        --last;
+        ++digits;
+    }
+
+    if ( (digits == 0u) ||
+         (digits > 4u) ||
+         (_name[last] == '0') ||
+         (last < 2u) ||
+         (_name[last - 1u] != '_') )
+    {
+        return 0;
+    }
+
+    for (int32_t k = 0; k < GT_FK_KINDS; ++k)
+    {
+        const char*  kind = gt_feature_kind_name(k);
+        const size_t n    = strlen(kind);
+
+        if ( (n + 2u >= last) ||
+             (strncmp(_name, kind, n) != 0) ||
+             (_name[n] != '_') )
+        {
+            continue;
+        }
+
+        const size_t area_size = last - 1u - (n + 1u);
+
+        if (area_size >= sizeof(area))
+        {
+            return 0;
+        }
+
+        memcpy(area, _name + n + 1u, area_size);
+        area[area_size] = '\0';
+
+        // an area of the graph: there before any world is grown from it
+        const int32_t vertex = gt_world_find_instance(_world, area);
+
+        return ( (vertex > 0) &&
+                 ((uint32_t)vertex < _world->graph.vertices.count) &&
+                 (gt_graph_vertex(&_world->graph, vertex)->role ==
+                  GT_ROLE_AREA) ) ? 1 : 0;
+    }
+
+    return 0;
+}
+
 static int32_t
 gt_internal_world_resolver(const char* _name,
                            size_t      _size,
@@ -354,12 +438,43 @@ gt_internal_world_resolver(const char* _name,
     int32_t          q = 0;
     int32_t          r = 0;
 
-    if (!gt_internal_cell_name(_name, _size, &q, &r))
+    if (gt_internal_cell_name(_name, _size, &q, &r))
     {
-        return 0;
+        return (gt_world_cell_instance(w, q, r, 1) >= 0) ? 1 : 0;
     }
 
-    return (gt_world_cell_instance(w, q, r, 1) >= 0) ? 1 : 0;
+    // a feature's key: an instance from now on, as a cell's name becomes
+    if ( (_size < 128u) &&
+         gt_internal_feature_key_name(w, _name, _size) )
+    {
+        char         name[128];
+        const char** slot = NULL;
+        char*        copy = NULL;
+
+        memcpy(name, _name, _size);
+        name[_size] = '\0';
+
+        if (gt_world_find_instance(w, name) >= 0)
+        {
+            return 0;
+        }
+
+        copy = gt_arena_strdup(&w->instance_text, name);
+        slot = (const char**)gt_vec_push(&w->instances);
+
+        if ( (copy == NULL) ||
+             (slot == NULL) )
+        {
+            return 0;
+        }
+
+        *slot = copy;
+        gt_internal_world_publish(w);
+
+        return 1;
+    }
+
+    return 0;
 }
 
 void
@@ -724,6 +839,7 @@ gt_internal_world_clear(struct gt_world* _world)
     gt_vec_clear(&_world->cell_features);
     gt_vec_clear(&_world->features);
     gt_vec_clear(&_world->feature_cells);
+    gt_vec_clear(&_world->feature_keys);
     _world->home = -1;
     gt_hex_map_clear(&_world->index);
     _world->min_x      = 0.0f;
@@ -754,6 +870,10 @@ gt_world_generate(struct gt_world* _world)
     gt_internal_world_clear(_world);
     _world->status   = GT_OK;
     _world->error[0] = '\0';
+
+    // a spread is drawn under the world's seed: the same world, the same
+    // draws (djin.h)
+    gt_djin_set_seed_in(gt_world_djins(_world), seed);
 
     // every stage stands on the layout
     int32_t status = gt_internal_layout(_world, seed);

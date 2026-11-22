@@ -70,6 +70,7 @@ struct gt_internal_wilds
     struct gt_rng         rng;
     uint32_t              seed32;
     int32_t               current;    // the feature being made, or -1
+    int32_t               key;        // its place, for gt_world_feature_key
     struct gt_hex         ring[1801];
 };
 
@@ -144,6 +145,17 @@ gt_internal_begin(struct gt_internal_wilds* _w,
         return GT_ERR_MEMORY;
     }
 
+    int32_t* key = (int32_t*)gt_vec_push(&_w->world->feature_keys);
+
+    if (key == NULL)
+    {
+        --_w->world->features.count;
+
+        return GT_ERR_MEMORY;
+    }
+
+    *key     = _w->key;
+    _w->key  = 0;
     memset(f, 0, sizeof(*f));
     f->kind  = _kind;
     f->cell  = _cell;
@@ -1627,33 +1639,125 @@ struct gt_internal_order
     int32_t kind;
     int32_t area;    // -1 for a cell's own
     int32_t cell;    // a cell's own, else -1
+    int32_t nth;     // its place among its area's of its kind, from 1; 0
+                     // for one that follows from another; -1 for a cell's
 };
 
-// a size or strength row, at the area or the cell
+// a feature's key from what it is made of: gt_world_feature_key
+static size_t
+gt_internal_key(const struct gt_world* _world,
+                int32_t                _kind,
+                int32_t                _area,
+                int32_t                _cell,
+                int32_t                _nth,
+                char*                  _out,
+                size_t                 _capacity)
+{
+    int made = 0;
+
+    _out[0] = '\0';
+
+    if ( (_nth < 0) &&
+         (_cell >= 0) )
+    {
+        const struct gt_cell* c = (const struct gt_cell*)gt_vec_at(
+                                      &_world->cells, (uint32_t)_cell);
+        const char*           n = gt_world_instance(_world, c->instance);
+
+        made = snprintf(_out, _capacity, "%s", (n != NULL) ? n : "");
+    }
+    else if ( (_nth > 0) &&
+              (_area >= 0) )
+    {
+        const struct gt_area* a = (const struct gt_area*)gt_vec_at(
+                                      &_world->areas, (uint32_t)_area);
+        const char*           v = gt_world_instance(_world, a->vertex);
+
+        made = snprintf(_out, _capacity, "%s_%s_%d",
+                        gt_feature_kind_name(_kind),
+                        (v != NULL) ? v : "", (int)_nth);
+    }
+
+    return (made <= 0) ? 0u
+         : ((size_t)made >= _capacity) ? _capacity - 1u : (size_t)made;
+}
+
+// a size or strength row, for the feature an order makes: its own key's
+// instance where a setting named it, then the cell's or the area's chain;
+// a spread drawn for the feature itself
 static double
 gt_internal_row(const struct gt_internal_wilds* _w,
                 int32_t                         _row,
                 const struct gt_internal_order* _o)
 {
-    int32_t        chain[GT_INTERNAL_CHAIN];
-    const uint32_t n = (_o->cell >= 0)
-                           ? gt_world_cell_chain(_w->world, _o->cell, chain,
-                                                 GT_INTERNAL_CHAIN)
-                           : (_o->area >= 0)
-                                 ? gt_world_vertex_chain(
-                                       _w->world,
-                                       ((const struct gt_area*)gt_vec_at(
-                                            &_w->world->areas,
-                                            (uint32_t)_o->area))->vertex,
-                                       chain, GT_INTERNAL_CHAIN)
-                                 : 0u;
+    int32_t  chain[GT_INTERNAL_CHAIN];
+    char     key[160];
+    uint32_t n = 0u;
+
+    (void)gt_internal_key(_w->world, _o->kind, _o->area, _o->cell, _o->nth,
+                          key, sizeof(key));
+
+    if (_o->nth > 0)
+    {
+        const int32_t own = gt_world_find_instance(_w->world, key);
+
+        if (own >= 0)
+        {
+            chain[n++] = own;
+        }
+    }
+
+    n += (_o->cell >= 0)
+             ? gt_world_cell_chain(_w->world, _o->cell, chain + n,
+                                   GT_INTERNAL_CHAIN - n)
+             : (_o->area >= 0)
+                   ? gt_world_vertex_chain(
+                         _w->world,
+                         ((const struct gt_area*)gt_vec_at(
+                              &_w->world->areas,
+                              (uint32_t)_o->area))->vertex,
+                         chain + n, GT_INTERNAL_CHAIN - n)
+                   : 0u;
+
     return (_row == GT_FEATURE_VALLEY_LENGTH ||
             _row == GT_FEATURE_RIDGE_LENGTH ||
             _row == GT_FEATURE_CANYON_LENGTH ||
             _row == GT_FEATURE_GLACIER_LENGTH ||
             _row == GT_FEATURE_RIVER_LENGTH)
-               ? (double)gt_djin_int(_w->F, (uint32_t)_row, chain, n)
-               : gt_djin_real(_w->F, (uint32_t)_row, chain, n);
+               ? (double)gt_djin_int_for(_w->F, (uint32_t)_row, chain, n, key)
+               : gt_djin_real_for(_w->F, (uint32_t)_row, chain, n, key);
+}
+
+size_t
+gt_world_feature_key(const struct gt_world* _world,
+                     int32_t                _feature,
+                     char*                  _out,
+                     size_t                 _capacity)
+{
+    if ( (_out == NULL) ||
+         (_capacity == 0u) )
+    {
+        return 0u;
+    }
+
+    _out[0] = '\0';
+
+    if ( (_world == NULL) ||
+         (_feature < 0) ||
+         ((uint32_t)_feature >= _world->features.count) ||
+         ((uint32_t)_feature >= _world->feature_keys.count) )
+    {
+        return 0u;
+    }
+
+    const struct gt_feature* f   = (const struct gt_feature*)gt_vec_at(
+                                       &_world->features, (uint32_t)_feature);
+    const int32_t            nth = *(const int32_t*)gt_vec_at(
+                                       &_world->feature_keys,
+                                       (uint32_t)_feature);
+
+    return gt_internal_key(_world, f->kind, f->area, f->cell, nth, _out,
+                           _capacity);
 }
 
 int32_t
@@ -1926,6 +2030,7 @@ gt_internal_features(struct gt_world* _world,
                 o->kind = kind;
                 o->area = (int32_t)a;
                 o->cell = -1;
+                o->nth  = (int32_t)i + 1;
             }
         }
     }
@@ -1956,6 +2061,7 @@ gt_internal_features(struct gt_world* _world,
             o->kind = (int32_t)kind;
             o->area = w.cells[c].area;
             o->cell = (int32_t)c;
+            o->nth  = -1;
         }
     }
 
@@ -2193,6 +2299,8 @@ gt_internal_features(struct gt_world* _world,
                     break;
                 }
 
+                // the record begun is this order's
+                w.key  = o->nth;
                 status = gt_internal_begin(&w, kind, center,
                                            (kind <= GT_FK_CANYON ||
                                             kind == GT_FK_GLACIER)
@@ -2289,6 +2397,7 @@ gt_internal_features(struct gt_world* _world,
                      (o->cell < 0) )
                 {
                     --_world->features.count;
+                    --_world->feature_keys.count;
                     w.current = -1;
                     continue;
                 }
@@ -2322,7 +2431,7 @@ gt_internal_features(struct gt_world* _world,
                 }
 
                 struct gt_internal_order o = { GT_FK_RIVER, w.cells[s].area,
-                                               -1 };
+                                               -1, 0 };
 
                 status = gt_internal_begin(&w, GT_FK_RIVER, s,
                                            gt_internal_row(

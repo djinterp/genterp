@@ -184,7 +184,7 @@ static const struct gt_djin_row GT_WORLD_TABLE[] =
     { D_OPTION_ENV_INT_RANGE_KNOB("cell_limit", GT_CFG_WORLD_CELL_LIMIT, 1,
           4294967295LL, "the most cells a stage may make: an unsigned "
           "32-bit count; memory decides in practice"),
-      GT_META("World", GT_HINT_NONE) }
+      GT_META_FIXED("World", GT_HINT_NONE) }
 };
 GT_INTERNAL_ROWS_CHECK(GT_WORLD_TABLE, GT_WORLD_ROWS);
 
@@ -1056,10 +1056,11 @@ static const struct dj_option_env_name GT_FEATURE_PLACES[] =
 #define GT_INTERNAL_FEATURE_REAL(name, knob, help, group, lo, hi, step)       \
     { GT_OPTION_ENV_REAL_KNOB(name, knob, help),                              \
       GT_META_REAL_ON(group, lo, hi, step, GT_HINT_NONE,                      \
-                      GT_ON_VERTEX | GT_ON_CELL) }
+                      GT_ON_VERTEX | GT_ON_CELL | GT_ON_FEATURE) }
 #define GT_INTERNAL_FEATURE_LENGTH(name, knob, help, group, hi)                \
     { D_OPTION_ENV_INT_RANGE_KNOB(name, knob, 2, hi, help),                    \
-      GT_META_ON(group, GT_HINT_NONE, GT_ON_VERTEX | GT_ON_CELL) }
+      GT_META_ON(group, GT_HINT_NONE,                                         \
+                 GT_ON_VERTEX | GT_ON_CELL | GT_ON_FEATURE) }
 
 static const struct gt_djin_row GT_FEATURE_TABLE[] =
 {

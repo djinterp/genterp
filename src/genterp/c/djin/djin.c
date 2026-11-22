@@ -2,14 +2,14 @@
 * genterp [c]                                                             djin.c
 *
 *   Registering djins, reading them through chains of instances, binding by
-* full name with real ranges held, and the exports a generated settings form
-* is built from.
+* full name with real ranges held, spreads bound and drawn, and the exports
+* a generated settings form is built from.
 *
 *
 * path:      /src/genterp/c/djin/djin.c
 * link(s):   TBA
 * author(s): Samuel 'teer' Neal-Blim                         created: 2026.11.10
-*                                                            revised: 2026.11.10
+*                                                            revised: 2026.11.22
 *******************************************************************************/
 
 #include "../../../../inc/genterp/c/djin/djin.h"  // corresponding header
@@ -18,6 +18,8 @@
 #include <stdio.h>   // snprintf
 #include <stdlib.h>  // strtod, malloc, free
 #include <string.h>  // memchr, memcpy, strlen, strncmp
+// genterp
+#include "../../../../inc/genterp/c/kit/spread.h"  // dj_spread, d_spread_*
 
 
 //==============================================================================
@@ -26,6 +28,27 @@
 
 // the sources a binding can come from, by index: PROGRAM to OVERRIDE
 #define GT_INTERNAL_SOURCES (D_OPTION_ENV_SOURCE_OVERRIDE + 1)
+
+// colors drawn through a spread, kept for a reader: the last this many
+#define GT_INTERNAL_DRAWN 64u
+
+// gt_internal_spread
+//   one spread binding: of a djin's row, from a source, in a scope named by
+// its instance or scope name (so it follows the name when ids move), with
+// its text as written, the spread read from that text, and the value each
+// item -- or each end of a range -- stands for, checked as the row checks a
+// value.
+struct gt_internal_spread
+{
+    const struct gt_djin*      djin;
+    uint32_t                   row;
+    int32_t                    source;
+    char*                      scope;   // owned; null for the global scope
+    char*                      text;    // owned: the spread as written
+    char*                      words;   // owned: a text row's items' text
+    struct dj_spread           spread;  // read from text
+    struct dj_option_env_value values[D_SPREAD_ITEMS];
+};
 
 // everything the djins keep between calls. It was nine variables at file
 // scope; it is one struct, so that a process may hold many (ruling 12).
@@ -47,6 +70,14 @@ struct gt_djin_state
     // return it
     void*              module;
     void             (*module_free)(void* _module);
+    // every spread binding, of every djin (7.); the seed they are drawn
+    // under; the colors last drawn
+    struct gt_internal_spread* spreads;
+    uint32_t                   spread_count;
+    uint32_t                   spread_capacity;
+    uint64_t                   seed;
+    char                       drawn[GT_INTERNAL_DRAWN][8];
+    uint32_t                   drawn_next;
 };
 
 // The functions of this file take no state: each acts on the state in use.
@@ -77,6 +108,14 @@ gt_internal_state_clear(struct gt_djin_state* _state)
         gt_strbuf_free(&_state->held[s]);
     }
 
+    for (uint32_t i = 0u; i < _state->spread_count; ++i)
+    {
+        free(_state->spreads[i].scope);
+        free(_state->spreads[i].text);
+        free(_state->spreads[i].words);
+    }
+
+    free(_state->spreads);
     free(_state->instance_text);
     free((void*)_state->instances);
     memset(_state, 0, sizeof(*_state));
@@ -183,6 +222,17 @@ gt_internal_source_name(int32_t _source)
 //==============================================================================
 // 2.  REGISTERING
 //==============================================================================
+
+// written in 7.: what a source's spreads are forgotten by
+static void gt_internal_spread_forget(struct gt_djin_state* _state,
+                                      const struct gt_djin* _djin,
+                                      int32_t               _row,
+                                      int32_t               _source,
+                                      int32_t               _which,
+                                      const char*           _scope);
+#define GT_INTERNAL_ANY_SCOPE   0  // every scope
+#define GT_INTERNAL_THIS_SCOPE  1  // the scope named, or the global one
+#define GT_INTERNAL_SCOPED      2  // every scope but the global one
 
 static void
 gt_internal_djin_bind_program(struct gt_djin* _djin)
@@ -344,6 +394,8 @@ gt_djin_unregister_all_in(struct gt_djin_state* _state)
             (void)d_option_env_registry_remove(d->registry, &d->frame);
         }
 
+        gt_internal_spread_forget(_state, d, -1, -1, GT_INTERNAL_ANY_SCOPE,
+                                  NULL);
         d->registry = NULL;
         memset(&d->frame, 0, sizeof(d->frame));
     }
@@ -449,6 +501,12 @@ gt_djin_row_index(const struct gt_djin* _djin,
 void
 gt_djin_clear(struct gt_djin* _djin)
 {
+    if (_djin->state != NULL)
+    {
+        gt_internal_spread_forget(_djin->state, _djin, -1, -1,
+                                  GT_INTERNAL_ANY_SCOPE, NULL);
+    }
+
     d_option_env_clear(&_djin->frame);
     gt_internal_djin_bind_program(_djin);
 
@@ -460,6 +518,12 @@ gt_djin_clear_source(struct gt_djin* _djin,
                      int32_t         _source)
 {
     const uint32_t scopes = _djin->frame.scope_count;
+
+    if (_djin->state != NULL)
+    {
+        gt_internal_spread_forget(_djin->state, _djin, -1, _source,
+                                  GT_INTERNAL_ANY_SCOPE, NULL);
+    }
 
     for (uint32_t s = 0u; s <= scopes; ++s)
     {
@@ -785,12 +849,12 @@ keeps the best of them by standing, the earlier (more specific) on a tie;
 then the global binding takes over only by standing strictly higher. With
 no binding anywhere the default stands.
 */
-int32_t
-gt_djin_get(const struct gt_djin*       _djin,
-            uint32_t                    _row,
-            const int32_t*              _chain,
-            uint32_t                    _count,
-            struct dj_option_env_value* _value)
+static int32_t
+gt_internal_get(const struct gt_djin*       _djin,
+                uint32_t                    _row,
+                const int32_t*              _chain,
+                uint32_t                    _count,
+                struct dj_option_env_value* _value)
 {
     const uint32_t var        = gt_djin_var(_djin, _row);
     int32_t        best_place = -1;
@@ -853,6 +917,75 @@ gt_djin_get(const struct gt_djin*       _djin,
     }
 
     return best_place;
+}
+
+// written in 7.: a value drawn through the spread in force, if one is
+static void gt_internal_spread_draw(const struct gt_djin*       _djin,
+                                    uint32_t                    _row,
+                                    const int32_t*              _chain,
+                                    uint32_t                    _count,
+                                    int32_t                     _place,
+                                    const char*                 _element,
+                                    struct dj_option_env_value* _value);
+
+int32_t
+gt_djin_get_for(const struct gt_djin*       _djin,
+                uint32_t                    _row,
+                const int32_t*              _chain,
+                uint32_t                    _count,
+                const char*                 _element,
+                struct dj_option_env_value* _value)
+{
+    const int32_t place = gt_internal_get(_djin, _row, _chain, _count,
+                                          _value);
+
+    // nothing is looked for where the djin holds no spread
+    if ( (_djin->spreads > 0) &&
+         (place >= 0) )
+    {
+        gt_internal_spread_draw(_djin, _row, _chain, _count, place,
+                                _element, _value);
+    }
+
+    return place;
+}
+
+int32_t
+gt_djin_get(const struct gt_djin*       _djin,
+            uint32_t                    _row,
+            const int32_t*              _chain,
+            uint32_t                    _count,
+            struct dj_option_env_value* _value)
+{
+    return gt_djin_get_for(_djin, _row, _chain, _count, NULL, _value);
+}
+
+double
+gt_djin_real_for(const struct gt_djin* _djin,
+                 uint32_t              _row,
+                 const int32_t*        _chain,
+                 uint32_t              _count,
+                 const char*           _element)
+{
+    struct dj_option_env_value v;
+
+    (void)gt_djin_get_for(_djin, _row, _chain, _count, _element, &v);
+
+    return v.real;
+}
+
+int64_t
+gt_djin_int_for(const struct gt_djin* _djin,
+                uint32_t              _row,
+                const int32_t*        _chain,
+                uint32_t              _count,
+                const char*           _element)
+{
+    struct dj_option_env_value v;
+
+    (void)gt_djin_get_for(_djin, _row, _chain, _count, _element, &v);
+
+    return v.integer;
 }
 
 double
@@ -1331,6 +1464,84 @@ gt_internal_value_ok(const struct gt_djin_row*         _row,
     return 1;
 }
 
+// written in 7.: where an entry is, and the spread a binding in force for
+// one scope stands for
+static int32_t gt_internal_spread_find(const struct gt_djin_state* _state,
+                                       const struct gt_djin*       _djin,
+                                       uint32_t                    _row,
+                                       int32_t                     _source,
+                                       const char*                 _scope);
+static const struct gt_internal_spread* gt_internal_spread_in_force(
+    const struct gt_djin* _djin,
+    uint32_t              _scope,
+    uint32_t              _var,
+    uint32_t              _row);
+
+// written in 7.: a statement whose value is a spread, and the resolver
+// asked for a name's instance
+static int  gt_internal_spread_value(const char*  _statement,
+                                     const char** _value,
+                                     size_t*      _size);
+static int32_t gt_internal_put_spread(struct gt_djin_state* _state,
+    struct dj_option_env_registry* _registry,
+    const char*                    _name,
+    size_t                         _size,
+    const char*                    _value,
+    size_t                         _value_size,
+    int32_t                        _source,
+    char*                          _message,
+    size_t                         _capacity);
+
+// asks the resolver for the instance a name's scope names: 1 when it made
+// one
+static int
+gt_internal_resolve_scope(struct gt_djin_state* _state,
+                          const char*           _name,
+                          size_t                _size)
+{
+    const char* first = (const char*)memchr(_name, '.', _size);
+    const char* last  = NULL;
+
+    if ( (_state->resolver == NULL) ||
+         (_state->carrying) )
+    {
+        return 0;
+    }
+
+    for (const char* p = _name + _size; p > _name; --p)
+    {
+        if (p[-1] == '.')
+        {
+            last = p - 1;
+            break;
+        }
+    }
+
+    return ( (first != NULL) &&
+             (last != NULL)  &&
+             (last > first)  &&
+             _state->resolver(first + 1, (size_t)(last - first - 1),
+                              _state->resolver_context) ) ? 1 : 0;
+}
+
+// the name a scope id stands for in a djin's frame; null for the global one
+static const char*
+gt_internal_scope_name(const struct gt_djin* _djin,
+                       uint32_t              _scope)
+{
+    const uint32_t index = D_OPTION_ENV_ID_INDEX(_scope);
+
+    if ( (_scope == D_OPTION_ENV_GLOBAL) ||
+         (index == 0u) ||
+         (index > _djin->frame.scope_count) ||
+         (_djin->frame.scopes == NULL) )
+    {
+        return NULL;
+    }
+
+    return _djin->frame.scopes[index - 1u];
+}
+
 int32_t
 gt_settings_put_in(struct gt_djin_state* _state,
     struct dj_option_env_registry* _registry,
@@ -1351,6 +1562,45 @@ gt_settings_put_in(struct gt_djin_state* _state,
         gt_internal_say(_message, _capacity, "no setting is named");
 
         return GT_ERR_SETTING;
+    }
+
+    // a spread: "6..9", "a|b:3", "#000..#fff"
+    {
+        const char* spread      = NULL;
+        size_t      spread_size = 0u;
+
+        if ( (!unset) &&
+             gt_internal_spread_value(_statement, &spread, &spread_size) )
+        {
+            struct gt_internal_name target;
+
+            gt_internal_resolve_name(_state, _registry, name, size, &target);
+
+            if ( (target.row < 0) &&
+                 gt_internal_resolve_scope(_state, name, size) )
+            {
+                gt_internal_resolve_name(_state, _registry, name, size,
+                                         &target);
+            }
+
+            // a text or a flag set may hold '|' or ".." as one value: only
+            // a row that takes a spread, or a number, a choice or a bool
+            // that does not, is answered here
+            const int32_t kind = (target.row >= 0)
+                                     ? target.djin->rows[target.row].var.kind
+                                     : D_OPTION_ENV_KIND_TEXT;
+
+            if ( (target.row >= 0) &&
+                 ( (gt_djin_row_spreads(&target.djin->rows[target.row]) !=
+                    0) ||
+                   ( (kind != D_OPTION_ENV_KIND_TEXT) &&
+                     (kind != D_OPTION_ENV_KIND_FLAGS) ) ) )
+            {
+                return gt_internal_put_spread(_state, _registry, name, size,
+                                              spread, spread_size, _source,
+                                              _message, _capacity);
+            }
+        }
     }
 
     // the binding this source made before, to give back if the new one is
@@ -1379,30 +1629,10 @@ gt_settings_put_in(struct gt_djin_state* _state,
 
     // a scope that does not exist yet may be one the resolver can make
     if ( (status == D_OPTION_STATUS_KEY_ABSENT) &&
-         (_state->resolver != NULL) &&
-         (!_state->carrying) )
+         gt_internal_resolve_scope(_state, name, size) )
     {
-        const char* first = (const char*)memchr(name, '.', size);
-        const char* last  = NULL;
-
-        for (const char* p = name + size; p > name; --p)
-        {
-            if (p[-1] == '.')
-            {
-                last = p - 1;
-                break;
-            }
-        }
-
-        if ( (first != NULL) &&
-             (last != NULL)  &&
-             (last > first)  &&
-             _state->resolver(first + 1, (size_t)(last - first - 1),
-                        _state->resolver_context) )
-        {
-            r      = d_option_env_registry_put(_registry, _statement, _source);
-            status = d_option_result_status(&r);
-        }
+        r      = d_option_env_registry_put(_registry, _statement, _source);
+        status = d_option_result_status(&r);
     }
 
     struct gt_internal_name resolved;
@@ -1503,6 +1733,15 @@ gt_settings_put_in(struct gt_djin_state* _state,
 
             return GT_ERR_SETTING;
         }
+    }
+
+    // one value, or none, from this source in this scope: no spread
+    if (resolved.row >= 0)
+    {
+        gt_internal_spread_forget(_state, resolved.djin, resolved.row,
+                                  _source, GT_INTERNAL_THIS_SCOPE,
+                                  gt_internal_scope_name(resolved.djin,
+                                                         resolved.scope));
     }
 
     return GT_OK;
@@ -1715,8 +1954,23 @@ gt_settings_explain_in(struct gt_djin_state* _state,
 
     (void)d_option_env_get(resolved.frame, resolved.scope, resolved.var, &v);
     gt_djin_value_text(&row->var, &v, value, sizeof(value));
-    gt_strbuf_printf(_out, "%s = %s (%s)", _name, value,
+
+    const struct gt_internal_spread* spread = gt_internal_spread_in_force(
+                                                  resolved.djin,
+                                                  resolved.scope,
+                                                  resolved.var,
+                                                  (uint32_t)resolved.row);
+
+    gt_strbuf_printf(_out, "%s = %s (%s)", _name,
+                     (spread != NULL) ? spread->text : value,
                      v.bound ? gt_internal_source_name(v.source) : "default");
+
+    if (spread != NULL)
+    {
+        gt_strbuf_append(_out, "\n  a spread: each element that reads it "
+                               "draws its own value, the same each time it "
+                               "is grown");
+    }
 
     // what the value in force won over, in the order they would take over
     struct dj_option_env_layer layers[GT_INTERNAL_LAYERS];
@@ -1809,7 +2063,16 @@ gt_settings_get_in(struct gt_djin_state* _state,
     (void)d_option_env_get(resolved.frame, resolved.scope, resolved.var, &v);
     gt_djin_value_text(&resolved.djin->rows[resolved.row].var, &v, value,
                        sizeof(value));
-    gt_strbuf_printf(_out, "%s = %s", _name, value);
+
+    // a spread is shown as it is written
+    const struct gt_internal_spread* spread = gt_internal_spread_in_force(
+                                                  resolved.djin,
+                                                  resolved.scope,
+                                                  resolved.var,
+                                                  (uint32_t)resolved.row);
+
+    gt_strbuf_printf(_out, "%s = %s", _name,
+                     (spread != NULL) ? spread->text : value);
 
     return GT_OK;
 }
@@ -1919,10 +2182,11 @@ static void
 gt_internal_json_on(struct gt_strbuf* _out,
                     int32_t           _on)
 {
-    static const char* const NAMES[] = { "vertex", "edge", "cell" };
+    static const char* const NAMES[] = { "vertex", "edge", "cell",
+                                         "feature" };
     int                      first   = 1;
 
-    for (int32_t b = 0; b < 3; ++b)
+    for (int32_t b = 0; b < 4; ++b)
     {
         if ((_on & (1 << b)) != 0)
         {
@@ -1996,6 +2260,17 @@ gt_djin_schema_json_in(struct gt_djin_state* _state,
                              row->meta.scoped ? "true" : "false");
             gt_internal_json_on(_out, row->meta.scoped);
             gt_strbuf_append(_out, "]");
+
+            // the spreads it takes: what a form offers beside one value
+            {
+                const int32_t takes = gt_djin_row_spreads(row);
+
+                gt_strbuf_printf(_out, ",\"spreads\":[%s%s%s]",
+                                 (takes & GT_SPREAD_RANGE) ? "\"range\"" : "",
+                                 ( (takes & GT_SPREAD_RANGE) &&
+                                   (takes & GT_SPREAD_LIST) ) ? "," : "",
+                                 (takes & GT_SPREAD_LIST) ? "\"list\"" : "");
+            }
 
             if (row->var.kind == D_OPTION_ENV_KIND_REAL)
             {
@@ -2072,13 +2347,32 @@ gt_djin_values_json_in(struct gt_djin_state* _state,
 
             (void)d_option_env_get(&djin->frame, D_OPTION_ENV_GLOBAL,
                                    gt_djin_var(djin, i), &v);
+
+            const struct gt_internal_spread* spread =
+                gt_internal_spread_in_force(djin, D_OPTION_ENV_GLOBAL,
+                                            gt_djin_var(djin, i), i);
+
+            // a spread's value is the one a read with no element draws
+            if (spread != NULL)
+            {
+                (void)gt_djin_get(djin, i, NULL, 0u, &v);
+            }
+
             gt_strbuf_append(_out, (i > 0u) ? "," : "");
             gt_strbuf_json_string(_out, djin->rows[i].var.name);
             gt_strbuf_append(_out, ":{\"v\":");
             gt_internal_json_value(_out, &djin->rows[i].var, &v);
-            gt_strbuf_printf(_out, ",\"s\":\"%s\"}",
+            gt_strbuf_printf(_out, ",\"s\":\"%s\"",
                              v.bound ? gt_internal_source_name(v.source)
                                      : "default");
+
+            if (spread != NULL)
+            {
+                gt_strbuf_append(_out, ",\"r\":");
+                gt_strbuf_json_string(_out, spread->text);
+            }
+
+            gt_strbuf_append(_out, "}");
         }
 
         gt_strbuf_append(_out, "}");
@@ -2201,13 +2495,28 @@ gt_internal_binding_out(const struct gt_djin*             _djin,
 
     gt_djin_value_text(var, &_layer->value, value, sizeof(value));
 
+    // a spread's anchor stands for the spread: it is written whole
+    const int32_t at = (_djin->state != NULL)
+                           ? gt_internal_spread_find(_djin->state, _djin, _row,
+                                                     _layer->value.source,
+                                                     sname)
+                           : -1;
+
+    if ( (at >= 0) &&
+         ctx->script )
+    {
+        snprintf(value, sizeof(value), "%s", _djin->state->spreads[at].text);
+    }
+
     if (ctx->script)
     {
         gt_strbuf_printf(ctx->out, "%s.%s%s%s=", _djin->name,
                          sname ? sname : "", sname ? "." : "", var->name);
 
+        // a spread of a text row -- a color's -- is quoted, as '#' is in it
         if ( (var->kind == D_OPTION_ENV_KIND_TEXT) &&
-             gt_internal_needs_quotes(value) )
+             ( gt_internal_needs_quotes(value) ||
+               (at >= 0) ) )
         {
             gt_strbuf_append(ctx->out, "\"");
 
@@ -2241,8 +2550,16 @@ gt_internal_binding_out(const struct gt_djin*             _djin,
     gt_strbuf_json_string(ctx->out, var->name);
     gt_strbuf_append(ctx->out, ",\"v\":");
     gt_internal_json_value(ctx->out, var, &_layer->value);
-    gt_strbuf_printf(ctx->out, ",\"s\":\"%s\"}",
+    gt_strbuf_printf(ctx->out, ",\"s\":\"%s\"",
                      gt_internal_source_name(_layer->value.source));
+
+    if (at >= 0)
+    {
+        gt_strbuf_append(ctx->out, ",\"r\":");
+        gt_strbuf_json_string(ctx->out, _djin->state->spreads[at].text);
+    }
+
+    gt_strbuf_append(ctx->out, "}");
 
     return;
 }
@@ -2328,6 +2645,10 @@ gt_internal_unbind_scoped(struct gt_djin_state* _state)
             continue;
         }
 
+        // the carried scripts bind each scoped spread again
+        gt_internal_spread_forget(_state, djin, -1, -1, GT_INTERNAL_SCOPED,
+                                  NULL);
+
         for (uint32_t s = 0u; s < djin->frame.scope_count; ++s)
         {
             const uint32_t scope = gt_djin_scope(djin, (int32_t)s);
@@ -2395,10 +2716,23 @@ gt_djin_chain_json_in(struct gt_djin_state* _state,
             gt_strbuf_json_string(_out, djin->rows[i].var.name);
             gt_strbuf_append(_out, ":{\"v\":");
             gt_internal_json_value(_out, &djin->rows[i].var, &v);
-            gt_strbuf_printf(_out, ",\"s\":\"%s\",\"at\":%d}",
+            gt_strbuf_printf(_out, ",\"s\":\"%s\",\"at\":%d",
                              (won < 0) ? "default"
                                        : gt_internal_source_name(v.source),
                              (int)won);
+
+            {
+                char spread[512];
+
+                if (gt_djin_spread(djin, i, _chain, _count, spread,
+                                   sizeof(spread)) > 0u)
+                {
+                    gt_strbuf_append(_out, ",\"r\":");
+                    gt_strbuf_json_string(_out, spread);
+                }
+            }
+
+            gt_strbuf_append(_out, "}");
         }
 
         if (!first)
@@ -2420,4 +2754,801 @@ gt_djin_chain_json(const int32_t*    _chain,
 {
     gt_djin_chain_json_in(g_state, _chain, _count, _on, _out);
     return;
+}
+
+
+//==============================================================================
+// 7.  SPREADS
+//==============================================================================
+//   A spread binding is a value binding in djinterp's frame -- its anchor: a
+// range's low end, a list's first item of weight -- and an entry here that
+// says the binding stands for a spread. So standing, scopes, sources and
+// removal are djinterp's, and nothing here decides which binding is in
+// force; only what a binding in force gives when it is a spread. An entry
+// names its scope by name, so it follows the scope when ids move.
+
+// the forms of spread a row takes
+int32_t
+gt_djin_row_spreads(const struct gt_djin_row* _row)
+{
+    if ( (_row == NULL) ||
+         (_row->meta.fixed) ||
+         (_row->meta.hint == GT_HINT_SEED) )
+    {
+        return 0;
+    }
+
+    switch (_row->var.kind)
+    {
+        case D_OPTION_ENV_KIND_BOOL:
+        case D_OPTION_ENV_KIND_CHOICE:
+            return GT_SPREAD_LIST;
+
+        case D_OPTION_ENV_KIND_INT:
+        case D_OPTION_ENV_KIND_REAL:
+            return GT_SPREAD_RANGE | GT_SPREAD_LIST;
+
+        case D_OPTION_ENV_KIND_TEXT:
+            return (_row->meta.hint == GT_HINT_COLOR)
+                       ? (GT_SPREAD_RANGE | GT_SPREAD_LIST) : 0;
+
+        default:
+            return 0;
+    }
+}
+
+// the kit's kind for a row's ends and items
+static int32_t
+gt_internal_spread_kind(const struct gt_djin_row* _row)
+{
+    switch (_row->var.kind)
+    {
+        case D_OPTION_ENV_KIND_INT:
+            return D_SPREAD_INT;
+
+        case D_OPTION_ENV_KIND_REAL:
+            return D_SPREAD_REAL;
+
+        case D_OPTION_ENV_KIND_TEXT:
+            return D_SPREAD_COLOR;
+
+        default:
+            return D_SPREAD_WORD;
+    }
+}
+
+void
+gt_djin_set_seed_in(struct gt_djin_state* _state,
+                    uint64_t              _seed)
+{
+    _state->seed = _seed;
+
+    return;
+}
+
+uint64_t
+gt_djin_seed_in(const struct gt_djin_state* _state)
+{
+    return _state->seed;
+}
+
+void
+gt_djin_set_seed(uint64_t _seed)
+{
+    gt_djin_set_seed_in(g_state, _seed);
+
+    return;
+}
+
+uint64_t
+gt_djin_seed(void)
+{
+    return gt_djin_seed_in(g_state);
+}
+
+static int
+gt_internal_same_scope(const char* _a,
+                       const char* _b)
+{
+    return ( (_a == NULL) && (_b == NULL) ) ||
+           ( (_a != NULL) && (_b != NULL) && (strcmp(_a, _b) == 0) );
+}
+
+// the entry of a djin's row from a source in a scope, or -1
+static int32_t
+gt_internal_spread_find(const struct gt_djin_state* _state,
+                        const struct gt_djin*       _djin,
+                        uint32_t                    _row,
+                        int32_t                     _source,
+                        const char*                 _scope)
+{
+    for (uint32_t i = 0u; i < _state->spread_count; ++i)
+    {
+        const struct gt_internal_spread* e = &_state->spreads[i];
+
+        if ( (e->djin == _djin) &&
+             (e->row == _row) &&
+             (e->source == _source) &&
+             gt_internal_same_scope(e->scope, _scope) )
+        {
+            return (int32_t)i;
+        }
+    }
+
+    return -1;
+}
+
+/*
+gt_internal_spread_forget
+  Removes entries of a djin: of one row or every row (-1), one source or
+every source (-1), and of the scope _scope names (GT_INTERNAL_THIS_SCOPE;
+null for the global one), every scope, or every scope but the global one.
+*/
+static void
+gt_internal_spread_forget(struct gt_djin_state* _state,
+                          const struct gt_djin* _djin,
+                          int32_t               _row,
+                          int32_t               _source,
+                          int32_t               _which,
+                          const char*           _scope)
+{
+    uint32_t kept = 0u;
+
+    for (uint32_t i = 0u; i < _state->spread_count; ++i)
+    {
+        struct gt_internal_spread* e    = &_state->spreads[i];
+        const int                  goes =
+            (e->djin == _djin) &&
+            ( (_row < 0) || (e->row == (uint32_t)_row) ) &&
+            ( (_source < 0) || (e->source == _source) ) &&
+            ( (_which == GT_INTERNAL_ANY_SCOPE) ||
+              ( (_which == GT_INTERNAL_SCOPED) && (e->scope != NULL) ) ||
+              ( (_which == GT_INTERNAL_THIS_SCOPE) &&
+                gt_internal_same_scope(e->scope, _scope) ) );
+
+        if (goes)
+        {
+            free(e->scope);
+            free(e->text);
+            free(e->words);
+            ((struct gt_djin*)_djin)->spreads -= 1;
+            continue;
+        }
+
+        if (kept != i)
+        {
+            _state->spreads[kept] = *e;
+        }
+
+        ++kept;
+    }
+
+    _state->spread_count = kept;
+
+    return;
+}
+
+static char*
+gt_internal_copy(const char* _text,
+                 size_t      _size)
+{
+    char* copy = (char*)malloc(_size + 1u);
+
+    if (copy != NULL)
+    {
+        memcpy(copy, _text, _size);
+        copy[_size] = '\0';
+    }
+
+    return copy;
+}
+
+/*
+gt_internal_spread_value
+  Whether a statement's value is a spread, and where its text lies: a value
+holding '|', or "..", once any quotes round it are taken off. A quoted
+value is how a color's spread is written in a script, where '#' would begin
+a comment.
+*/
+static int
+gt_internal_spread_value(const char*  _statement,
+                         const char** _value,
+                         size_t*      _size)
+{
+    const char* eq = strchr(_statement, '=');
+
+    if (eq == NULL)
+    {
+        return 0;
+    }
+
+    const char* v = eq + 1;
+
+    while ( (*v == ' ') ||
+            (*v == '\t') )
+    {
+        ++v;
+    }
+
+    size_t n = 0u;
+
+    if (*v == '"')
+    {
+        ++v;
+
+        while ( (v[n] != '\0') &&
+                (v[n] != '"') )
+        {
+            ++n;
+        }
+    }
+    else
+    {
+        while ( (v[n] != '\0') &&
+                (v[n] != '#')  &&
+                (v[n] != ';') )
+        {
+            ++n;
+        }
+
+        while ( (n > 0u) &&
+                ( (v[n - 1u] == ' ') || (v[n - 1u] == '\t') ||
+                  (v[n - 1u] == '\r') || (v[n - 1u] == '\n') ) )
+        {
+            --n;
+        }
+    }
+
+    for (size_t i = 0u; i < n; ++i)
+    {
+        if ( (v[i] == '|') ||
+             ( (v[i] == '.') && (i + 1u < n) && (v[i + 1u] == '.') ) )
+        {
+            *_value = v;
+            *_size  = n;
+
+            return 1;
+        }
+    }
+
+    return 0;
+}
+
+// a statement binding one value of a row, quoted where it is text
+static void
+gt_internal_statement(char*       _out,
+                      size_t      _capacity,
+                      const char* _name,
+                      size_t      _size,
+                      int32_t     _kind,
+                      const char* _value,
+                      size_t      _value_size)
+{
+    snprintf(_out, _capacity,
+             (_kind == D_OPTION_ENV_KIND_TEXT) ? "%.*s=\"%.*s\""
+                                                : "%.*s=%.*s",
+             (int)_size, _name, (int)_value_size, _value);
+
+    return;
+}
+
+static const char*
+gt_internal_spread_reason(int32_t _status)
+{
+    switch (_status)
+    {
+        case D_SPREAD_ORDER:
+            return "its high end is below its low end";
+        case D_SPREAD_MODE:
+            return "a mode lies within its range, and only a real's range "
+                   "has one";
+        case D_SPREAD_MANY:
+            return "a list holds 32 items at most";
+        case D_SPREAD_UNORDERED:
+            return "its values have no order: it takes a list, A|B";
+        case D_SPREAD_NOTHING:
+            return "every weight is 0";
+        default:
+            return "it is not a range, LOW..HIGH, nor a list, A|B:WEIGHT";
+    }
+}
+
+/*
+gt_internal_put_spread
+  Binds a spread from a source. Each end of a range, and each item of a
+list, is bound in turn as the row's value and read back, so it is accepted
+exactly as that value would be; then the anchor is bound, and the entry
+made. A refusal gives back what the source held before -- a spread, a
+value, or nothing -- and names the end or item refused.
+*/
+static int32_t
+gt_internal_put_spread(struct gt_djin_state* _state,
+    struct dj_option_env_registry* _registry,
+    const char*                    _name,
+    size_t                         _size,
+    const char*                    _value,
+    size_t                         _value_size,
+    int32_t                        _source,
+    char*                          _message,
+    size_t                         _capacity)
+{
+    struct gt_internal_name   target;
+    struct dj_spread          spread;
+    char                      text[512];
+    char                      statement[512];
+
+    gt_internal_resolve_name(_state, _registry, _name, _size, &target);
+
+    const struct gt_djin_row* row   = &target.djin->rows[target.row];
+    const int32_t             takes = gt_djin_row_spreads(row);
+    const int32_t             kind  = gt_internal_spread_kind(row);
+    const char*               scope = gt_internal_scope_name(target.djin,
+                                                             target.scope);
+
+    if (takes == 0)
+    {
+        snprintf(text, sizeof(text), "%.*s takes one value, not a spread: "
+                 "\"%.*s\"", (int)_size, _name, (int)_value_size, _value);
+        gt_internal_say(_message, _capacity, text);
+
+        return GT_ERR_SETTING;
+    }
+
+    int32_t status = d_spread_read(_value, _value_size, kind, &spread);
+
+    if ( (status == D_SPREAD_OK) &&
+         (spread.form == D_SPREAD_RANGE) &&
+         ((takes & GT_SPREAD_RANGE) == 0) )
+    {
+        status = D_SPREAD_UNORDERED;
+    }
+
+    if (status != D_SPREAD_OK)
+    {
+        snprintf(text, sizeof(text), "%.*s: \"%.*s\": %s", (int)_size, _name,
+                 (int)_value_size, _value, gt_internal_spread_reason(status));
+        gt_internal_say(_message, _capacity, text);
+
+        return GT_ERR_SETTING;
+    }
+
+    // what this source held before: a spread, a value, or nothing
+    char                       before_spread[512];
+    char                       before_value[256];
+    struct dj_option_env_value previous;
+    const int32_t              was    = gt_internal_spread_find(
+                                            _state, target.djin,
+                                            (uint32_t)target.row, _source,
+                                            scope);
+    int                        had    = 0;
+
+    before_spread[0] = '\0';
+    before_value[0]  = '\0';
+
+    if (was >= 0)
+    {
+        snprintf(before_spread, sizeof(before_spread), "%s",
+                 _state->spreads[was].text);
+    }
+    else if (gt_internal_own_binding(target.frame, target.scope, target.var,
+                                     _source, &previous))
+    {
+        gt_djin_value_text(&row->var, &previous, before_value,
+                           sizeof(before_value));
+        had = 1;
+    }
+
+    // the scope's name, copied: binding may move the names it points into
+    char* scope_copy = (scope != NULL) ? gt_internal_copy(scope, strlen(scope))
+                                       : NULL;
+
+    // each end, or item, checked as the row's value
+    struct gt_internal_spread entry;
+    struct gt_strbuf          words;
+    const uint32_t            items = (spread.form == D_SPREAD_RANGE)
+                                          ? 2u : spread.count;
+    int32_t                   refused = -1;
+    char                      why[384];
+
+    memset(&entry, 0, sizeof(entry));
+    gt_strbuf_init(&words);
+    why[0] = '\0';
+
+    for (uint32_t i = 0u; (i < items) && (refused < 0); ++i)
+    {
+        struct dj_option_env_value v;
+
+        gt_internal_statement(statement, sizeof(statement), _name, _size,
+                              row->var.kind, _value + spread.items[i].at,
+                              spread.items[i].size);
+
+        if ( (gt_settings_put_in(_state, _registry, statement, _source, why,
+                                 sizeof(why)) != GT_OK) ||
+             (!gt_internal_own_binding(target.frame, target.scope,
+                                       target.var, _source, &v)) )
+        {
+            refused = (int32_t)i;
+            break;
+        }
+
+        entry.values[i] = v;
+
+        // a text's own copy, by its place in `words`, each ended by NUL
+        if (v.kind == D_OPTION_ENV_KIND_TEXT)
+        {
+            entry.values[i].text    = NULL;
+            entry.values[i].integer = (int64_t)words.length;
+            gt_strbuf_append(&words, (v.text != NULL) ? v.text : "");
+            gt_strbuf_append_n(&words, "", 1u);
+        }
+    }
+
+    if (refused >= 0)
+    {
+        // give back what this source held before
+        if (before_spread[0] != '\0')
+        {
+            gt_internal_statement(statement, sizeof(statement), _name, _size,
+                                  D_OPTION_ENV_KIND_TEXT, before_spread,
+                                  strlen(before_spread));
+            (void)gt_settings_put_in(_state, _registry, statement, _source,
+                                     NULL, 0u);
+        }
+        else if (had)
+        {
+            gt_internal_statement(statement, sizeof(statement), _name, _size,
+                                  row->var.kind, before_value,
+                                  strlen(before_value));
+            (void)gt_settings_put_in(_state, _registry, statement, _source,
+                                     NULL, 0u);
+        }
+        else
+        {
+            snprintf(statement, sizeof(statement), "-%.*s", (int)_size,
+                     _name);
+            (void)gt_settings_put_in(_state, _registry, statement, _source,
+                                     NULL, 0u);
+        }
+
+        snprintf(text, sizeof(text), "in the spread \"%.*s\": %s",
+                 (int)_value_size, _value,
+                 (why[0] != '\0') ? why : "an end or an item is refused");
+        gt_internal_say(_message, _capacity, text);
+        gt_strbuf_free(&words);
+        free(scope_copy);
+
+        return GT_ERR_SETTING;
+    }
+
+    // the texts' own copies, once `words` has stopped moving
+    entry.words = gt_internal_copy(gt_strbuf_text(&words), words.length);
+
+    for (uint32_t i = 0u; (entry.words != NULL) && (i < items); ++i)
+    {
+        if (entry.values[i].kind == D_OPTION_ENV_KIND_TEXT)
+        {
+            entry.values[i].text    = entry.words +
+                                      (size_t)entry.values[i].integer;
+            entry.values[i].integer = 0;
+        }
+    }
+
+    gt_strbuf_free(&words);
+
+    // the spread as written: each end, or item, as the row writes a value
+    {
+        struct gt_strbuf written;
+
+        gt_strbuf_init(&written);
+
+        for (uint32_t i = 0u; i < items; ++i)
+        {
+            char one[256];
+
+            gt_djin_value_text(&row->var, &entry.values[i], one, sizeof(one));
+
+            if (i > 0u)
+            {
+                gt_strbuf_append(&written,
+                                 (spread.form == D_SPREAD_RANGE) ? ".." : "|");
+            }
+
+            gt_strbuf_append(&written, one);
+
+            if ( (spread.form == D_SPREAD_LIST) &&
+                 (spread.items[i].weight != 1u) )
+            {
+                gt_strbuf_printf(&written, ":%u",
+                                 (unsigned)spread.items[i].weight);
+            }
+        }
+
+        if (spread.shaped)
+        {
+            char mode[40];
+
+            gt_format_real(mode, sizeof(mode), spread.mode);
+            gt_strbuf_printf(&written, "@%s", mode);
+        }
+
+        entry.text = gt_internal_copy(gt_strbuf_text(&written),
+                                      written.length);
+        gt_strbuf_free(&written);
+    }
+
+    // the anchor: the low end, or the first item of weight
+    uint32_t anchor = 0u;
+
+    for (uint32_t i = 0u; (spread.form == D_SPREAD_LIST) && (i < items); ++i)
+    {
+        if (spread.items[i].weight > 0u)
+        {
+            anchor = i;
+            break;
+        }
+    }
+
+    gt_internal_statement(statement, sizeof(statement), _name, _size,
+                          row->var.kind, _value + spread.items[anchor].at,
+                          spread.items[anchor].size);
+
+    if ( (entry.text == NULL) ||
+         ( (entry.words == NULL) &&
+           (row->var.kind == D_OPTION_ENV_KIND_TEXT) ) ||
+         (gt_settings_put_in(_state, _registry, statement, _source, why,
+                             sizeof(why)) != GT_OK) ||
+         (d_spread_read(entry.text, strlen(entry.text), kind,
+                        &entry.spread) != D_SPREAD_OK) )
+    {
+        free(entry.text);
+        free(entry.words);
+        free(scope_copy);
+        gt_internal_say(_message, _capacity, "a spread could not be kept");
+
+        return GT_ERR_MEMORY;
+    }
+
+    // the entry, in place of whatever this source held there
+    if (_state->spread_count == _state->spread_capacity)
+    {
+        const uint32_t             room  = (_state->spread_capacity > 0u)
+                                               ? _state->spread_capacity * 2u
+                                               : 8u;
+        struct gt_internal_spread* grown =
+            (struct gt_internal_spread*)realloc(
+                _state->spreads, sizeof(struct gt_internal_spread) * room);
+
+        if (grown == NULL)
+        {
+            free(entry.text);
+            free(entry.words);
+            free(scope_copy);
+            gt_internal_say(_message, _capacity, "no memory for a spread");
+
+            return GT_ERR_MEMORY;
+        }
+
+        _state->spreads         = grown;
+        _state->spread_capacity = room;
+    }
+
+    gt_internal_spread_forget(_state, target.djin, target.row, _source,
+                              GT_INTERNAL_THIS_SCOPE, scope_copy);
+
+    entry.djin   = target.djin;
+    entry.row    = (uint32_t)target.row;
+    entry.source = _source;
+    entry.scope  = scope_copy;
+    _state->spreads[_state->spread_count++] = entry;
+    ((struct gt_djin*)target.djin)->spreads += 1;
+
+    return GT_OK;
+}
+
+/*
+gt_internal_spread_draw
+  Where the binding in force -- found at _place of the chain, or globally
+at _count -- is a spread's anchor, the value drawn for the element in its
+place: the element named, else the chain's first instance, else the world.
+A stream of its own: the djins' seed, then the djin's name, the row's and
+the element's (kit/spread.h).
+*/
+static void
+gt_internal_spread_draw(const struct gt_djin*       _djin,
+                        uint32_t                    _row,
+                        const int32_t*              _chain,
+                        uint32_t                    _count,
+                        int32_t                     _place,
+                        const char*                 _element,
+                        struct dj_option_env_value* _value)
+{
+    struct gt_djin_state* state = _djin->state;
+    const char*           scope = NULL;
+
+    if ( (state == NULL) ||
+         (!_value->bound) )
+    {
+        return;
+    }
+
+    if ((uint32_t)_place < _count)
+    {
+        scope = ( (_chain[_place] >= 0) &&
+                  ((uint32_t)_chain[_place] < _djin->frame.scope_count) )
+                    ? _djin->frame.scopes[_chain[_place]] : NULL;
+
+        if (scope == NULL)
+        {
+            return;
+        }
+    }
+
+    const int32_t at = gt_internal_spread_find(state, _djin, _row,
+                                               _value->source, scope);
+
+    if (at < 0)
+    {
+        return;
+    }
+
+    const struct gt_internal_spread* e = &state->spreads[at];
+
+    // what draws: the element named, the chain's first instance, the world
+    const char* element = ( (_element != NULL) && (_element[0] != '\0') )
+                              ? _element : "";
+
+    for (uint32_t k = 0u; (element[0] == '\0') && (k < _count); ++k)
+    {
+        if ( (_chain[k] >= 0) &&
+             ((uint32_t)_chain[k] < _djin->frame.scope_count) )
+        {
+            element = _djin->frame.scopes[_chain[k]];
+            break;
+        }
+    }
+
+    const char*      names[3] = { _djin->name, _djin->rows[_row].var.name,
+                                  element };
+    const size_t     sizes[3] = { strlen(names[0]), strlen(names[1]),
+                                  strlen(names[2]) };
+    struct dj_random stream;
+
+    d_spread_stream(&stream, state->seed, names, sizes, 3u);
+
+    if (e->spread.form == D_SPREAD_LIST)
+    {
+        const uint32_t i = d_spread_draw_item(&e->spread, &stream);
+
+        _value->integer = e->values[i].integer;
+        _value->real    = e->values[i].real;
+        _value->text    = e->values[i].text;
+
+        return;
+    }
+
+    switch (e->spread.kind)
+    {
+        case D_SPREAD_REAL:
+            _value->real = d_spread_draw_real(&e->spread, &stream);
+            break;
+
+        case D_SPREAD_INT:
+            _value->integer = d_spread_draw_int(&e->spread, &stream);
+            break;
+
+        case D_SPREAD_COLOR:
+        {
+            const uint32_t c    = d_spread_draw_color(&e->spread, &stream);
+            char*          slot = state->drawn[state->drawn_next];
+
+            state->drawn_next = (state->drawn_next + 1u) % GT_INTERNAL_DRAWN;
+            snprintf(slot, 8u, "#%06x", (unsigned)c);
+            _value->text = slot;
+            break;
+        }
+
+        default:
+            break;
+    }
+
+    return;
+}
+
+size_t
+gt_djin_spread(const struct gt_djin* _djin,
+               uint32_t              _row,
+               const int32_t*        _chain,
+               uint32_t              _count,
+               char*                 _out,
+               size_t                _capacity)
+{
+    struct dj_option_env_value v;
+    const char*                scope = NULL;
+
+    if ( (_capacity > 0u) &&
+         (_out != NULL) )
+    {
+        _out[0] = '\0';
+    }
+
+    if ( (_djin->state == NULL) ||
+         (_djin->spreads <= 0) )
+    {
+        return 0u;
+    }
+
+    const int32_t place = gt_internal_get(_djin, _row, _chain, _count, &v);
+
+    if ( (place < 0) ||
+         (!v.bound) )
+    {
+        return 0u;
+    }
+
+    if ((uint32_t)place < _count)
+    {
+        scope = _djin->frame.scopes[_chain[place]];
+    }
+
+    const int32_t at = gt_internal_spread_find(_djin->state, _djin, _row,
+                                               v.source, scope);
+
+    if (at < 0)
+    {
+        return 0u;
+    }
+
+    const char*  text = _djin->state->spreads[at].text;
+    const size_t n    = strlen(text);
+
+    if ( (_out != NULL) &&
+         (_capacity > 0u) )
+    {
+        snprintf(_out, _capacity, "%s", text);
+    }
+
+    return n;
+}
+
+/*
+gt_internal_spread_in_force
+  The spread a binding in force stands for, where the binding is read for
+one scope of a frame (as `get` and the values JSON read it): the layer
+djinterp shows, its scope and its source. Null where it is one value.
+*/
+static const struct gt_internal_spread*
+gt_internal_spread_in_force(const struct gt_djin* _djin,
+                            uint32_t              _scope,
+                            uint32_t              _var,
+                            uint32_t              _row)
+{
+    struct dj_option_env_layer layers[GT_INTERNAL_LAYERS];
+
+    if ( (_djin->state == NULL) ||
+         (_djin->spreads <= 0) )
+    {
+        return NULL;
+    }
+
+    const size_t n = d_option_env_layers(&_djin->frame, _scope, _var, layers,
+                                         GT_INTERNAL_LAYERS);
+
+    for (size_t j = 0u; (n != (size_t)-1) && (j < n) &&
+                        (j < GT_INTERNAL_LAYERS); ++j)
+    {
+        if ( (layers[j].shown) &&
+             (layers[j].value.bound) &&
+             (layers[j].frame == &_djin->frame) )
+        {
+            const int32_t at = gt_internal_spread_find(
+                                   _djin->state, _djin, _row,
+                                   layers[j].value.source,
+                                   gt_internal_scope_name(_djin,
+                                                          layers[j].scope));
+
+            return (at >= 0) ? &_djin->state->spreads[at] : NULL;
+        }
+    }
+
+    return NULL;
 }

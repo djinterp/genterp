@@ -36,11 +36,27 @@
 * whenever it registers or is cleared: how per-scope defaults are given,
 * which a row cannot hold. The biome table does this, one knob a biome.
 *
+*   SPREADS. A binding may hold the values a draw may give in place of one
+* value (kit/spread.h): "feature.volcano_height=6..9", "6..9@7" for a
+* triangle peaked at 7, "biome=forest|plains:3" by weight, a color range
+* "#204060..#60a020". Each end, and each item, is checked as a value of
+* the row is, so a spread never reaches past what the row takes (ruling
+* 21). A spread is bound in a scope and from a source as a value is, and
+* wins or yields by the same rule. What reads a row through a spread gets
+* a value drawn for the element that reads it -- the chain's first
+* instance, or the element a stage names -- from a stream of its own: the
+* djins' seed (a world sets its own), the djin, the row and the element. So
+* an element draws the same value every time it is grown, and what one
+* draws moves nothing another draws. With no spread bound nothing is drawn
+* and nothing changes. Which rows take one: an int, a real, a choice, a
+* bool and a color; not a seed, a flag set, other text, or a row its meta
+* marks fixed.
+*
 *
 * path:      /inc/genterp/c/djin/djin.h
 * link(s):   TBA
 * author(s): Samuel 'teer' Neal-Blim                         created: 2026.11.10
-*                                                            revised: 2026.11.10
+*                                                            revised: 2026.11.22
 *******************************************************************************/
 
 #ifndef GENTERP_C_DJIN_H
@@ -68,6 +84,7 @@ TABLE OF CONTENTS
     -------
     1.  Through a chain of instances
     2.  Typed
+    3.  For an element, through a spread
 4.  SETTINGS BY FULL NAME
     ---------------------
     1.  Binding
@@ -137,6 +154,7 @@ struct gt_djin_meta
     int32_t     hint;     // enum gt_hint
     int32_t     scoped;   // what reads it per instance: GT_ON_* bits; 0
                           // when only its global value is read
+    int32_t     fixed;    // 1 when it takes one value, never a spread
 };
 
 // 1.3.3
@@ -146,10 +164,11 @@ struct gt_djin_meta
 // cells can be bound in a vertex's scope and reach every cell under it.
 enum gt_on
 {
-    GT_ON_VERTEX = 1,
-    GT_ON_EDGE   = 2,
-    GT_ON_CELL   = 4,
-    GT_ON_ANY    = 7
+    GT_ON_VERTEX  = 1,
+    GT_ON_EDGE    = 2,
+    GT_ON_CELL    = 4,
+    GT_ON_ANY     = 7,  // a vertex, an edge or a cell
+    GT_ON_FEATURE = 8   // a feature, by its key (gt_world_feature_key)
 };
 
 // 1.3.2
@@ -173,15 +192,18 @@ struct gt_djin_row
 // 1.5.1
 // GT_META / GT_META_REAL / GT_META_ON / GT_META_REAL_ON
 //   macro: a row's meta: its group and hint; a real's range and step; and,
-// for the _ON forms, the instances it is read for (GT_ON_* bits).
+// for the _ON forms, the instances it is read for (GT_ON_* bits). The
+// _FIXED form is a row that takes one value and never a spread.
 #define GT_META(group, hint)                                                   \
-    { (group), -GT_DJIN_UNBOUNDED, GT_DJIN_UNBOUNDED, 0.0, (hint), 0 }
+    { (group), -GT_DJIN_UNBOUNDED, GT_DJIN_UNBOUNDED, 0.0, (hint), 0, 0 }
 #define GT_META_ON(group, hint, on)                                            \
-    { (group), -GT_DJIN_UNBOUNDED, GT_DJIN_UNBOUNDED, 0.0, (hint), (on) }
+    { (group), -GT_DJIN_UNBOUNDED, GT_DJIN_UNBOUNDED, 0.0, (hint), (on), 0 }
 #define GT_META_REAL(group, minimum, maximum, step, hint)                      \
-    { (group), (minimum), (maximum), (step), (hint), 0 }
+    { (group), (minimum), (maximum), (step), (hint), 0, 0 }
 #define GT_META_REAL_ON(group, minimum, maximum, step, hint, on)               \
-    { (group), (minimum), (maximum), (step), (hint), (on) }
+    { (group), (minimum), (maximum), (step), (hint), (on), 0 }
+#define GT_META_FIXED(group, hint)                                             \
+    { (group), -GT_DJIN_UNBOUNDED, GT_DJIN_UNBOUNDED, 0.0, (hint), 0, 1 }
 
 
 //==============================================================================
@@ -237,7 +259,7 @@ struct gt_djin
     int32_t                        viewed;       // 1 for a view's djin
     struct gt_djin_state*          state;        // the state it is
                                                  // registered in
-    int32_t                        reserved;
+    int32_t                        spreads;      // spread bindings it holds
 };
 
 // 2.4    GT_DJIN_STORAGE
@@ -426,6 +448,54 @@ const char* gt_djin_named_text(const struct gt_djin* _djin,
                                uint32_t              _row,
                                uint32_t              _scope);
 
+// 3.3    For an element, through a spread
+//------------------------------------------------------------------------------
+//   gt_djin_get, with the element that reads named: what a spread in force
+// is drawn for. A stage names an element that is no instance -- a feature
+// by its key, a cell by its name -- so that each draws its own. Null, or
+// "", draws for the chain's first instance, as gt_djin_get does; with no
+// chain, for the world.
+
+int32_t     gt_djin_get_for(const struct gt_djin*       _djin,
+                            uint32_t                    _row,
+                            const int32_t*              _chain,
+                            uint32_t                    _count,
+                            const char*                 _element,
+                            struct dj_option_env_value* _value);
+double      gt_djin_real_for(const struct gt_djin* _djin,
+                             uint32_t              _row,
+                             const int32_t*        _chain,
+                             uint32_t              _count,
+                             const char*           _element);
+int64_t     gt_djin_int_for(const struct gt_djin* _djin,
+                            uint32_t              _row,
+                            const int32_t*        _chain,
+                            uint32_t              _count,
+                            const char*           _element);
+
+// the spread in force for a row through a chain, as it is written, into
+// _out; 0, and "", when the binding in force is one value or none
+size_t      gt_djin_spread(const struct gt_djin* _djin,
+                           uint32_t              _row,
+                           const int32_t*        _chain,
+                           uint32_t              _count,
+                           char*                 _out,
+                           size_t                _capacity);
+
+// GT_SPREAD_* bits: which forms of spread a row takes; 0 for none
+enum gt_spread_takes
+{
+    GT_SPREAD_RANGE = 1,  // LOW..HIGH; for a real, LOW..HIGH@MODE too
+    GT_SPREAD_LIST  = 2   // A|B:WEIGHT|...
+};
+
+int32_t     gt_djin_row_spreads(const struct gt_djin_row* _row);
+
+// the seed every spread is drawn under, in the state in use: a world sets
+// its own when it is generated (gt_world_generate)
+void        gt_djin_set_seed(uint64_t _seed);
+uint64_t    gt_djin_seed(void);
+
 // writes a value as a settings file would: a name where it has one
 void        gt_djin_value_text(const struct dj_option_env_var*   _row,
                                const struct dj_option_env_value* _value,
@@ -604,6 +674,9 @@ void gt_djin_chain_json_in(struct gt_djin_state* _state,
     uint32_t          _count,
     int32_t           _on,
     struct gt_strbuf* _out);
+void gt_djin_set_seed_in(struct gt_djin_state* _state,
+    uint64_t _seed);
+uint64_t gt_djin_seed_in(const struct gt_djin_state* _state);
 
 
 #endif  // GENTERP_C_DJIN_H

@@ -4,8 +4,9 @@
 *   genterp's suite: the core (math, randomness, the grid), templates and
 * graphs, the djins (knobs, sources and standing, scopes, what genterp
 * checks that option_env does not), worlds (determinism, pins, cells,
-* stages, kinds), the console, and the twelve worlds whose hashes are held
-* as values. It prints `passed: N   failed: 0` last.
+* stages, kinds), the console, the worlds whose hashes are held as values,
+* and spreads: bound, written, read back and drawn for each element. It
+* prints `passed: N   failed: 0` last.
 *
 *     out/genterp_tests tests/data/course.uxo
 *
@@ -13,7 +14,7 @@
 * path:      /tests/genterp_tests.c
 * link(s):   TBA
 * author(s): Samuel 'teer' Neal-Blim                         created: 2026.11.10
-*                                                            revised: 2026.11.16
+*                                                            revised: 2026.11.22
 *******************************************************************************/
 
 #define _POSIX_C_SOURCE 200809L  // setenv
@@ -2333,6 +2334,370 @@ test_world_stem(void)
 }
 
 
+//==============================================================================
+// 8.  SPREADS
+//==============================================================================
+
+// every spread binding the djins hold
+static uint32_t
+spreads_held(void)
+{
+    uint32_t n = 0u;
+
+    for (uint32_t d = 0u; d < gt_djin_count(); ++d)
+    {
+        n += (uint32_t)gt_djin_at(d)->spreads;
+    }
+
+    return n;
+}
+
+// a feature of a kind by its key: its size, or -1 where none has that key
+static double
+feature_size(const char* _key)
+{
+    char key[160];
+
+    for (uint32_t k = 0u; k < g_world.features.count; ++k)
+    {
+        (void)gt_world_feature_key(&g_world, (int32_t)k, key, sizeof(key));
+
+        if (strcmp(key, _key) == 0)
+        {
+            return (double)((const struct gt_feature*)gt_vec_at(
+                                &g_world.features, k))->size;
+        }
+    }
+
+    return -1.0;
+}
+
+// how many features of a kind were made, and how many sizes among them
+// differ from the first; hills_made, of hills
+static uint32_t
+kind_made(int32_t   _kind,
+          uint32_t* _apart)
+{
+    uint32_t n     = 0u;
+    double   first = 0.0;
+
+    *_apart = 0u;
+
+    for (uint32_t k = 0u; k < g_world.features.count; ++k)
+    {
+        const struct gt_feature* f = (const struct gt_feature*)gt_vec_at(
+                                         &g_world.features, k);
+
+        if (f->kind != _kind)
+        {
+            continue;
+        }
+
+        if (n == 0u)
+        {
+            first = (double)f->size;
+        }
+
+        *_apart += ((double)f->size != first) ? 1u : 0u;
+        ++n;
+    }
+
+    return n;
+}
+
+static uint32_t
+hills_made(uint32_t* _apart)
+{
+    return kind_made(GT_FK_HILL, _apart);
+}
+
+// test_spreads
+//   a spread bound, refused and given back; written as a script and as JSON
+// and read back; drawn for each element, the same each time, under the
+// world's seed; one element bound alone; and nothing moved where no
+// spread is bound.
+static void
+test_spreads(void)
+{
+    struct gt_strbuf out;
+    char             text[512];
+    const int32_t    algebra = vertex_named("algebra");
+
+    gt_strbuf_init(&out);
+    clear_all();
+    CHECK(gt_world_rebuild(&g_world) == GT_OK);
+    CHECK(gt_world_generate(&g_world) == GT_OK);
+    CHECK(g_world.hash == 0xc715f102u);
+
+    // what a row takes
+    {
+        const struct gt_djin* T = gt_genterp_djin(GT_DJIN_TERRAIN);
+        const struct gt_djin* W = gt_genterp_djin(GT_DJIN_WORLD);
+        const struct gt_djin* B = gt_genterp_djin(GT_DJIN_BIOME);
+
+        CHECK(gt_djin_row_spreads(&T->rows[GT_TERRAIN_SIGMA]) ==
+              (GT_SPREAD_RANGE | GT_SPREAD_LIST));
+        CHECK(gt_djin_row_spreads(&T->rows[GT_TERRAIN_BIOME]) ==
+              GT_SPREAD_LIST);
+        CHECK(gt_djin_row_spreads(&T->rows[GT_TERRAIN_LADDER]) == 0);
+        CHECK(gt_djin_row_spreads(&W->rows[GT_WORLD_SEED]) == 0);
+        CHECK(gt_djin_row_spreads(&W->rows[GT_WORLD_STAGES]) == 0);
+        CHECK(gt_djin_row_spreads(&W->rows[GT_WORLD_CELL_LIMIT]) == 0);
+        CHECK(gt_djin_row_spreads(&B->rows[GT_BIOME_GROUND]) ==
+              (GT_SPREAD_RANGE | GT_SPREAD_LIST));
+    }
+
+    // bound, and said as written
+    CHECK(put("terrain.relief=0.5..2", D_OPTION_ENV_SOURCE_FILE));
+    CHECK(gt_settings_get(&g_reg, "terrain.relief", &out) == GT_OK);
+    CHECK(strcmp(gt_strbuf_text(&out), "terrain.relief = 0.5..2.0") == 0);
+    gt_strbuf_clear(&out);
+    gt_settings_explain(&g_reg, "terrain.relief", &out);
+    CHECK(strstr(gt_strbuf_text(&out), "0.5..2.0 (file)") != NULL);
+    CHECK(strstr(gt_strbuf_text(&out), "draws its own value") != NULL);
+
+    // each end checked as a value is; a refusal gives back what was held
+    CHECK(put_says("terrain.relief=9..12", "12.0 is out of range"));
+    CHECK(put_says("terrain.relief=9..12", "in the spread \"9..12\""));
+    CHECK(put_says("terrain.relief=3..1", "below its low end"));
+    CHECK(put_says("terrain.relief=1..3@4", "a mode lies within"));
+    CHECK(put_says("terrain.biome=forest..desert", "no order"));
+    CHECK(put_says("terrain.biome=forest|lava", "terrain.biome"));
+    CHECK(put_says("world.seed=1..4", "takes one value, not a spread"));
+    CHECK(put_says("world.cell_limit=10|20", "takes one value"));
+    CHECK(put_says("terrain.relief=a:0|b:0", "every weight is 0"));
+    gt_strbuf_clear(&out);
+    CHECK(gt_settings_get(&g_reg, "terrain.relief", &out) == GT_OK);
+    CHECK(strcmp(gt_strbuf_text(&out), "terrain.relief = 0.5..2.0") == 0);
+
+    // a text that holds '|' is one value still
+    CHECK(put("terrain.ladder=\"tundra swamp|savanna mesa alpine\"",
+              D_OPTION_ENV_SOURCE_FILE));
+    CHECK(put("-terrain.ladder", D_OPTION_ENV_SOURCE_FILE));
+
+    // a read with no element draws for the world, inside the spread; the
+    // same twice
+    {
+        const double a = real_of(GT_DJIN_TERRAIN, GT_TERRAIN_RELIEF, NULL, 0u);
+        const double b = real_of(GT_DJIN_TERRAIN, GT_TERRAIN_RELIEF, NULL, 0u);
+
+        CHECK( (a >= 0.5) && (a < 2.0) && (a == b) );
+    }
+
+    // each instance draws its own, through its chain
+    {
+        uint32_t apart  = 0u;
+        uint32_t inside = 0u;
+        double   first  = -1.0;
+
+        for (uint32_t v = 1u; v < g_world.graph.vertices.count; ++v)
+        {
+            const int32_t chain = (int32_t)v;
+            const double  x     = real_of(GT_DJIN_TERRAIN, GT_TERRAIN_RELIEF,
+                                          &chain, 1u);
+
+            inside += ( (x >= 0.5) && (x < 2.0) ) ? 1u : 0u;
+            first   = (first < 0.0) ? x : first;
+            apart  += (x != first) ? 1u : 0u;
+        }
+
+        CHECK(inside == g_world.graph.vertices.count - 1u);
+        CHECK(apart > g_world.graph.vertices.count / 2u);
+    }
+
+    // a value from the same source takes the spread's place; unset, gone
+    CHECK(put("terrain.relief=1.5", D_OPTION_ENV_SOURCE_FILE));
+    CHECK(real_of(GT_DJIN_TERRAIN, GT_TERRAIN_RELIEF, NULL, 0u) == 1.5);
+    CHECK(put("terrain.relief=0.5..2", D_OPTION_ENV_SOURCE_FILE));
+    CHECK(put("-terrain.relief", D_OPTION_ENV_SOURCE_FILE));
+    CHECK(real_of(GT_DJIN_TERRAIN, GT_TERRAIN_RELIEF, NULL, 0u) == 1.0);
+    CHECK(spreads_held() == 0u);
+
+    // a spread wins or yields by standing as a value does
+    CHECK(put("terrain.relief=0.5..2", D_OPTION_ENV_SOURCE_FILE));
+    CHECK(put("terrain.relief=3", D_OPTION_ENV_SOURCE_COMMAND_LINE));
+    CHECK(real_of(GT_DJIN_TERRAIN, GT_TERRAIN_RELIEF, &algebra, 1u) == 3.0);
+    gt_djin_clear_source(gt_genterp_djin(GT_DJIN_TERRAIN),
+                         D_OPTION_ENV_SOURCE_COMMAND_LINE);
+    CHECK(real_of(GT_DJIN_TERRAIN, GT_TERRAIN_RELIEF, &algebra, 1u) != 3.0);
+    gt_djin_clear_source(gt_genterp_djin(GT_DJIN_TERRAIN),
+                         D_OPTION_ENV_SOURCE_FILE);
+    CHECK(spreads_held() == 0u);
+
+    // lists, choices, colors
+    CHECK(put("terrain.algebra.biome=forest|desert:3",
+              D_OPTION_ENV_SOURCE_FILE));
+    gt_strbuf_clear(&out);
+    CHECK(gt_settings_get(&g_reg, "terrain.algebra.biome", &out) == GT_OK);
+    CHECK(strcmp(gt_strbuf_text(&out),
+                 "terrain.algebra.biome = forest|desert:3") == 0);
+    {
+        const char* b = gt_djin_text(gt_genterp_djin(GT_DJIN_TERRAIN),
+                                     GT_TERRAIN_BIOME, &algebra, 1u);
+
+        CHECK( (strcmp(b, "forest") == 0) || (strcmp(b, "desert") == 0) );
+    }
+    CHECK(put("biome.forest.ground=\"#204060..#60a020\"",
+              D_OPTION_ENV_SOURCE_FILE));
+    {
+        const char* c = gt_djin_named_text(gt_genterp_djin(GT_DJIN_BIOME),
+                                           GT_BIOME_GROUND, 0u);
+
+        CHECK( (strlen(c) == 7u) && (c[0] == '#') );
+    }
+
+    // written as a script and as JSON; the script read back makes the same
+    CHECK(put("feature.volcano_height=6..12@7", D_OPTION_ENV_SOURCE_FILE));
+    gt_strbuf_clear(&out);
+    gt_djin_script(D_OPTION_ENV_SOURCE_FILE, &out);
+    CHECK(strstr(gt_strbuf_text(&out),
+                 "feature.volcano_height=6.0..12.0@7.0\n") != NULL);
+    CHECK(strstr(gt_strbuf_text(&out),
+                 "terrain.algebra.biome=forest|desert:3\n") != NULL);
+    CHECK(strstr(gt_strbuf_text(&out),
+                 "biome.forest.ground=\"#204060..#60a020\"\n") != NULL);
+    snprintf(text, sizeof(text), "%s", gt_strbuf_text(&out));
+    CHECK(gt_world_generate(&g_world) == GT_OK);
+    {
+        const uint32_t with = g_world.hash;
+
+        CHECK(with != 0xc715f102u);
+        clear_all();
+        CHECK(spreads_held() == 0u);
+        CHECK(gt_settings_load(&g_reg, text, D_OPTION_ENV_SOURCE_FILE, NULL)
+              == 0);
+        CHECK(gt_world_generate(&g_world) == GT_OK);
+        CHECK(g_world.hash == with);
+    }
+    gt_strbuf_clear(&out);
+    gt_djin_bindings_json(&out);
+    CHECK(strstr(gt_strbuf_text(&out), "\"r\":\"6.0..12.0@7.0\"") != NULL);
+    gt_strbuf_clear(&out);
+    gt_djin_values_json(&out);
+    CHECK(strstr(gt_strbuf_text(&out), "\"r\":\"6.0..12.0@7.0\"") != NULL);
+    gt_strbuf_clear(&out);
+    gt_djin_schema_json(&out);
+    CHECK(strstr(gt_strbuf_text(&out),
+                 "\"spreads\":[\"range\",\"list\"]") != NULL);
+    CHECK(strstr(gt_strbuf_text(&out), "\"spreads\":[\"list\"]") != NULL);
+    CHECK(strstr(gt_strbuf_text(&out), "\"spreads\":[]") != NULL);
+    CHECK(strstr(gt_strbuf_text(&out), "\"feature\"") != NULL);
+
+    // each feature draws its own, the same each time it is grown, and
+    // otherwise under another seed
+    clear_all();
+    CHECK(put("feature.hills=4", D_OPTION_ENV_SOURCE_FILE));
+    CHECK(gt_world_generate(&g_world) == GT_OK);
+    {
+        uint32_t apart = 0u;
+
+        CHECK(hills_made(&apart) > 3u);
+        CHECK(apart == 0u);
+    }
+    CHECK(put("feature.hill_radius=1.5..4.5", D_OPTION_ENV_SOURCE_FILE));
+    CHECK(gt_world_generate(&g_world) == GT_OK);
+    {
+        uint32_t     apart = 0u;
+        const uint32_t made  = hills_made(&apart);
+        const uint32_t first = g_world.hash;
+        char           key[160];
+        double         sizes[64];
+        char           keys[64][160];
+        uint32_t       n      = 0u;
+        uint32_t       named  = 0u;
+        uint32_t       within = 0u;
+
+        CHECK( (made > 3u) && (apart + 1u >= made - 1u) );
+
+        for (uint32_t k = 0u; (k < g_world.features.count) && (n < 64u); ++k)
+        {
+            const struct gt_feature* f = (const struct gt_feature*)gt_vec_at(
+                                             &g_world.features, k);
+
+            if (f->kind != GT_FK_HILL)
+            {
+                continue;
+            }
+
+            (void)gt_world_feature_key(&g_world, (int32_t)k, key,
+                                       sizeof(key));
+            named  += (strncmp(key, "hill_", 5u) == 0) ? 1u : 0u;
+            within += ( ((double)f->size >= 1.5) &&
+                        ((double)f->size < 4.5) ) ? 1u : 0u;
+            memcpy(keys[n], key, sizeof(key));
+            sizes[n++] = (double)f->size;
+        }
+
+        CHECK( (named == n) && (within == n) );
+        CHECK(gt_world_generate(&g_world) == GT_OK);
+        CHECK(g_world.hash == first);
+
+        // one hill bound alone: the rest keep what they drew
+        snprintf(text, sizeof(text), "feature.%s.hill_radius=2", keys[0]);
+        CHECK(put(text, D_OPTION_ENV_SOURCE_FILE));
+        CHECK(gt_world_generate(&g_world) == GT_OK);
+        CHECK(g_world.hash != first);
+
+        uint32_t kept = 0u;
+        uint32_t gone = 0u;
+
+        for (uint32_t i = 1u; i < n; ++i)
+        {
+            const double now = feature_size(keys[i]);
+
+            kept += (now == sizes[i]) ? 1u : 0u;
+            gone += (now < 0.0) ? 1u : 0u;
+        }
+
+        CHECK(kept + gone == n - 1u);
+        CHECK(kept > 0u);
+        CHECK( (feature_size(keys[0]) == 2.0) ||
+               (feature_size(keys[0]) < 0.0) );
+        snprintf(text, sizeof(text), "-feature.%s.hill_radius", keys[0]);
+        CHECK(put(text, D_OPTION_ENV_SOURCE_FILE));
+        CHECK(gt_world_generate(&g_world) == GT_OK);
+        CHECK(g_world.hash == first);
+
+        // another seed, other draws
+        CHECK(put("world.seed=99", D_OPTION_ENV_SOURCE_FILE));
+        CHECK(gt_world_generate(&g_world) == GT_OK);
+        CHECK(g_world.hash != 0x702aefaau);
+        CHECK(put("-feature.hill_radius", D_OPTION_ENV_SOURCE_FILE));
+        CHECK(put("-feature.hills", D_OPTION_ENV_SOURCE_FILE));
+        CHECK(gt_world_generate(&g_world) == GT_OK);
+        CHECK(g_world.hash == 0x702aefaau);
+    }
+
+    // a feature's key names an instance only once a setting names it; a
+    // name that is no key stays unnamed
+    CHECK(put_says("feature.hill_nowhere_1.hill_radius=3",
+                   "no setting is named"));
+    CHECK(put_says("feature.hill_algebra_0.hill_radius=3",
+                   "no setting is named"));
+
+    // a spread in an instance's scope follows its instance across a new
+    // list of instances, as a value does
+    clear_all();
+    CHECK(put("terrain.algebra.relief=2..4", D_OPTION_ENV_SOURCE_OVERRIDE));
+    CHECK(gt_world_rebuild(&g_world) == GT_OK);
+    gt_strbuf_clear(&out);
+    CHECK(gt_settings_get(&g_reg, "terrain.algebra.relief", &out) == GT_OK);
+    CHECK(strcmp(gt_strbuf_text(&out),
+                 "terrain.algebra.relief = 2.0..4.0") == 0);
+
+    // with every spread gone, the world as pinned
+    clear_all();
+    CHECK(spreads_held() == 0u);
+    CHECK(gt_world_rebuild(&g_world) == GT_OK);
+    CHECK(gt_world_generate(&g_world) == GT_OK);
+    CHECK(g_world.hash == 0xc715f102u);
+
+    gt_strbuf_free(&out);
+
+    return;
+}
+
+
 int
 main(int    _argc,
      char** _argv)
@@ -2387,6 +2752,7 @@ main(int    _argc,
     test_states();
     test_pins();
     test_world_stem();
+    test_spreads();
 
     gt_world_free(&g_world);
     free(g_text);
