@@ -11,7 +11,7 @@
 * path:      /platform/wasm/libc/libc.c
 * link(s):   TBA
 * author(s): Samuel 'teer' Neal-Blim                         created: 2026.11.10
-*                                                            revised: 2026.11.10
+*                                                            revised: 2026.11.22
 *******************************************************************************/
 
 // std (this library's own headers)
@@ -30,8 +30,8 @@
 //==============================================================================
 // 1.  THE HOST
 //==============================================================================
-//   Three imports from the module "env". genterp's glue (glue.js) provides
-// them in a browser and in node.
+//   Four imports from the module "env". genterp's glue (glue.js) provides
+// them in a browser and in node. A module imports only those it reaches.
 
 #define GT_HOST_IMPORT(name)                                                   \
     __attribute__((import_module("env"), import_name(#name)))
@@ -59,6 +59,11 @@ GT_HOST_IMPORT(gt_host_getenv)
 int    gt_host_getenv(const char* _name,
                       char*       _out,
                       int         _capacity);
+
+// writes bytes to the host's output: the two streams of section 7
+GT_HOST_IMPORT(gt_host_write)
+void   gt_host_write(const char* _text,
+                     int         _length);
 
 
 //==============================================================================
@@ -1191,4 +1196,178 @@ snprintf(char* _buffer, size_t _capacity, const char* _format, ...)
     va_end(args);
 
     return n;
+}
+
+
+//==============================================================================
+// 7.  STREAMS
+//==============================================================================
+//   stdout and stderr, both to the host's output, unbuffered. djinterp's
+// option machine prints a binding's report to a stream (option_env.c, since
+// 2026.11.19); nothing of genterp's does.
+
+static FILE g_stdout = { 1 };
+static FILE g_stderr = { 2 };
+
+FILE* const stdout = &g_stdout;
+FILE* const stderr = &g_stderr;
+
+size_t
+fwrite(const void* _data, size_t _size, size_t _count, FILE* _stream)
+{
+    const size_t total = _size * _count;
+
+    if ( (_stream == NULL) ||
+         (_data == NULL) ||
+         (_size == 0u) ||
+         (total / _size != _count) )
+    {
+        return 0u;
+    }
+
+    // the host takes an int's worth at a time
+    const char* at   = (const char*)_data;
+    size_t      left = total;
+
+    while (left > 0u)
+    {
+        const int part = (left > 0x40000000u) ? 0x40000000 : (int)left;
+
+        gt_host_write(at, part);
+        at   += part;
+        left -= (size_t)part;
+    }
+
+    return _count;
+}
+
+int
+fputc(int _c, FILE* _stream)
+{
+    const char c = (char)(unsigned char)_c;
+
+    return (fwrite(&c, 1u, 1u, _stream) == 1u) ? (int)(unsigned char)_c
+                                                : EOF;
+}
+
+int
+putc(int _c, FILE* _stream)
+{
+    return fputc(_c, _stream);
+}
+
+int
+putchar(int _c)
+{
+    return fputc(_c, stdout);
+}
+
+int
+fputs(const char* _text, FILE* _stream)
+{
+    const size_t length = (_text != NULL) ? strlen(_text) : 0u;
+
+    if ( (_text == NULL) ||
+         (_stream == NULL) )
+    {
+        return EOF;
+    }
+
+    return ( (length == 0u) ||
+             (fwrite(_text, 1u, length, _stream) == length) ) ? 0 : EOF;
+}
+
+int
+puts(const char* _text)
+{
+    return ( (fputs(_text, stdout) == EOF) ||
+             (fputc('\n', stdout) == EOF) ) ? EOF : 0;
+}
+
+/*
+vfprintf
+  Formats as vsnprintf does, into a buffer on the stack when it fits and one
+from malloc when it does not, then writes it.
+*/
+int
+vfprintf(FILE* _stream, const char* _format, va_list _args)
+{
+    char    small[256];
+    va_list again;
+
+    if (_stream == NULL)
+    {
+        return -1;
+    }
+
+    va_copy(again, _args);
+
+    const int n = vsnprintf(small, sizeof(small), _format, _args);
+
+    if (n < 0)
+    {
+        va_end(again);
+
+        return n;
+    }
+
+    if ((size_t)n < sizeof(small))
+    {
+        va_end(again);
+        (void)fwrite(small, 1u, (size_t)n, _stream);
+
+        return n;
+    }
+
+    char* const big = (char*)malloc((size_t)n + 1u);
+
+    if (big == NULL)
+    {
+        va_end(again);
+
+        return -1;
+    }
+
+    (void)vsnprintf(big, (size_t)n + 1u, _format, again);
+    va_end(again);
+    (void)fwrite(big, 1u, (size_t)n, _stream);
+    free(big);
+
+    return n;
+}
+
+int
+fprintf(FILE* _stream, const char* _format, ...)
+{
+    va_list args;
+
+    va_start(args, _format);
+
+    const int n = vfprintf(_stream, _format, args);
+
+    va_end(args);
+
+    return n;
+}
+
+int
+printf(const char* _format, ...)
+{
+    va_list args;
+
+    va_start(args, _format);
+
+    const int n = vfprintf(stdout, _format, args);
+
+    va_end(args);
+
+    return n;
+}
+
+int
+fflush(FILE* _stream)
+{
+    (void)_stream;
+
+    return 0;
 }
