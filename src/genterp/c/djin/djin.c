@@ -821,7 +821,10 @@ gt_djin_get(const struct gt_djin*       _djin,
         for (size_t j = 0u; (n != (size_t)-1) && (j < n) &&
                             (j < GT_INTERNAL_LAYERS); ++j)
         {
-            if (layers[j].scope == scope)
+            // djinterp lists the default last, as a layer that binds
+            // nothing (since 2026.11.19); only bindings are weighed here
+            if ( (layers[j].value.bound) &&
+                 (layers[j].scope == scope) )
             {
                 // the best binding this scope makes itself
                 if (layers[j].value.source > best_rank)
@@ -1204,7 +1207,8 @@ gt_internal_own_binding(const struct dj_option_env*  _frame,
     for (size_t j = 0u; (n != (size_t)-1) && (j < n) &&
                         (j < GT_INTERNAL_LAYERS); ++j)
     {
-        if ( (layers[j].frame == _frame)          &&
+        if ( (layers[j].value.bound)              &&
+             (layers[j].frame == _frame)          &&
              (layers[j].value.source == _source)  &&
              (layers[j].scope == _scope) )
         {
@@ -1723,6 +1727,12 @@ gt_settings_explain_in(struct gt_djin_state* _state,
     for (size_t j = 1u; (n != (size_t)-1) && (j < n) &&
                         (j < GT_INTERNAL_LAYERS); ++j)
     {
+        // the default is said below, with its knob
+        if (!layers[j].value.bound)
+        {
+            continue;
+        }
+
         gt_djin_value_text(&row->var, &layers[j].value, value, sizeof(value));
         gt_strbuf_printf(_out, "\n  over %s (%s%s)", value,
                          gt_internal_source_name(layers[j].value.source),
@@ -2118,7 +2128,8 @@ gt_internal_each_binding(
             for (size_t j = 0u; (n != (size_t)-1) && (j < n) &&
                                 (j < GT_INTERNAL_LAYERS); ++j)
             {
-                if ( (layers[j].frame == &_djin->frame) &&
+                if ( (layers[j].value.bound) &&
+                     (layers[j].frame == &_djin->frame) &&
                      (layers[j].scope == scope) )
                 {
                     _fn(_djin, s, row, &layers[j], _context);

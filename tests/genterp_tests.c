@@ -464,6 +464,33 @@ test_djins(void)
     gt_djin_bindings_json(&out);
     CHECK(strstr(gt_strbuf_text(&out), "\"scope\":\"algebra\"") != NULL);
 
+    // a default is not a binding: djinterp lists it as a layer of its own
+    // since 2026.11.19, and nothing that lists bindings may count it
+    clear_all();
+    gt_strbuf_clear(&out);
+    gt_djin_bindings_json(&out);
+    CHECK(strstr(gt_strbuf_text(&out), "\"s\":\"default\"") == NULL);
+    CHECK(strstr(gt_strbuf_text(&out), "\"sigma\"") == NULL);
+    CHECK(gt_settings_load(&g_reg, "terrain.sigma=5\n",
+                           D_OPTION_ENV_SOURCE_FILE, NULL) == 0);
+    gt_strbuf_clear(&out);
+    gt_djin_bindings_json(&out);
+    {
+        // one binding beside the program's own (the biomes' script): the
+        // file's
+        const char* text  = gt_strbuf_text(&out);
+        int         count = 0;
+
+        for (const char* p = strstr(text, "\"s\":\""); p != NULL;
+             p = strstr(p + 1, "\"s\":\""))
+        {
+            count += (strncmp(p, "\"s\":\"program\"", 13u) != 0);
+        }
+
+        CHECK(count == 1);
+        CHECK(strstr(text, "\"s\":\"file\"") != NULL);
+    }
+
     gt_strbuf_free(&out);
     clear_all();
 
@@ -844,6 +871,18 @@ test_console(void)
                "terrain.sigma = 5"));
     CHECK(con.changed == GT_STAGE_WORLD);
     CHECK(says(&con, "get -v terrain.sigma", GT_CONSOLE_OK, "(console)"));
+    // the default is said once, with its knob, and never as a binding won
+    // over (djinterp lists it as a layer since 2026.11.19)
+    {
+        struct gt_strbuf said;
+
+        gt_strbuf_init(&said);
+        CHECK(gt_console_run(&con, "get -v terrain.sigma", &said) ==
+              GT_CONSOLE_OK);
+        CHECK(strstr(gt_strbuf_text(&said), "over") == NULL);
+        CHECK(strstr(gt_strbuf_text(&said), "default 6.0") != NULL);
+        gt_strbuf_free(&said);
+    }
     CHECK(says(&con, "set graph.site_types=unit", GT_CONSOLE_OK, NULL));
     CHECK(con.changed == GT_STAGE_GRAPH);
     CHECK(says(&con, "set terrain.sigma=0", GT_CONSOLE_FAILED,
