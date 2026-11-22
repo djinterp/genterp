@@ -97,6 +97,13 @@ gt_djin_state_new(void)
 static void
 gt_internal_state_clear(struct gt_djin_state* _state)
 {
+    // a djin may outlive its state: it holds no spread once the state is
+    // gone. Before the module is returned, which may hold the djins
+    for (uint32_t i = 0u; i < _state->djin_count; ++i)
+    {
+        _state->djins[i]->spreads = 0;
+    }
+
     if ( (_state->module != NULL) &&
          (_state->module_free != NULL) )
     {
