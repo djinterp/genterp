@@ -13,6 +13,7 @@ any language reads.
 - [What genterp depends on](#what-genterp-depends-on)
 - [Build and test](#build-and-test)
 - [The world generator](#the-world-generator)
+- [Spreads: every aspect, and every element](#spreads-every-aspect-and-every-element)
 - [Determinism](#determinism)
 - [The kit](#the-kit)
 - [Languages, and the ladder](#languages-and-the-ladder)
@@ -37,6 +38,7 @@ knows a shape or a domain is a module on top of it.
 | The kit: the hash, seeds, two generators, draws, a record's field list, a table of rows, a set of tables and texts that link to each other | Built and tested on branch `stems` |
 | The world's tables by field list, and its hash taken through them | Built: twenty-five tables; every pin of both worlds holds, natively and in wasm32 |
 | The core: sessions, the stem registry, contexts, instances, artifacts, budgets | Built, and proven by stems that live only in the suite. Budgets are the three rows every project shares and genterp's own `budget.cells`, each default a knob |
+| Spreads: a setting that gives a range of values, drawn for each element; a feature set alone by its key | Built as decisions 36 to 40 run (put 2026-11-22, not yet ruled). 209 of 233 rows take one |
 | The pins: worlds genterp must go on growing, as data, with a runner and a kit | `tests/pins/`, from hexcourse (HX2). The ladder holds every build to them |
 | The old generator's state in a session (ruling 12) | Built: one struct, and every call takes it. Six worlds grow on six threads at once (`make threads`) |
 | The C++ face in `namespace genterp` | Not built. The C sources already compile and pass as C++17, 20 and 23 |
@@ -59,9 +61,10 @@ no other project.
 | `tools/` under `genterp/` (a UI) | Optional | uxoxo |
 | genterp.js, in `js/` | Optional | djinterp.js |
 
-Built and tested against djinterp `main` at `d20c0b23`. Today genterp
-compiles djinterp's `c/option` sources into its own library and includes
-djinterp's root header.
+Built and tested against djinterp `main` at `d20c0b23`, `6fe35d43` and
+`7a064700` (the owner's tree of 2026-11-22). Today genterp compiles
+djinterp's `c/option` sources into its own library and includes djinterp's
+root header.
 
 
 ## Build and test
@@ -71,7 +74,7 @@ holds djinterp's `inc/` and `src/`). The style checker needs Python 3.
 
 ```sh
 make DJINTERP_ROOT=../../djinterp            # out/libgenterp.a, out/genterp, the suites
-make test DJINTERP_ROOT=../../djinterp       # 1411 checks, the kit's 867, the core's 449
+make test DJINTERP_ROOT=../../djinterp       # 1519 checks, the kit's 957, the core's 449
 make threads DJINTERP_ROOT=../../djinterp    # worlds on threads at once; TSAN=1 to check for races
 make json_suite JSONTESTSUITE=../JSONTestSuite  # the JSON kit against JSONTestSuite's cases
 make glue_reals                              # the wasm glue's printf of a real against C's
@@ -174,6 +177,38 @@ world 2e1c1c3c
 setting's schema as JSON, and `--help` the rest.
 
 
+## Spreads: every aspect, and every element
+
+A setting may give the values a draw may give in place of one value: a
+**spread**. Every element that reads the row draws its own value, the same
+each time it is grown; what one element draws moves nothing another draws.
+
+```sh
+out/genterp tests/data/course.uxo --console
+> set feature.hills=4
+> set feature.hill_radius=1.5..4.5          # a range: each hill its own radius
+> set feature.volcano_height=6..12@7        # a range of reals, peaked at 7
+> set terrain.algebra.biome=forest|desert:3 # a list, by weight, for one area
+> set biome.forest.ground="#204060..#60a020" # a range of colors
+> set feature.hill_calculus_2.hill_radius=6 # one hill alone, by its key
+> get -v feature.hill_radius
+feature.hill_radius = 1.5..4.5 (console)
+  a spread: each element that reads it draws its own value, the same each time it is grown
+```
+
+| Part | What |
+|---|---|
+| The form | `LOW..HIGH` for an int, a real or a color; `LOW..HIGH@MODE` for a real's triangle; `A\|B:WEIGHT` for any kind. Each end and item is checked as the row's value is, so a spread never reaches past the row's own range (ruling 21) |
+| Which rows | 209 of 233: an int, a real, a choice, a bool, a color. Not the 7 seeds, `world.cell_limit` (marked fixed), `world.stages` or the 15 rows of text |
+| The cascade | A spread is bound from any source, in any scope, and wins or yields as a value does |
+| The draw | A stream of its own: the world's seed, the djin, the row and the element (the element a stage names, else the chain's first instance, else the world). No spread bound, nothing drawn: every pin holds |
+| An element alone | A feature's key, `hill_calculus_2` (`gt_world_feature_key`), becomes an instance when a setting names it, as a cell's name does; 36 rows are read per feature |
+| What a host reads | The schema's `"spreads"`; `"r"` in the values, chain and bindings JSON; a script writes the spread whole |
+
+Each is a decision on the page of 2026-11-22, evening (36 to 40), and runs
+as recommended until ruled; no drawn value is pinned before then.
+
+
 ## Determinism
 
 A world's hash is a function of its template, its settings and its day.
@@ -226,6 +261,7 @@ move to djinterp, where genterp will forward to it.
 | `table.h` | Tables and texts that point at each other: a link is a row's place in a named table, a span a stretch of a named text. Checked before and after anything is made; hashed by name | The core's suite |
 | `real.h` | A double as the fewest digits that read back to it, with no printf: in JavaScript's form, or in C's `%g` form, a whole number with `.0`, as uxoxo and djinterp's option_env write (HX15) | node's `String()` on 1.4 million doubles; uxoxo's algorithm over glibc on 4 million; djinterp's exact reader reads every one back to the same bits |
 | `json.h` | Strict JSON (RFC 8259) read into a flat array of nodes the caller gives: no allocation, a depth limit, a refusal by kind and byte; strings checked as UTF-8; numbers through djinterp's reader, and as exact integers | JSONTestSuite: all 95 files to accept accepted, all 188 to refuse refused |
+| `spread.h` | A spread, the values a draw may give, as text: one value, a range (a real's with a mode), a weighted list. Read, written in one form, and drawn from a stream started from a root seed and names | Every form and refusal; written and read back; 30,000 draws held to their spreads, a triangle's mean, a list's shares |
 
 ```c
 #include <inttypes.h>
@@ -358,6 +394,12 @@ on every case; the pins held, natively and in wasm32. On 2026-11-18, with
 djinterp's wasm kit (beta) laid over djinterp, the rung on its library
 passed the same 103, 867 and 449.
 
+Measured on 2026-11-22, on djinterp `7a064700`: on each of the fourteen
+native rungs 1,519 passed in genterp's suite, 957 in the kit's and 449 in
+the core's, with 0 failed, and the tool printed `c715f102`; on wasm32 the
+harness's 103, the kit's 957 and the core's 449; the pins held, natively
+and in wasm32. `wasm32-dj` was absent: that tree has no wasm kit.
+
 The C++ face will stand on C++17, with a C++20 form beside it wherever the
 level has one: `snake_case` types in `namespace genterp`. A C++
 implementation that gives the same result as the C stands under the same
@@ -371,7 +413,7 @@ Today:
 
 | Path | What |
 |---|---|
-| `inc/genterp/c/kit/` | The kit: `hash.h`, `random.h`, `record.h`, `row.h`, `table.h`, `real.h`, `json.h` |
+| `inc/genterp/c/kit/` | The kit: `hash.h`, `random.h`, `record.h`, `row.h`, `table.h`, `real.h`, `json.h`, `spread.h` |
 | `inc/genterp/c/modules/world/` | The world's tables (a name, the rows and a field list for each, and the world's hash through them), and the stem `world` |
 | `inc/genterp/c/modules/world/day_2026_11_11/`, `src/…/day_2026_11_11/` | The world of 2026-11-11, kept whole under names of its own (`names.h`); reached only through the stem's row `day` |
 | `inc/genterp/config/` | `cfg_genterp.h` and one `cfg_*.h` a stage: every `GT_CFG_*` knob |
@@ -451,8 +493,10 @@ files go there from the first, and the old ones move in one commit.
 | [docs/stems/RULINGS.md](docs/stems/RULINGS.md) | Every decision of the redo: what was ruled, and what is built under it |
 | [docs/stems/READING.md](docs/stems/READING.md) | The tree as received, read against its design, with file and line |
 | [docs/stems/TO_PLAY_FIRST.md](docs/stems/TO_PLAY_FIRST.md) | Answers to the plan of 2026-11-16 for hosts that load games: the wasm32 rung, budgets, drivers, the order of steps |
-| [docs/stems/TO_HEXCOURSE.md](docs/stems/TO_HEXCOURSE.md) | Answers to hexcourse's hand-back of 2026-11-17 |
+| [docs/stems/TO_HEXCOURSE.md](docs/stems/TO_HEXCOURSE.md) | Answers to hexcourse's hand-back of 2026-11-17; the studio on `stems`, and spreads (2026-11-22) |
 | [docs/stems/TO_DJINTERP_WASM.md](docs/stems/TO_DJINTERP_WASM.md) | Answers to djinterp's wasm beta of 2026-11-18 |
+| [docs/stems/TO_DJINTERP.md](docs/stems/TO_DJINTERP.md) | To djinterp's C lane: genterp on the tree of 2026-11-22, and a spread in the option machine |
+| [docs/stems/TO_UXOXO.md](docs/stems/TO_UXOXO.md) | To uxoxo: spreads, and the three controls a host needs for them |
 | [DESIGN.md](DESIGN.md) | The design of the world generator as received. Where it and the rulings differ, the rulings stand |
 
 

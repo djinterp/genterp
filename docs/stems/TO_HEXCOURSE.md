@@ -61,3 +61,148 @@ What moved under hexcourse, if it builds against `stems`:
   exist; whether it compiles and passes its 82 is `build/test.sh
   --genterp`'s to say, on your side.
 * Firefox and WebKit: nothing new here.
+
+
+# 2026-11-22: the studio on `stems`, and spreads
+
+Written 2026-11-22, evening, for the owner and the agent on hexcourse, at
+the owner's request that the studio's generation use genterp, "down to the
+sliders, color selectors, etc.", and that generation be customizable as
+uxoxo makes a UI customizable: every aspect, and every element alone.
+Nothing of hexcourse was changed. hexcourse at `081a3b5` (branch
+`catchup`) was copied, and `build/build.sh --genterp` and `build/test.sh`
+were run on the copy with `stems` laid in place of its `genterp/`.
+
+**Measured** on 2026-11-22: GCC 13.3, Clang 18.1, node 22.23, Linux
+x86-64; djinterp at `7a064700` (the owner's tree of 2026-11-22) unless
+said.
+
+
+## 4. hexcourse's own copy no longer builds the studio
+
+On djinterp `7a064700`, and on `6fe35d43` before it, `build/build.sh`
+stops at the wasm32 step: djinterp's option machine prints a binding's
+report to a C stream (`option_env.c`: `FILE`, `fprintf`, `fputc`,
+`fputs`, `stderr`), and the wasm C library in hexcourse's `genterp/` has
+no streams. The native build and the app's 206 pass; the module is never
+made. On djinterp `d20c0b23` (2026-11-14) it builds, and the host test
+holds 63 of 63.
+
+So today the studio can be built from hexcourse's tree only against a
+djinterp of 2026-11-14 or older.
+
+
+## 5. On `stems`, every check passes
+
+`build/test.sh` (no browser), with `stems` at this note's commit as
+`genterp/`, on djinterp `7a064700`:
+
+| Check | Result |
+|---|---|
+| genterp's suites; the app's suite | 1,519, 957, 449; 206 |
+| pins: the module; the app's tool; genterp's tool | 19 of 19 each |
+| pins: the module of 11-11 | 12 of 12 |
+| engine: wasm against native | 115 passed |
+| host: journal, undo, begin again, sessions | 63 passed |
+| seam, fnv, reals | 18, 46, 82 passed |
+| paths: genterp's other files hidden | held |
+| server | 15 passed |
+
+Not run: the browser checks (`--browser`), and the desktop (no uxoxo
+build here). The module is 391,967 bytes on `stems`; hexcourse's own,
+built on djinterp `d20c0b23`, is 323,727. Not measured: how much of the
+difference is the world of 2026-11-11 kept beside today's (HX5 C), how
+much djinterp's newer option machine, and how much spreads.
+
+Two changes in genterp made this so, both for djinterp's tree of 11-19
+and later, neither for hexcourse: its wasm C library has `stdout` and
+`stderr` (`07c96f0`), and nothing that lists bindings counts the default
+djinterp now lists as a layer (`ae82282`). Without the second, a saved
+session held 434 bindings where 7 were made, and the host test failed 3.
+
+
+## 6. Spreads, through the studio as it is
+
+A setting may now give a range of values in place of one: a **spread**.
+The studio's console takes them today, with no change to the studio:
+
+```
+set feature.hills=4
+set feature.hill_radius=1.5..4.5          each hill draws its own radius
+set terrain.algebra.biome=forest|desert:3 a list, by weight
+set biome.forest.ground="#204060..#60a020" a range of colors
+set feature.hill_calculus_2.hill_radius=6 one hill alone
+get -v feature.hill_radius
+```
+
+**Measured** in the studio's own engine (`studio/src/engine.js` over the
+module built on `stems`): each line above is taken; the world with the
+first two has hash `c7dda125`, the same twice and the same as genterp's
+native tool; `set world.seed=1..3` is refused ("takes one value, not a
+spread"). 394 of the studio's 425 rows take a spread, the views' among
+them, and all 59 colors.
+
+What reaches the studio's JSON, each an addition:
+
+| Export | Field | Holds |
+|---|---|---|
+| `schemaJson` | `"spreads": ["range", "list"]` | which forms a row takes; `[]` for none |
+| `schemaJson` | `"on"` may hold `"feature"` | a row read per feature (36 rows) |
+| `valuesJson` | `"r": "1.5..4.5"` | the spread in force; `"v"` is then the value a read with no element draws |
+| `chainJson` | `"r"` | the spread in force for the chain; `"v"` is the value its element draws |
+| `bindingsJson` | `"r"` | the spread a binding stands for; `"v"` is its anchor (its low end, or first item) |
+| `script` | `NAME=1.5..4.5` | the spread as written; a color's quoted |
+
+A spread's anchor is an ordinary value, so everything that reads `"v"`
+alone keeps working: a slider shows a value inside the spread.
+
+
+## 7. What the studio would add to offer spreads
+
+Each is hexcourse's to write; genterp gives what is above.
+
+1. **A control for a spread** beside each row whose `"spreads"` is not
+   empty: two thumbs on a slider for `"range"`, and for a real a third
+   for the mode; a weight beside each choice for `"list"`; two color
+   wells for a color's range. Each lifts one line, `set NAME=LOW..HIGH`,
+   as the one-value controls do; for a color, quoted. uxoxo is asked for
+   the controls themselves (`TO_UXOXO.md`).
+2. **Show `"r"`** where it is given, in the form and the inspector, and
+   draw the control from it.
+3. **Sessions**: `session.js` writes `"v"` and opens by `"v"`. Where a
+   binding has `"r"`, write and open by `"r"`, or the spread comes back
+   as its low end. `script` already writes the spread whole.
+4. **The views' per-element values.** `hc_view_json_of` lists an element
+   only where a scoped binding bears on it. A spread bound globally on a
+   view's row (`land.tile_color="#204060..#60a020"`) draws per element in
+   C, but no element is listed, so the renderers draw the world's one
+   draw. To show each element's own, list every element a spread bears
+   on: `gt_djin_spread(djin, row, chain, n, out, cap)` returns the
+   spread's length where one is in force.
+
+
+## 8. Selecting a feature
+
+A feature is now an element a setting can name, by its key:
+`gt_world_feature_key(world, index, out, cap)` gives `hill_calculus_2`
+(its kind, its area's instance, its place among those the area plans of
+that kind), a cell's name for a feature a cell's `place` made, or `""`
+for one that follows from another (a river from a canyon, a crater's
+lake). `feature.<key>.<row>=...` makes the key an instance, as a cell's
+name does, and that feature reads its 36 size rows through it first.
+
+For edit mode to offer a feature: pick a feature (its cells are
+`feature_cells`), `select` its key, and offer the rows whose `"on"` holds
+`"feature"`. An inspector's chain for a feature is its key's instance
+(where one exists), then its area's chain. The key is not in the
+feature's record (the record is hashed and the pins hold it), so it is
+asked for: an export `hc_feature_key(index)` over `gt_world_feature_key`
+is the one addition to the app.
+
+
+## 9. How the studio builds against genterp (decision 41)
+
+Put to the owner as decision 41. Recommended: **A**, the studio builds on
+genterp's repository, a checkout beside hexcourse's, and hexcourse's copy
+goes. `build/genterp.mk` already takes `GENTERP_ROOT`; the measurement in
+section 5 is that build. Until ruled, nothing in hexcourse changes.

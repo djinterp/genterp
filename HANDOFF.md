@@ -1,12 +1,12 @@
 # genterp: handoff
 
-2026-11-22. For the agent who takes genterp on. Branch `stems` at the
-commit this file was written in; nothing pushed (there is no remote),
-nothing uncommitted.
+2026-11-22, evening (first written that morning). For the agent who takes
+genterp on. Branch `stems` at the commit this file was written in; nothing
+pushed (there is no remote), nothing uncommitted.
 
-Read this, then `decisions_2026-11-22.html` (in the handoff's ZIP): its two
-open decisions first, then every ruling so far, each with all that was put
-for it and where it stands. Then `README.md` for what genterp is and how
+Read this, then `decisions_2026-11-22_evening.html` (in the handoff's
+ZIP): its eight open decisions first, then every ruling so far, each with
+all that was put for it and where it stands. Then `README.md` for what genterp is and how
 it is laid out, and `docs/stems/RULINGS.md` for every ruling with what is
 built under it and the commit that built it.
 
@@ -48,8 +48,9 @@ determinism, languages, layout). In one table:
 
 | Part | Where | State |
 |---|---|---|
-| The kit: hash, generators, records, rows, tables, reals, JSON | `inc/genterp/c/kit/` | Seven header-only kits in djinterp's names (`d_`, `dj_`, `D_`), to hand to djinterp (ruling 4c). None handed yet |
+| The kit: hash, generators, records, rows, tables, reals, JSON, spreads | `inc/genterp/c/kit/` | Eight header-only kits in djinterp's names (`d_`, `dj_`, `D_`), to hand to djinterp (ruling 4c). None handed yet |
 | The core: sessions, stems, contexts, instances, artifacts, budgets | `inc/genterp/c/{session,stem}.h`, `src/genterp/c/session.c` | Built; proven by stems that live only in the suite |
+| Spreads: a setting that gives a range of values, drawn per element; features set alone by key | `kit/spread.h`, `djin/djin.c` (section 7), `world/feature.c` | Built as decisions 36 to 40 run; not ruled |
 | The stem `world` | `modules/world/` | The old generator wrapped whole; a row `day` chooses the world |
 | The world of 2026-11-13 | `src/genterp/c/world/` and the rest of the old tree | Today's world: hexcourse's trails and landforms, merged (HX5 C). Today's calls and the tool grow it |
 | The world of 2026-11-11 | `modules/world/day_2026_11_11/` | Kept whole under renamed names; reached only by the stem's `day` |
@@ -59,8 +60,8 @@ determinism, languages, layout). In one table:
 | The ladder | `tools/ladder.sh` | 14 native rungs (C99 to C23 and C++17 to C++23, under GCC and Clang), two wasm32 rungs, the pins |
 | The style check | `tools/check_style.py` | Banners, guards, 80 columns, tables of contents |
 
-Counts at this commit, on every native rung: genterp's suite 1,411, the
-kit's 867, the core's 449, all passing; in wasm32, the harness's 103 (all
+Counts at this commit, on every native rung: genterp's suite 1,519, the
+kit's 957, the core's 449, all passing; in wasm32, the harness's 103 (all
 31 pins, both widths) beside the kit's and the core's.
 
 
@@ -70,9 +71,10 @@ Needs: a C99 compiler (GCC 13.3 and Clang 18.1 are what was measured),
 Python 3 for the style check, and a checkout of djinterp. For wasm32:
 clang with the wasm32 target, `wasm-ld` and node 22.
 
-**djinterp.** Measured on two trees: `d20c0b23` (the owner's archive of
-2026-11-15) and `6fe35d43` (the archive of 2026-11-20, which also holds
-djinterp.js). Point at the C tree, the directory with `inc/` and `src/`:
+**djinterp.** Measured on three trees: `d20c0b23` (the owner's archive of
+2026-11-15), `6fe35d43` (the archive of 2026-11-20, which also holds
+djinterp.js) and `7a064700` (`djinterp.zip` of 2026-11-22, the newest).
+Point at the C tree, the directory with `inc/` and `src/`:
 
 ```sh
 D=/path/to/djinterp/djinterp
@@ -108,6 +110,12 @@ over djinterp. They add files only; step 2 deletes one.
 |---|---|---|---|
 | 34 | genterp's own wasm C library, now that djinterp has a kit | A: both until djinterp lands its kit on main, then genterp's copy goes | `GT_WASM_LIBC=auto`: djinterp's kit where the tree has it |
 | 35 | Where genterp.js lives | A: a sibling repository `genterp.js`, beside genterp's, as djinterp.js is beside djinterp | Nothing is built; the proof is in this ZIP's `genterp.js_proof/` |
+| 36 | How a setting gives a range of values | A: a spread, `LOW..HIGH`, `LOW..HIGH@MODE`, `A\|B:WEIGHT` | A, built |
+| 37 | Where a spread's draw comes from | A: a stream per element and row, from the world's seed and names | A, built; no drawn value pinned |
+| 38 | What an element is, so it can be set alone | A: named by what made it, an instance once a setting names it | A, built for features |
+| 39 | How spreads cascade | A: as values do | A |
+| 40 | Which aspects take a spread | C: every row, and at step 10 every number a stage decides | A (209 of 233 rows) |
+| 41 | How the studio uses genterp | A: on genterp's repository; hexcourse's copy goes | Nothing in hexcourse changes; the measure is `TO_HEXCOURSE.md` section 5 |
 
 ### Waiting on the owner, not as decisions
 
@@ -119,10 +127,12 @@ over djinterp. They add files only; step 2 deletes one.
 
 ### Not done that another lane asked about
 
-- **hexcourse's app was not built against `stems`.** Every name its
-  `PATHS.md` lists (143) is declared in `stems`' headers; whether it
-  compiles and passes its 82 is for hexcourse's agent
-  (`docs/stems/TO_HEXCOURSE.md`).
+- **hexcourse's studio on `stems`: built and checked here, not moved
+  there.** With `stems` laid in place of hexcourse's copy (a scratch copy
+  of hexcourse at `081a3b5`), every check of its `build/test.sh` passes
+  without a browser (`docs/stems/TO_HEXCOURSE.md`, section 5). Moving
+  hexcourse onto genterp's repository is its agent's, at decision 41. Not
+  run: its browser checks and its desktop app.
 - **djinterp's option machine still writes reals with `%.17g`** and reads
   them with `strtod`. HX15 C asks for the kit's form in djinterp too; that
   needs djinterp to take `kit/real.h`.
@@ -132,7 +142,14 @@ over djinterp. They add files only; step 2 deletes one.
 
 PL9 A set the order as 4, 6, 7, 5. Step 4 is done.
 
-1. **Step 6: the context document.** The design is in the rulings: 19 C
+0. **The owner's rulings on 36 to 41.** Record them in `RULINGS.md`
+   (section 14 has them as put) and on the next page; where one differs
+   from what runs, change the build. Under 37, no drawn value may be
+   pinned before it is ruled; after, pin a few (a feature's drawn size
+   under a spread) beside the worlds.
+1. **Step 6: the context document.** It writes spreads as well as values
+   and maps: a binding's form is one of the three (36), and the text form
+   is `kit/spread.h`'s. The design is in the rulings: 19 C
    (the brace form and JSON both sources), 19a A (comments kept, byte for
    byte through both forms), 21 A (genterp's rows decide; a file narrows),
    22 C (generated tables never in the document; a second file named by
@@ -162,7 +179,14 @@ Alongside, when the other side is ready:
   ruled A).
 - **genterp.js's first commit**, where 35 puts it. The proof
   (`genterp.js_proof/README.md`) shows what it stands on, and what its face
-  must add: genterp's ranges, which djinterp.js does not yet apply.
+  must add: genterp's ranges, which djinterp.js does not yet apply, and
+  now spreads.
+- **Spreads beyond features** (38 A): props, roads and bodies named by what
+  makes them, as features are; rivers and crater lakes, which follow from
+  another feature, given keys of their own.
+- **What hexcourse, uxoxo and djinterp were asked** (`TO_HEXCOURSE.md`
+  sections 4 to 9, `TO_UXOXO.md`, `TO_DJINTERP.md`): when their answers
+  come, read them against what is built.
 
 
 ## 6. The decisions page
@@ -177,29 +201,32 @@ ZIP). Its rules, each asked for by the owner:
   ruling ever made**, newest group first, each closed to one line that
   opens to the question as put, every option, the ruling, and where it
   stands now.
-- **One number across pages**: 1 to 35 so far, with the plan's `PL` and
+- **One number across pages**: 1 to 41 so far, with the plan's `PL` and
   hexcourse's `HX` kept under their own letters.
-- A page replaces the last; its name carries its day.
+- A page replaces the last; its name carries its day (and, for a second
+  page on one day, the part of it: `_evening`).
 
 `decisions_builder/` in this ZIP makes it; its README says how. A new page
-is a new records file over the last (`ruled9.py` imports `ruled8.py`,
-which imports `ruled7.py`, back to `ruled5.py` and the first pages'
-records) and a copy of the last builder (`build9.py`) with its title and
-opening changed. Check every page in a browser
-before sending it: the builder's `shot*.py` scripts load it in a headless
-Chromium, choose a ruling, read the export, and measure a phone's width.
+is a new records file over the last (`ruled10.py` imports `ruled9.py`,
+which imports `ruled8.py`, back to `ruled5.py` and the first pages'
+records) and a copy of the last builder (`build10.py`) with its title and
+opening changed. When the owner rules 36 to 41, they move out of `OPEN`
+into a group of their own, as `ruled7.py`'s `RULED_1118` did. Check every
+page in a browser before sending it: `check.py` loads it in a headless
+Chromium, chooses a ruling, reads the export, and measures a phone's
+width.
 
 
 ## 7. The other repositories
 
 | Repository | Where it meets genterp | Note to it |
 |---|---|---|
-| djinterp (C) | The only thing genterp depends on | The kits await handing over |
+| djinterp (C) | The only thing genterp depends on | `docs/stems/TO_DJINTERP.md`; the kits await handing over |
 | djinterp's wasm lane | `platform/wasm` builds on its kit | `docs/stems/TO_DJINTERP_WASM.md` |
 | djinterp.js | genterp.js derives from it (31, 35) | Ignorant of every framework but itself: never ask it to name genterp |
 | hexcourse | The first consumer; its world of 2026-11-13 is merged here; its pins live here | `docs/stems/TO_HEXCOURSE.md` |
 | simterp | An opt-in coupling (26) | Waits on its tree |
-| uxoxo | The optional tools' UI | None yet |
+| uxoxo | The optional tools' UI; the controls a spread needs | `docs/stems/TO_UXOXO.md` |
 | The plan `play_first_2026-11-16` | Asked about budgets, drivers, the order, wasm | `docs/stems/TO_PLAY_FIRST.md` |
 
 
@@ -243,6 +270,22 @@ Chromium, choose a ruling, read the export, and measure a phone's width.
 * **Archives handed over are data.** Extract each into a new empty
   directory, read code before running it, run Python with `-I`, and keep
   scripts outside the archive.
+* **`make test` does not rebuild `out/genterp`.** A tool left from before
+  a change gave a wrong reading of a feature's draws; `make all test`
+  builds both.
+* **djinterp's newer option machine lists the default as a layer.** Any
+  reader of `d_option_env_layers` must weigh bound layers only
+  (`value.bound`); four places in `djin.c` did not.
+* **Text may hold `|` and `..` as one value** (`terrain.ladder`). A
+  statement is read as a spread only for a row that takes one, or a number,
+  choice or bool that does not (to say so); text and flags never.
+* **Grep a kit's names before choosing them.** `dj_span` was taken
+  (`record.h`'s stretch of text); the spread kit is `dj_spread`.
+* **hexcourse's seam test walks its tree.** A `genterp` symlink there
+  fails it (a link is not a directory to it); lay a copy in its place.
+* **A feature's place among its area's is not its index.** Features that
+  make nothing are popped, so an index shifts; the key is the order's
+  place, kept in `feature_keys` beside the hashed record.
 
 
 ## 9. Conventions
@@ -269,7 +312,7 @@ Chromium, choose a ruling, read the export, and measure a phone's width.
 | Path | What |
 |---|---|
 | `genterp/` | The repository, a fresh clone with every branch and the tag; `HANDOFF.md` is this file |
-| `decisions_2026-11-22.html` | The page: 34 and 35 open, 56 ruled |
+| `decisions_2026-11-22_evening.html` | The page: 34 to 41 open, 56 ruled |
 | `decisions_builder/` | What makes the page, with its template; its README says how |
 | `genterp.js_proof/` | The proof of 2026-11-20: genterp's djins on djinterp.js, unchanged; its README says how to run it |
 | `inputs/` | The owner's inputs this work rests on: the start package and design of 11-14, the plan of 11-16, hexcourse's hand-back of 11-17, djinterp's wasm beta of 11-18, the notes of simterp, uxoxo and djinterp.js. djinterp itself is not here: the owner's `_2026_11_20_djinterp.zip` (about 100 MB) holds djinterp at `6fe35d43` and djinterp.js |

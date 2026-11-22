@@ -551,3 +551,58 @@ not JSON imports.
 
 Recommended: **A**. Until ruled nothing is built: the proof stays outside
 both repositories (the handoff's ZIP has it, as `genterp.js_proof/`).
+
+
+## 14. Open: generation customizable as a UI is, and the studio on genterp
+
+**36 to 41.** Put 2026-11-22, evening, at the owner's two requests of that
+day. The first, verbatim:
+
+> We also want the same ability for genterp, but instead of UI properties
+> it is for the range of possible values for procedural generation. We
+> want the user to be able to either customize every aspect of the
+> procedural generation, but also individually customize every element.
+
+The second: that the procedural generation of hexcourse's studio use
+genterp, down to its sliders, color selectors and every control, with no
+change made to the studio here, and notes to the other lanes.
+
+Each runs as recommended, and 36 to 39 are built; the decisions page of
+2026-11-22, evening, has every option with its advantages and
+disadvantages.
+
+| # | Question | Recommended, and running | Built |
+|---|---|---|---|
+| 36 | How a setting gives a range of values | **A**: a spread, a binding of its own form: `LOW..HIGH`, `LOW..HIGH@MODE` (a real's triangle), `A\|B:WEIGHT`; each end and item checked as the row's value | `kit/spread.h`, `djin.c` |
+| 37 | Where a spread's draw comes from | **A**: a stream of its own for each element and row, from the world's seed, the djin, the row and the element | `djin.c`; nothing pinned until ruled |
+| 38 | What an element is, so it can be set alone | **A**: every record named by what made it, an instance once a setting names it; built for features (`hill_calculus_2`) | `world.c`, `feature.c` |
+| 39 | How spreads cascade | **A**: as values do, the most specific among equals | nothing new: djinterp's rule |
+| 40 | Which aspects take a spread | **C**: every row (A, running: 209 of 233) and, as `world` is split at step 10, every number a stage decides as a row of its own | A built; C not begun |
+| 41 | How the studio uses genterp | **A**: it builds on genterp's repository; hexcourse's copy goes | hexcourse's to do (`TO_HEXCOURSE.md`, section 9) |
+
+What 37 A means beside ruling 11 C, which chose a larger generator over
+addressed draws for new stems: A is an addressed draw for spreads alone.
+Every stage keeps its own stream as it was, and no pin moves.
+
+
+## 15. Done since (2026-11-22)
+
+| Commit | Does | Ruling |
+|---|---|---|
+| `07c96f0` | genterp's wasm C library: `stdout` and `stderr`, to the host's output, for djinterp's option machine of 11-19 and later | (djinterp `7a064700`) |
+| `ae82282` | A default is not a binding: djinterp's default layer weighed nowhere | (djinterp `7a064700`) |
+| `3daf752` | `kit/spread.h`: a spread read, written and drawn | 36, 37, 4c |
+| `c20e32d` | Spreads in genterp's djins; a feature's key, an instance once named; features read their sizes for themselves | 36 to 40 |
+| `1aa5886` | genterp's wasm C library without `printf`: the suites' harness gives its own | (07c96f0's clash) |
+| `2f4e2e7` | A djin holds no spread once its state is freed | 36 |
+
+Measured on 2026-11-22, on djinterp `7a064700`: the ladder, every rung
+(genterp's suites 1,519, 957 and 449 on fourteen native rungs; 103, 957
+and 449 on wasm32; `wasm32-dj` absent, as that tree has no wasm kit); the
+suites and the threads test clean under ASan, UBSan and TSan; the pins of
+both worlds natively and in wasm32; hexcourse's
+`build/test.sh` (no browser) with this tree as its `genterp/`: every check
+passes. A world with `feature.hills=4` and `feature.hill_radius=1.5..4.5`
+has hash `c7dda125`, the same twice and the same in the studio's module as
+natively; each hill draws its own radius, and one hill set alone leaves
+every other hill's draw as it was.
