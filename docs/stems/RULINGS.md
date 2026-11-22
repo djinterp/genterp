@@ -507,3 +507,47 @@ Recommended: **A**.
 The ladder, on the same tree, measured: every rung passes, `wasm32` on
 genterp's library and `wasm32-dj` on djinterp's alike (103, 867 and 449).
 `docs/stems/TO_DJINTERP_WASM.md` answers the kit's notes.
+
+
+## 13. Open: where genterp.js lives
+
+**35. Where genterp.js lives: a sister of djinterp.js, or a folder of
+genterp's.** Put 2026-11-22, after the owner's question of 2026-11-20 ("How
+to add genterp as a sister module to djinterp.js (not included within
+djinterp by default, but deriving from it)").
+
+Ruling 31 C put genterp.js in a `js/` tree of genterp's repository: two
+layers, the C core as wasm and a face whose rows, settings and console
+come from djinterp.js. djinterp.js (the owner's archive of 2026-11-20) is a
+repository of its own beside djinterp's C, following djinterp at
+`6fe35d43`, and is "ignorant of every framework but itself". Its moving
+into djinterp's tree is its own D14, for when that tree has CI.
+
+How genterp.js derives from djinterp.js is the same under either option,
+and needs no change to djinterp.js:
+
+| Seam | How |
+|---|---|
+| The import | `djinterp.js` by its package's name only (a peer dependency; a link in `node_modules`, an import map in a page); its public entry alone (`open`, `optionEnv`, `djin`, `event`), never `inner` |
+| genterp's settings | a C tool registers genterp's djins and writes each frame's record with djinterp.js's own `tools/json_out.h`; genterp.js makes each frame with `optionEnv.fromRecord` and hands the djins to `open({ djins })`. Generated, never edited |
+| The engine | genterp's C core as wasm (`platform/wasm/build.sh`), given the session's bound values as console lines, the form the stem `world` takes; loaded as djinterp.js's D29 (open) settles |
+
+Measured on 2026-11-20, in a proof outside both repositories: genterp at
+`3975e10` passes its three suites on djinterp `6fe35d43` (1,411, 867,
+449). The tool wrote all twelve djins (233 rows); djinterp.js, unchanged,
+listed them, described them, set and got `terrain.sigma` with its origin,
+and gave a near miss its "did you mean". Three findings: djinterp.js
+accepts `set terrain.sigma=999`, which genterp's C refuses, since genterp
+keeps a real's range in its own meta and djinterp's REAL rows have none
+yet (djinterp.js waits on lane E for them), so genterp.js's face must apply
+genterp's ranges; a djin's version must come from the genterp commit
+followed; and generated data should be JS modules, as djinterp.js's are,
+not JSON imports.
+
+| | Option | Advantages | Disadvantages |
+|---|---|---|---|
+| **A** | A sibling repository, `genterp.js`, beside genterp's, as djinterp.js is beside djinterp. It follows genterp at a commit and djinterp.js at a commit, and runs its own `node --test`. A move into genterp's tree later stays open, as djinterp.js's D14 | The layout of djinterp and djinterp.js, mirrored; genterp's C repository stays as ignorant of JavaScript as its ground state is; genterp.js can be checked with node alone | Two repositories to keep in step: a change to genterp's rows needs a regeneration in genterp.js; the ladder does not check it |
+| B | `js/` inside genterp's repository (ruling 31 as ruled) | One commit moves the C and its face together, and the ladder can check both | genterp's repository holds JavaScript; it differs from djinterp's layout |
+
+Recommended: **A**. Until ruled nothing is built: the proof stays outside
+both repositories (the handoff's ZIP has it, as `genterp.js_proof/`).

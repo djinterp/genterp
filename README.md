@@ -414,7 +414,7 @@ files go there from the first, and the old ones move in one commit.
 | 8 | The old files move; their words are made neutral; a check enforces what genterp may depend on; the calls without `_in` go, with the two objects at file scope (decision 32 B) | |
 | 9 | The seam for couplings; `couplings/simterp/`; the first audit | Waits on simterp |
 | 10 | `world` split by algorithm at version 2; roles, and swapping one stem for another | |
-| 11 | The optional tools; genterp.js | Waits on djinterp.js |
+| 11 | The optional tools; genterp.js | djinterp.js is ready: genterp's djins run on it unchanged. Where genterp.js lives is decision 35 |
 
 
 ## Branches and tags
@@ -424,6 +424,7 @@ files go there from the first, and the old ones move in one commit.
 | `stems` | The work. Build from here |
 | `main` | The tree as it was received, before the redo |
 | `as-received` | The tag of that commit |
+| `world-2026-11-13` | hexcourse's genterp of 2026-11-13 over the tree as received, merged into `stems` (HX5 C) |
 
 
 ## Conventions
@@ -446,9 +447,12 @@ files go there from the first, and the old ones move in one commit.
 
 | Document | What |
 |---|---|
+| [HANDOFF.md](HANDOFF.md) | For the agent who takes genterp on: how the owner works, where things stand, what is next, what was learned |
 | [docs/stems/RULINGS.md](docs/stems/RULINGS.md) | Every decision of the redo: what was ruled, and what is built under it |
 | [docs/stems/READING.md](docs/stems/READING.md) | The tree as received, read against its design, with file and line |
 | [docs/stems/TO_PLAY_FIRST.md](docs/stems/TO_PLAY_FIRST.md) | Answers to the plan of 2026-11-16 for hosts that load games: the wasm32 rung, budgets, drivers, the order of steps |
+| [docs/stems/TO_HEXCOURSE.md](docs/stems/TO_HEXCOURSE.md) | Answers to hexcourse's hand-back of 2026-11-17 |
+| [docs/stems/TO_DJINTERP_WASM.md](docs/stems/TO_DJINTERP_WASM.md) | Answers to djinterp's wasm beta of 2026-11-18 |
 | [DESIGN.md](DESIGN.md) | The design of the world generator as received. Where it and the rulings differ, the rulings stand |
 
 
