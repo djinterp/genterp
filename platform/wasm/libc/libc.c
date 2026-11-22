@@ -1204,7 +1204,9 @@ snprintf(char* _buffer, size_t _capacity, const char* _format, ...)
 //==============================================================================
 //   stdout and stderr, both to the host's output, unbuffered. djinterp's
 // option machine prints a binding's report to a stream (option_env.c, since
-// 2026.11.19); nothing of genterp's does.
+// 2026.11.19); nothing of genterp's does. No printf, puts or putchar: a
+// program over this library that prints gives its own, as the suites'
+// harness does.
 
 static FILE g_stdout = { 1 };
 static FILE g_stderr = { 2 };
@@ -1257,12 +1259,6 @@ putc(int _c, FILE* _stream)
 }
 
 int
-putchar(int _c)
-{
-    return fputc(_c, stdout);
-}
-
-int
 fputs(const char* _text, FILE* _stream)
 {
     const size_t length = (_text != NULL) ? strlen(_text) : 0u;
@@ -1275,13 +1271,6 @@ fputs(const char* _text, FILE* _stream)
 
     return ( (length == 0u) ||
              (fwrite(_text, 1u, length, _stream) == length) ) ? 0 : EOF;
-}
-
-int
-puts(const char* _text)
-{
-    return ( (fputs(_text, stdout) == EOF) ||
-             (fputc('\n', stdout) == EOF) ) ? EOF : 0;
 }
 
 /*
@@ -1344,20 +1333,6 @@ fprintf(FILE* _stream, const char* _format, ...)
     va_start(args, _format);
 
     const int n = vfprintf(_stream, _format, args);
-
-    va_end(args);
-
-    return n;
-}
-
-int
-printf(const char* _format, ...)
-{
-    va_list args;
-
-    va_start(args, _format);
-
-    const int n = vfprintf(stdout, _format, args);
 
     va_end(args);
 

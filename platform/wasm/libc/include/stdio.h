@@ -44,12 +44,9 @@ int vsnprintf(char*       _buffer,
 
 int    fprintf(FILE* _stream, const char* _format, ...);
 int    vfprintf(FILE* _stream, const char* _format, va_list _args);
-int    printf(const char* _format, ...);
 int    fputc(int _c, FILE* _stream);
 int    putc(int _c, FILE* _stream);
-int    putchar(int _c);
 int    fputs(const char* _text, FILE* _stream);
-int    puts(const char* _text);
 size_t fwrite(const void* _data, size_t _size, size_t _count, FILE* _stream);
 int    fflush(FILE* _stream);
 
