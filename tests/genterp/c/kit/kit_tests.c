@@ -8,7 +8,8 @@
 * five seeds); then a record's field list and a table of rows, their hashes
 * against a model written apart from the C; then reals written as text,
 * against node's own String() and read back by djinterp's exact reader;
-* then JSON read strictly, its nodes, and what they hold. It
+* then JSON read strictly, its nodes, and what they hold; then spreads,
+* read, written and drawn. It
 * needs nothing of genterp but the kit, and is built as C and as C++. It
 * prints `passed: N   failed: 0` last.
 *
@@ -32,6 +33,7 @@
 #include "../../../../inc/genterp/c/kit/table.h"   // d_tables_*, d_text_*
 #include "../../../../inc/genterp/c/kit/real.h"    // d_real_*
 #include "../../../../inc/genterp/c/kit/json.h"    // d_json_*
+#include "../../../../inc/genterp/c/kit/spread.h"  // d_spread_*
 // djinterp: the exact reader the writer is held to
 #include <djinterp/c/modules/math/decimal.h>       // d_math_decimal_to_d
 
@@ -2060,6 +2062,322 @@ test_json(void)
     return;
 }
 
+//==============================================================================
+// 9.  SPREADS
+//==============================================================================
+
+// span_of
+//   _text read as a spread of _kind; its status.
+static int32_t
+spread_of(const char*     _text,
+        int32_t         _kind,
+        struct dj_spread* _span)
+{
+    return d_spread_read(_text, strlen(_text), _kind, _span);
+}
+
+// span_text
+//   _text read and written again.
+static bool
+spread_text(const char* _text,
+          int32_t     _kind,
+          const char* _want)
+{
+    struct dj_spread spread;
+    char           out[128];
+
+    if (spread_of(_text, _kind, &spread) != (int32_t)D_SPREAD_OK)
+    {
+        return false;
+    }
+
+    (void)d_spread_write(&spread, _text, out, sizeof(out));
+
+    if (strcmp(out, _want) != 0)
+    {
+        printf("  spread: %s wrote %s, not %s\n", _text, out, _want);
+
+        return false;
+    }
+
+    return true;
+}
+
+// span_stream
+//   a stream under root _root for a row and an element.
+static void
+spread_stream(struct dj_random* _stream,
+            uint64_t          _root,
+            const char*       _row,
+            const char*       _element)
+{
+    const char* names[2] = { _row, _element };
+    size_t      sizes[2] = { strlen(_row), strlen(_element) };
+
+    d_spread_stream(_stream, _root, names, sizes, 2u);
+
+    return;
+}
+
+// test_spread_read
+//   each form read, its ends and items; each refusal.
+static void
+test_spread_read(void)
+{
+    struct dj_spread spread;
+
+    // one value is no spread: the caller reads it
+    CHECK(spread_of("7.5", D_SPREAD_REAL, &spread) == D_SPREAD_OK);
+    CHECK(spread.form == D_SPREAD_ONE);
+    CHECK(spread_of("1.5", D_SPREAD_REAL, &spread) == D_SPREAD_OK);
+    CHECK(spread.form == D_SPREAD_ONE);
+    CHECK(spread_of("forest", D_SPREAD_WORD, &spread) == D_SPREAD_OK);
+    CHECK(spread.form == D_SPREAD_ONE);
+
+    // ranges
+    CHECK(spread_of("6..9", D_SPREAD_REAL, &spread) == D_SPREAD_OK);
+    CHECK( (spread.form == D_SPREAD_RANGE) && (spread.low == 6.0) &&
+           (spread.high == 9.0) && (spread.shaped == 0) );
+    CHECK(spread_of(" 0.25 .. 1e1 ", D_SPREAD_REAL, &spread) == D_SPREAD_OK);
+    CHECK( (spread.low == 0.25) && (spread.high == 10.0) );
+    CHECK(spread_of("-3..-1", D_SPREAD_INT, &spread) == D_SPREAD_OK);
+    CHECK( (spread.low_int == -3) && (spread.high_int == -1) );
+    CHECK(spread_of("6..9@7", D_SPREAD_REAL, &spread) == D_SPREAD_OK);
+    CHECK( (spread.shaped == 1) && (spread.mode == 7.0) );
+    CHECK(spread_of("#000..#fFf", D_SPREAD_COLOR, &spread) == D_SPREAD_OK);
+    CHECK( (spread.low_int == 0) && (spread.high_int == 0xffffff) );
+    CHECK(spread_of("#8fa070..#7F9062", D_SPREAD_COLOR, &spread) ==
+          D_SPREAD_OK);
+    CHECK( (spread.low_int == 0x8fa070) && (spread.high_int == 0x7f9062) );
+
+    // refusals
+    CHECK(spread_of("9..6", D_SPREAD_REAL, &spread) == D_SPREAD_ORDER);
+    CHECK(spread_of("5..2", D_SPREAD_INT, &spread) == D_SPREAD_ORDER);
+    CHECK(spread_of("6..9@10", D_SPREAD_REAL, &spread) == D_SPREAD_MODE);
+    CHECK(spread_of("1..5@2", D_SPREAD_INT, &spread) == D_SPREAD_MODE);
+    CHECK(spread_of("6..", D_SPREAD_REAL, &spread) == D_SPREAD_SYNTAX);
+    CHECK(spread_of("..6", D_SPREAD_REAL, &spread) == D_SPREAD_SYNTAX);
+    CHECK(spread_of("a..b", D_SPREAD_REAL, &spread) == D_SPREAD_SYNTAX);
+    CHECK(spread_of("1.5..2.5.5", D_SPREAD_REAL, &spread) == D_SPREAD_SYNTAX);
+    CHECK(spread_of("1..2", D_SPREAD_INT, &spread) == D_SPREAD_OK);
+    CHECK(spread_of("1.0..2", D_SPREAD_INT, &spread) == D_SPREAD_SYNTAX);
+    CHECK(spread_of("#12345..#000000", D_SPREAD_COLOR, &spread) ==
+          D_SPREAD_SYNTAX);
+    CHECK(spread_of("red..blue", D_SPREAD_WORD, &spread) == D_SPREAD_UNORDERED);
+    CHECK(spread_of("1e400..2", D_SPREAD_REAL, &spread) == D_SPREAD_SYNTAX);
+
+    // lists
+    CHECK(spread_of("a|b:3| c ", D_SPREAD_WORD, &spread) == D_SPREAD_OK);
+    CHECK( (spread.form == D_SPREAD_LIST) && (spread.count == 3u) );
+    CHECK( (spread.items[0].weight == 1u) && (spread.items[1].weight == 3u) &&
+           (spread.items[2].weight == 1u) );
+    CHECK( (spread.items[2].at == 7u) && (spread.items[2].size == 1u) );
+    CHECK(spread_of("auto|3|5:2", D_SPREAD_INT, &spread) == D_SPREAD_OK);
+    CHECK(spread.count == 3u);
+    CHECK(spread_of("a|b:0", D_SPREAD_WORD, &spread) == D_SPREAD_OK);
+    CHECK(spread_of("a:0|b:0", D_SPREAD_WORD, &spread) == D_SPREAD_NOTHING);
+    CHECK(spread_of("a||b", D_SPREAD_WORD, &spread) == D_SPREAD_SYNTAX);
+    CHECK(spread_of("a|b:x", D_SPREAD_WORD, &spread) == D_SPREAD_SYNTAX);
+    CHECK(spread_of("a|b:", D_SPREAD_WORD, &spread) == D_SPREAD_SYNTAX);
+    CHECK(spread_of("|", D_SPREAD_WORD, &spread) == D_SPREAD_SYNTAX);
+    CHECK(spread_of("a|b:1234567890", D_SPREAD_WORD, &spread) ==
+          D_SPREAD_SYNTAX);
+
+    {
+        char text[2 * D_SPREAD_ITEMS + 8];
+        size_t n = 0u;
+
+        for (uint32_t i = 0u; i <= D_SPREAD_ITEMS; ++i)
+        {
+            text[n++] = 'x';
+            text[n++] = '|';
+        }
+
+        text[n - 1u] = '\0';
+        CHECK(spread_of(text, D_SPREAD_WORD, &spread) == D_SPREAD_MANY);
+        text[n - 3u] = '\0';
+        CHECK(spread_of(text, D_SPREAD_WORD, &spread) == D_SPREAD_OK);
+        CHECK(spread.count == D_SPREAD_ITEMS);
+    }
+
+    // what draws nothing
+    CHECK( (spread_of("5..5", D_SPREAD_REAL, &spread) == D_SPREAD_OK) &&
+           d_spread_is_point(&spread) );
+    CHECK( (spread_of("a|b:0", D_SPREAD_WORD, &spread) == D_SPREAD_OK) &&
+           d_spread_is_point(&spread) );
+    CHECK( (spread_of("a|b", D_SPREAD_WORD, &spread) == D_SPREAD_OK) &&
+           !d_spread_is_point(&spread) );
+    CHECK( (spread_of("#abc..#AABBCC", D_SPREAD_COLOR, &spread) ==
+            D_SPREAD_OK) &&
+           d_spread_is_point(&spread) );
+
+    return;
+}
+
+// test_spread_write
+//   each form in its one written form, and that form read back the same.
+static void
+test_spread_write(void)
+{
+    CHECK(spread_text("6..9", D_SPREAD_REAL, "6.0..9.0"));
+    // descending: refused, so nothing is written
+    CHECK(!spread_text(" 0.1 ..2.5e-5 ", D_SPREAD_REAL, "0.1..2.5e-05"));
+    CHECK(spread_text("2.5e-5..0.1", D_SPREAD_REAL, "2.5e-05..0.1"));
+    CHECK(spread_text("6..9@7", D_SPREAD_REAL, "6.0..9.0@7.0"));
+    CHECK(spread_text("-3..-1", D_SPREAD_INT, "-3..-1"));
+    CHECK(spread_text("+0..17", D_SPREAD_INT, "0..17"));
+    CHECK(spread_text("#ABC..#000", D_SPREAD_COLOR, "#aabbcc..#000000"));
+    CHECK(spread_text(" a | b:3 |c:1", D_SPREAD_WORD, "a|b:3|c"));
+    CHECK(spread_text("auto|3:0|5:12", D_SPREAD_INT, "auto|3:0|5:12"));
+
+    // written, then read: the same spread
+    {
+        static const char* const forms[] =
+        {
+            "0.1..0.30000000000000004", "1e-300..1e300@1.0", "-5..5"
+        };
+
+        for (int i = 0; i < 3; ++i)
+        {
+            struct dj_spread a;
+            struct dj_spread b;
+            char           out[160];
+            const int32_t  kind = (i == 2) ? D_SPREAD_INT : D_SPREAD_REAL;
+
+            CHECK(spread_of(forms[i], kind, &a) == D_SPREAD_OK);
+            (void)d_spread_write(&a, forms[i], out, sizeof(out));
+            CHECK(spread_of(out, kind, &b) == D_SPREAD_OK);
+            CHECK( (a.low == b.low) && (a.high == b.high) &&
+                   (a.mode == b.mode) && (a.low_int == b.low_int) &&
+                   (a.high_int == b.high_int) );
+        }
+    }
+
+    // the length a whole form needs, whatever room is given
+    {
+        struct dj_spread spread;
+        char           small[4];
+
+        CHECK(spread_of("6..9", D_SPREAD_REAL, &spread) == D_SPREAD_OK);
+        CHECK(d_spread_write(&spread, "6..9", small, sizeof(small)) == 8u);
+        CHECK(strcmp(small, "6.0") == 0);
+    }
+
+    return;
+}
+
+// test_spread_draw
+//   the same names draw the same; other names draw apart; every draw in
+// its spread; a triangle's mean, a list's shares and both ends of an
+// integer range, over many draws.
+static void
+test_spread_draw(void)
+{
+    struct dj_spread   real;
+    struct dj_spread   tri;
+    struct dj_spread   whole;
+    struct dj_spread   color;
+    struct dj_spread   list;
+    struct dj_random a;
+    struct dj_random b;
+
+    CHECK(spread_of("6..9", D_SPREAD_REAL, &real) == D_SPREAD_OK);
+    CHECK(spread_of("0..12@3", D_SPREAD_REAL, &tri) == D_SPREAD_OK);
+    CHECK(spread_of("2..5", D_SPREAD_INT, &whole) == D_SPREAD_OK);
+    CHECK(spread_of("#204060..#60a020", D_SPREAD_COLOR, &color) == D_SPREAD_OK);
+    CHECK(spread_of("a|b:3|c:0", D_SPREAD_WORD, &list) == D_SPREAD_OK);
+
+    // the stream is the hash of its root and names, fed as text
+    {
+        struct dj_hash   hash;
+        struct dj_random model;
+
+        d_hash_start(&hash);
+        d_hash_u64(&hash, UINT64_C(0x5eed));
+        d_hash_text(&hash, "height", 6u);
+        d_hash_text(&hash, "volcano_algebra_2", 17u);
+        (void)d_random_start(&model, D_RANDOM_XOSHIRO256,
+                             d_hash_value64(&hash));
+        spread_stream(&a, UINT64_C(0x5eed), "height", "volcano_algebra_2");
+        CHECK(d_random_next(&a) == d_random_next(&model));
+    }
+
+    // the same names, the same draw; a name apart, apart
+    spread_stream(&a, 7u, "height", "volcano_algebra_2");
+    spread_stream(&b, 7u, "height", "volcano_algebra_2");
+    CHECK(d_spread_draw_real(&real, &a) == d_spread_draw_real(&real, &b));
+    spread_stream(&a, 7u, "height", "volcano_algebra_2");
+    spread_stream(&b, 7u, "height", "volcano_algebra_3");
+    CHECK(d_spread_draw_real(&real, &a) != d_spread_draw_real(&real, &b));
+    spread_stream(&a, 7u, "heigh", "tvolcano_algebra_2");
+    spread_stream(&b, 7u, "height", "volcano_algebra_2");
+    CHECK(d_random_next(&a) != d_random_next(&b));
+
+    // a point draws nothing
+    {
+        struct dj_spread point;
+
+        CHECK(spread_of("4..4", D_SPREAD_REAL, &point) == D_SPREAD_OK);
+        spread_stream(&a, 7u, "x", "y");
+        spread_stream(&b, 7u, "x", "y");
+        CHECK(d_spread_draw_real(&point, &a) == 4.0);
+        CHECK(d_random_next(&a) == d_random_next(&b));
+    }
+
+    {
+        double   sum_tri  = 0.0;
+        double   least    = 1e9;
+        double   most     = -1e9;
+        int      inside   = 1;
+        int      ends[2]  = { 0, 0 };
+        int      picks[3] = { 0, 0, 0 };
+        int      mixed    = 1;
+        const int draws   = 30000;
+
+        for (int i = 0; i < draws; ++i)
+        {
+            char element[24];
+
+            snprintf(element, sizeof(element), "e%d", i);
+            spread_stream(&a, 99u, "row", element);
+
+            const double  r = d_spread_draw_real(&real, &a);
+            const double  t = d_spread_draw_real(&tri, &a);
+            const int64_t w = d_spread_draw_int(&whole, &a);
+            const uint32_t c = d_spread_draw_color(&color, &a);
+            const uint32_t k = d_spread_draw_item(&list, &a);
+
+            inside = inside && (r >= 6.0) && (r < 9.0) && (t >= 0.0) &&
+                     (t <= 12.0) && (w >= 2) && (w <= 5) && (k < 2u);
+            least  = (r < least) ? r : least;
+            most   = (r > most) ? r : most;
+            sum_tri += t;
+            ends[0] += (w == 2);
+            ends[1] += (w == 5);
+            picks[k] += 1;
+
+            // each channel between its two ends
+            mixed = mixed && (((c >> 16) & 255u) >= 0x20u) &&
+                    (((c >> 16) & 255u) <= 0x60u) &&
+                    (((c >> 8) & 255u) >= 0x40u) &&
+                    (((c >> 8) & 255u) <= 0xa0u) &&
+                    ((c & 255u) >= 0x20u) && ((c & 255u) <= 0x60u);
+        }
+
+        CHECK(inside);
+        CHECK(mixed);
+        CHECK( (least < 6.01) && (most > 8.99) );
+        // a triangle's mean is the mean of its three corners: 5
+        CHECK(fabs(sum_tri / draws - 5.0) < 0.06);
+        CHECK( (ends[0] > draws / 5) && (ends[1] > draws / 5) );
+        // b is three times as likely as a; c never
+        CHECK( (picks[2] == 0) && (picks[1] > 2 * picks[0]) &&
+               (picks[1] < 4 * picks[0]) );
+    }
+
+    return;
+}
+
 
 int
 main(void)
@@ -2080,6 +2398,9 @@ main(void)
     test_tables();
     test_reals();
     test_json();
+    test_spread_read();
+    test_spread_write();
+    test_spread_draw();
 
     printf("passed: %d   failed: %d\n", g_passed, g_failed);
 
