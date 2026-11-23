@@ -2700,7 +2700,170 @@ test_spreads(void)
 
 
 //==============================================================================
-// 9.  FORMS
+// 9.  LIMITS
+//==============================================================================
+
+static void
+test_limits(void)
+{
+    struct gt_strbuf      out;
+    const int32_t         algebra = vertex_named("algebra");
+    const struct gt_djin* T       = gt_genterp_djin(GT_DJIN_TERRAIN);
+    const struct gt_djin* F       = gt_genterp_djin(GT_DJIN_FEATURE);
+    char                  text[160];
+
+    printf("limits\n");
+    gt_strbuf_init(&out);
+    clear_all();
+    CHECK(gt_world_rebuild(&g_world) == GT_OK);
+    CHECK(gt_world_generate(&g_world) == GT_OK);
+    CHECK(g_world.hash == 0xc715f102u);
+
+    // a limit binds no value: the default stands, inside it
+    CHECK(put("terrain.sigma=[2..8]", D_OPTION_ENV_SOURCE_FILE));
+    CHECK(gt_settings_get(&g_reg, "terrain.sigma", &out) == GT_OK);
+    CHECK(strcmp(gt_strbuf_text(&out),
+                 "terrain.sigma = 6.0, limited to [2.0..8.0]") == 0);
+    CHECK(real_of(GT_DJIN_TERRAIN, GT_TERRAIN_SIGMA, NULL, 0u) == 6.0);
+    CHECK(gt_world_generate(&g_world) == GT_OK);
+    CHECK(g_world.hash == 0xc715f102u);
+
+    // a value outside it, from any source, is read at its nearer end; it is
+    // bound as it was written
+    CHECK(put("terrain.sigma=10", D_OPTION_ENV_SOURCE_OVERRIDE));
+    CHECK(real_of(GT_DJIN_TERRAIN, GT_TERRAIN_SIGMA, NULL, 0u) == 8.0);
+    gt_strbuf_clear(&out);
+    CHECK(gt_settings_get(&g_reg, "terrain.sigma", &out) == GT_OK);
+    CHECK(strcmp(gt_strbuf_text(&out),
+                 "terrain.sigma = 10.0, limited to [2.0..8.0]") == 0);
+    gt_strbuf_clear(&out);
+    gt_settings_explain(&g_reg, "terrain.sigma", &out);
+    CHECK(strstr(gt_strbuf_text(&out), "limited to [2.0..8.0]") != NULL);
+    CHECK(strstr(gt_strbuf_text(&out), "terrain.sigma=[2.0..8.0] (file)") !=
+          NULL);
+
+    // the world grown is the one 8 grows
+    {
+        uint32_t limited;
+
+        CHECK(gt_world_generate(&g_world) == GT_OK);
+        limited = g_world.hash;
+        CHECK(put("-terrain.sigma", D_OPTION_ENV_SOURCE_FILE));
+        CHECK(put("terrain.sigma=8", D_OPTION_ENV_SOURCE_OVERRIDE));
+        CHECK(gt_world_generate(&g_world) == GT_OK);
+        CHECK(g_world.hash == limited);
+        CHECK(put("-terrain.sigma", D_OPTION_ENV_SOURCE_OVERRIDE));
+    }
+
+    // unset takes a source's limit away with its value
+    CHECK(gt_djin_limit(T, GT_TERRAIN_SIGMA, NULL, 0u, text, sizeof(text)) ==
+          0u);
+
+    // a spread is narrowed before it is drawn: every element's draw inside
+    // both
+    CHECK(put("terrain.relief=0.5..9.5", D_OPTION_ENV_SOURCE_FILE));
+    CHECK(put("terrain.relief=[2..3]", D_OPTION_ENV_SOURCE_OVERRIDE));
+    {
+        int  inside = 1;
+        int  apart  = 0;
+        char element[32];
+
+        for (int i = 0; i < 64; ++i)
+        {
+            snprintf(element, sizeof(element), "e%d", i);
+
+            const double v = gt_djin_real_for(T, GT_TERRAIN_RELIEF, NULL, 0u,
+                                              element);
+
+            inside = inside && (v >= 2.0) && (v <= 3.0);
+            apart  = apart || (v != gt_djin_real_for(T, GT_TERRAIN_RELIEF,
+                                                     NULL, 0u, "e0"));
+        }
+
+        CHECK(inside);
+        CHECK(apart);
+    }
+
+    // a list to its items within the limit
+    CHECK(put("feature.hill_radius=1|5|9", D_OPTION_ENV_SOURCE_FILE));
+    CHECK(put("feature.hill_radius=[4..10]", D_OPTION_ENV_SOURCE_FILE));
+    {
+        int  within = 1;
+        char element[32];
+
+        for (int i = 0; i < 64; ++i)
+        {
+            snprintf(element, sizeof(element), "h%d", i);
+
+            const double v = gt_djin_real_for(F, GT_FEATURE_HILL_RADIUS, NULL,
+                                              0u, element);
+
+            within = within && ( (v == 5.0) || (v == 9.0) );
+        }
+
+        CHECK(within);
+    }
+
+    // in each scope the limit of highest standing is the one in force
+    CHECK(put("terrain.relief=[0..1]", D_OPTION_ENV_SOURCE_FILE));
+    CHECK(gt_djin_limit(T, GT_TERRAIN_RELIEF, NULL, 0u, text,
+                        sizeof(text)) > 0u);
+    CHECK(strcmp(text, "[2.0..3.0]") == 0);
+    CHECK(put("-terrain.relief", D_OPTION_ENV_SOURCE_OVERRIDE));
+    CHECK(gt_djin_limit(T, GT_TERRAIN_RELIEF, NULL, 0u, text,
+                        sizeof(text)) > 0u);
+    CHECK(strcmp(text, "[0.0..1.0]") == 0);
+
+    // a scope's limit narrows within the global one, never past it
+    CHECK(put("terrain.algebra.relief=3", D_OPTION_ENV_SOURCE_OVERRIDE));
+    CHECK(real_of(GT_DJIN_TERRAIN, GT_TERRAIN_RELIEF, &algebra, 1u) == 1.0);
+    CHECK(put("terrain.algebra.relief=[0.5..0.75]",
+              D_OPTION_ENV_SOURCE_OVERRIDE));
+    CHECK(real_of(GT_DJIN_TERRAIN, GT_TERRAIN_RELIEF, &algebra, 1u) == 0.75);
+    CHECK(gt_djin_limit(T, GT_TERRAIN_RELIEF, &algebra, 1u, text,
+                        sizeof(text)) > 0u);
+    CHECK(strcmp(text, "[0.5..0.75]") == 0);
+    CHECK(put("terrain.algebra.relief=[2..2.5]",
+              D_OPTION_ENV_SOURCE_OVERRIDE));
+    CHECK(real_of(GT_DJIN_TERRAIN, GT_TERRAIN_RELIEF, &algebra, 1u) == 1.0);
+
+    // a script writes limits, and reads them back
+    gt_strbuf_clear(&out);
+    gt_djin_script(D_OPTION_ENV_SOURCE_OVERRIDE, &out);
+    CHECK(strstr(gt_strbuf_text(&out), "terrain.algebra.relief=3.0\n") !=
+          NULL);
+    CHECK(strstr(gt_strbuf_text(&out),
+                 "terrain.algebra.relief=[2.0..2.5]\n") != NULL);
+    clear_all();
+    CHECK(gt_settings_load(&g_reg, gt_strbuf_text(&out),
+                           D_OPTION_ENV_SOURCE_OVERRIDE, NULL) == 0);
+    CHECK(real_of(GT_DJIN_TERRAIN, GT_TERRAIN_RELIEF, &algebra, 1u) == 2.5);
+
+    // a named value is a word, not a number: no limit moves it; a limit
+    // of a choice, or one out of order, or not of numbers, is refused
+    CHECK(put("feature.hills=[1..3]", D_OPTION_ENV_SOURCE_FILE));
+    gt_strbuf_clear(&out);
+    CHECK(gt_settings_get(&g_reg, "feature.hills", &out) == GT_OK);
+    CHECK(strcmp(gt_strbuf_text(&out),
+                 "feature.hills = auto, limited to [1..3]") == 0);
+    CHECK(put_says("water.kind=[1..2]", "takes no limit"));
+    CHECK(put_says("terrain.sigma=[8..2]", "below its low end"));
+    CHECK(put_says("terrain.sigma=[a..b]", "a range of numbers"));
+    CHECK(put_says("feature.hills=[1.5..3]", "a range of integers"));
+
+    // none of it moved the world once it is gone
+    clear_all();
+    CHECK(gt_world_rebuild(&g_world) == GT_OK);
+    CHECK(gt_world_generate(&g_world) == GT_OK);
+    CHECK(g_world.hash == 0xc715f102u);
+    gt_strbuf_free(&out);
+
+    return;
+}
+
+
+//==============================================================================
+// 10. FORMS
 //==============================================================================
 
 // how many lines of a text begin with a prefix
@@ -2867,6 +3030,7 @@ main(int    _argc,
     test_pins();
     test_world_stem();
     test_spreads();
+    test_limits();
     test_forms();
 
     gt_world_free(&g_world);

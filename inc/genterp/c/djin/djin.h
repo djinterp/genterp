@@ -259,7 +259,8 @@ struct gt_djin
     int32_t                        viewed;       // 1 for a view's djin
     struct gt_djin_state*          state;        // the state it is
                                                  // registered in
-    int32_t                        spreads;      // spread bindings it holds
+    int32_t                        spreads;      // spread bindings and
+                                                 // limits it holds
 };
 
 // 2.4    GT_DJIN_STORAGE
@@ -481,6 +482,18 @@ size_t      gt_djin_spread(const struct gt_djin* _djin,
                            uint32_t              _count,
                            char*                 _out,
                            size_t                _capacity);
+
+// the limit in force for a row through a chain (ruling 39 C) -- what the
+// limits of the global scope and of each scope of the chain leave together
+// -- as "[LOW..HIGH]", into _out; 0, and "", where none is. A limit is bound
+// as a value written in brackets, NAME=[LOW..HIGH], of an int or a real
+// row; it bounds what every scope under it reads, and binds no value
+size_t      gt_djin_limit(const struct gt_djin* _djin,
+                          uint32_t              _row,
+                          const int32_t*        _chain,
+                          uint32_t              _count,
+                          char*                 _out,
+                          size_t                _capacity);
 
 // GT_SPREAD_* bits: which forms of spread a row takes; 0 for none
 enum gt_spread_takes

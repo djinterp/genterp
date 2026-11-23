@@ -33,7 +33,8 @@
 #define GT_INTERNAL_DRAWN 64u
 
 // gt_internal_spread
-//   one spread binding: of a djin's row, from a source, in a scope named by
+//   one spread binding, or one limit: of a djin's row, from a source, in a
+// scope named by
 // its instance or scope name (so it follows the name when ids move), with
 // its text as written, the spread read from that text, and the value each
 // item -- or each end of a range -- stands for, checked as the row checks a
@@ -43,6 +44,9 @@ struct gt_internal_spread
     const struct gt_djin*      djin;
     uint32_t                   row;
     int32_t                    source;
+    int32_t                    limit;   // 1 for a limit (ruling 39 C): its
+                                        // range bounds what is read under
+                                        // it, and it binds no value
     char*                      scope;   // owned; null for the global scope
     char*                      text;    // owned: the spread as written
     char*                      words;   // owned: a text row's items' text
@@ -236,10 +240,14 @@ static void gt_internal_spread_forget(struct gt_djin_state* _state,
                                       int32_t               _row,
                                       int32_t               _source,
                                       int32_t               _which,
-                                      const char*           _scope);
+                                      const char*           _scope,
+                                      int32_t               _what);
 #define GT_INTERNAL_ANY_SCOPE   0  // every scope
 #define GT_INTERNAL_THIS_SCOPE  1  // the scope named, or the global one
 #define GT_INTERNAL_SCOPED      2  // every scope but the global one
+#define GT_INTERNAL_SPREADS     1  // what is forgotten: spreads,
+#define GT_INTERNAL_LIMITS      2  // limits,
+#define GT_INTERNAL_BOTH        3  // or both
 
 static void
 gt_internal_djin_bind_program(struct gt_djin* _djin)
@@ -402,7 +410,7 @@ gt_djin_unregister_all_in(struct gt_djin_state* _state)
         }
 
         gt_internal_spread_forget(_state, d, -1, -1, GT_INTERNAL_ANY_SCOPE,
-                                  NULL);
+                                  NULL, GT_INTERNAL_BOTH);
         d->registry = NULL;
         memset(&d->frame, 0, sizeof(d->frame));
     }
@@ -511,7 +519,8 @@ gt_djin_clear(struct gt_djin* _djin)
     if (_djin->state != NULL)
     {
         gt_internal_spread_forget(_djin->state, _djin, -1, -1,
-                                  GT_INTERNAL_ANY_SCOPE, NULL);
+                                  GT_INTERNAL_ANY_SCOPE, NULL,
+                                  GT_INTERNAL_BOTH);
     }
 
     d_option_env_clear(&_djin->frame);
@@ -529,7 +538,8 @@ gt_djin_clear_source(struct gt_djin* _djin,
     if (_djin->state != NULL)
     {
         gt_internal_spread_forget(_djin->state, _djin, -1, _source,
-                                  GT_INTERNAL_ANY_SCOPE, NULL);
+                                  GT_INTERNAL_ANY_SCOPE, NULL,
+                                  GT_INTERNAL_BOTH);
     }
 
     for (uint32_t s = 0u; s <= scopes; ++s)
@@ -926,14 +936,38 @@ gt_internal_get(const struct gt_djin*       _djin,
     return best_place;
 }
 
-// written in 7.: a value drawn through the spread in force, if one is
+// written in 7.: a value drawn through the spread in force, if one is,
+// within the limit in force, if one is
 static void gt_internal_spread_draw(const struct gt_djin*       _djin,
                                     uint32_t                    _row,
                                     const int32_t*              _chain,
                                     uint32_t                    _count,
                                     int32_t                     _place,
                                     const char*                 _element,
+                                    const double*               _limit,
                                     struct dj_option_env_value* _value);
+
+// written in 8.: the limits a source made, as a script; the limit of
+// highest standing in one scope
+static void gt_internal_limits_out(const struct gt_djin_state* _state,
+                                   int32_t                     _source,
+                                   int                         _scoped,
+                                   struct gt_strbuf*           _out);
+static const struct gt_internal_spread* gt_internal_limit_in(
+    const struct gt_djin* _djin,
+    uint32_t              _row,
+    const char*           _scope);
+
+// written in 8.: the limit in force over a read, and a value held to it
+static int  gt_internal_limit_of(const struct gt_djin* _djin,
+                                 uint32_t              _row,
+                                 const int32_t*        _chain,
+                                 uint32_t              _count,
+                                 double                _limit[2]);
+static void gt_internal_limit_hold(const struct gt_djin*       _djin,
+                                   uint32_t                    _row,
+                                   const double                _limit[2],
+                                   struct dj_option_env_value* _value);
 
 int32_t
 gt_djin_get_for(const struct gt_djin*       _djin,
@@ -946,12 +980,24 @@ gt_djin_get_for(const struct gt_djin*       _djin,
     const int32_t place = gt_internal_get(_djin, _row, _chain, _count,
                                           _value);
 
-    // nothing is looked for where the djin holds no spread
-    if ( (_djin->spreads > 0) &&
-         (place >= 0) )
+    // nothing is looked for where the djin holds no spread and no limit
+    if (_djin->spreads > 0)
     {
-        gt_internal_spread_draw(_djin, _row, _chain, _count, place,
-                                _element, _value);
+        double    limit[2];
+        const int limited = gt_internal_limit_of(_djin, _row, _chain, _count,
+                                                 limit);
+
+        if (place >= 0)
+        {
+            gt_internal_spread_draw(_djin, _row, _chain, _count, place,
+                                    _element, limited ? limit : NULL,
+                                    _value);
+        }
+
+        if (limited)
+        {
+            gt_internal_limit_hold(_djin, _row, limit, _value);
+        }
     }
 
     return place;
@@ -1484,6 +1530,21 @@ static const struct gt_internal_spread* gt_internal_spread_in_force(
     uint32_t              _var,
     uint32_t              _row);
 
+// written in 8.: a statement whose value is a limit, "[LOW..HIGH]", and
+// binding one
+static int  gt_internal_limit_value(const char*  _statement,
+                                    const char** _value,
+                                    size_t*      _size);
+static int32_t gt_internal_put_limit(struct gt_djin_state* _state,
+    struct dj_option_env_registry* _registry,
+    const char*                    _name,
+    size_t                         _size,
+    const char*                    _value,
+    size_t                         _value_size,
+    int32_t                        _source,
+    char*                          _message,
+    size_t                         _capacity);
+
 // written in 7.: a statement whose value is a spread, and the resolver
 // asked for a name's instance
 static int  gt_internal_spread_value(const char*  _statement,
@@ -1569,6 +1630,51 @@ gt_settings_put_in(struct gt_djin_state* _state,
         gt_internal_say(_message, _capacity, "no setting is named");
 
         return GT_ERR_SETTING;
+    }
+
+    // a limit: "[2..8]", which bounds what every scope under it reads of
+    // a number (ruling 39 C); a value of another kind that begins with '['
+    // is that value
+    {
+        const char* limit      = NULL;
+        size_t      limit_size = 0u;
+
+        if ( (!unset) &&
+             gt_internal_limit_value(_statement, &limit, &limit_size) )
+        {
+            struct gt_internal_name target;
+
+            gt_internal_resolve_name(_state, _registry, name, size, &target);
+
+            if ( (target.row < 0) &&
+                 gt_internal_resolve_scope(_state, name, size) )
+            {
+                gt_internal_resolve_name(_state, _registry, name, size,
+                                         &target);
+            }
+
+            const int32_t kind = (target.row >= 0)
+                                     ? target.djin->rows[target.row].var.kind
+                                     : D_OPTION_ENV_KIND_TEXT;
+
+            if ( (kind == D_OPTION_ENV_KIND_INT) ||
+                 (kind == D_OPTION_ENV_KIND_REAL) )
+            {
+                return gt_internal_put_limit(_state, _registry, name, size,
+                                             limit, limit_size, _source,
+                                             _message, _capacity);
+            }
+
+            if ( (kind == D_OPTION_ENV_KIND_BOOL) ||
+                 (kind == D_OPTION_ENV_KIND_CHOICE) )
+            {
+                snprintf(text, sizeof(text), "%.*s takes no limit: a limit "
+                         "bounds a number, [LOW..HIGH]", (int)size, name);
+                gt_internal_say(_message, _capacity, text);
+
+                return GT_ERR_SETTING;
+            }
+        }
     }
 
     // a spread: "6..9", "a|b:3", "#000..#fff"
@@ -1742,13 +1848,16 @@ gt_settings_put_in(struct gt_djin_state* _state,
         }
     }
 
-    // one value, or none, from this source in this scope: no spread
+    // one value from this source in this scope is no spread; none is no
+    // spread and no limit
     if (resolved.row >= 0)
     {
         gt_internal_spread_forget(_state, resolved.djin, resolved.row,
                                   _source, GT_INTERNAL_THIS_SCOPE,
                                   gt_internal_scope_name(resolved.djin,
-                                                         resolved.scope));
+                                                         resolved.scope),
+                                  unset ? GT_INTERNAL_BOTH
+                                        : GT_INTERNAL_SPREADS);
     }
 
     return GT_OK;
@@ -1979,6 +2088,52 @@ gt_settings_explain_in(struct gt_djin_state* _state,
                                "is grown");
     }
 
+    // the limits over it: the one in force in each scope, and what they
+    // leave together
+    {
+        int32_t                          chain = -1;
+        char                             limit[160];
+        const struct gt_internal_spread* in;
+
+        if (resolved.scope != D_OPTION_ENV_GLOBAL)
+        {
+            chain = (int32_t)D_OPTION_ENV_ID_INDEX(resolved.scope) - 1;
+        }
+
+        if (gt_djin_limit(resolved.djin, (uint32_t)resolved.row, &chain,
+                          (chain >= 0) ? 1u : 0u, limit, sizeof(limit)) > 0u)
+        {
+            gt_strbuf_printf(_out, "\n  limited to %s: what is read is held "
+                             "within it", limit);
+
+            in = gt_internal_limit_in(resolved.djin, (uint32_t)resolved.row,
+                                      NULL);
+
+            if (in != NULL)
+            {
+                gt_strbuf_printf(_out, "\n    %s.%s=%s (%s)",
+                                 resolved.djin->name, row->var.name, in->text,
+                                 gt_internal_source_name(in->source));
+            }
+
+            if (chain >= 0)
+            {
+                const char* sname = resolved.djin->frame.scopes[chain];
+
+                in = gt_internal_limit_in(resolved.djin,
+                                          (uint32_t)resolved.row, sname);
+
+                if (in != NULL)
+                {
+                    gt_strbuf_printf(_out, "\n    %s.%s.%s=%s (%s)",
+                                     resolved.djin->name, sname,
+                                     row->var.name, in->text,
+                                     gt_internal_source_name(in->source));
+                }
+            }
+        }
+    }
+
     // what the value in force won over, in the order they would take over
     struct dj_option_env_layer layers[GT_INTERNAL_LAYERS];
     const size_t n = d_option_env_layers(resolved.frame, resolved.scope,
@@ -2080,6 +2235,23 @@ gt_settings_get_in(struct gt_djin_state* _state,
 
     gt_strbuf_printf(_out, "%s = %s", _name,
                      (spread != NULL) ? spread->text : value);
+
+    // a limit in force over the name's scope is said beside it
+    {
+        int32_t chain = -1;
+        char    limit[160];
+
+        if (resolved.scope != D_OPTION_ENV_GLOBAL)
+        {
+            chain = (int32_t)D_OPTION_ENV_ID_INDEX(resolved.scope) - 1;
+        }
+
+        if (gt_djin_limit(resolved.djin, (uint32_t)resolved.row, &chain,
+                          (chain >= 0) ? 1u : 0u, limit, sizeof(limit)) > 0u)
+        {
+            gt_strbuf_printf(_out, ", limited to %s", limit);
+        }
+    }
 
     return GT_OK;
 }
@@ -2610,6 +2782,8 @@ gt_djin_script_in(struct gt_djin_state* _state,
                                  &ctx);
     }
 
+    gt_internal_limits_out(_state, _source, 0, _out);
+
     return;
 }
 
@@ -2637,6 +2811,8 @@ gt_internal_scoped_script(struct gt_djin_state* _state,
         }
     }
 
+    gt_internal_limits_out(_state, _source, 1, _out);
+
     return;
 }
 
@@ -2654,7 +2830,7 @@ gt_internal_unbind_scoped(struct gt_djin_state* _state)
 
         // the carried scripts bind each scoped spread again
         gt_internal_spread_forget(_state, djin, -1, -1, GT_INTERNAL_SCOPED,
-                                  NULL);
+                                  NULL, GT_INTERNAL_BOTH);
 
         for (uint32_t s = 0u; s < djin->frame.scope_count; ++s)
         {
@@ -2861,7 +3037,7 @@ gt_internal_same_scope(const char* _a,
            ( (_a != NULL) && (_b != NULL) && (strcmp(_a, _b) == 0) );
 }
 
-// the entry of a djin's row from a source in a scope, or -1
+// the spread entry of a djin's row from a source in a scope, or -1
 static int32_t
 gt_internal_spread_find(const struct gt_djin_state* _state,
                         const struct gt_djin*       _djin,
@@ -2876,6 +3052,7 @@ gt_internal_spread_find(const struct gt_djin_state* _state,
         if ( (e->djin == _djin) &&
              (e->row == _row) &&
              (e->source == _source) &&
+             (!e->limit) &&
              gt_internal_same_scope(e->scope, _scope) )
         {
             return (int32_t)i;
@@ -2889,7 +3066,8 @@ gt_internal_spread_find(const struct gt_djin_state* _state,
 gt_internal_spread_forget
   Removes entries of a djin: of one row or every row (-1), one source or
 every source (-1), and of the scope _scope names (GT_INTERNAL_THIS_SCOPE;
-null for the global one), every scope, or every scope but the global one.
+null for the global one), every scope, or every scope but the global one;
+spreads, limits or both (_what).
 */
 static void
 gt_internal_spread_forget(struct gt_djin_state* _state,
@@ -2897,7 +3075,8 @@ gt_internal_spread_forget(struct gt_djin_state* _state,
                           int32_t               _row,
                           int32_t               _source,
                           int32_t               _which,
-                          const char*           _scope)
+                          const char*           _scope,
+                          int32_t               _what)
 {
     uint32_t kept = 0u;
 
@@ -2906,6 +3085,8 @@ gt_internal_spread_forget(struct gt_djin_state* _state,
         struct gt_internal_spread* e    = &_state->spreads[i];
         const int                  goes =
             (e->djin == _djin) &&
+            ( (_what & (e->limit ? GT_INTERNAL_LIMITS
+                                 : GT_INTERNAL_SPREADS)) != 0 ) &&
             ( (_row < 0) || (e->row == (uint32_t)_row) ) &&
             ( (_source < 0) || (e->source == _source) ) &&
             ( (_which == GT_INTERNAL_ANY_SCOPE) ||
@@ -3340,7 +3521,8 @@ gt_internal_put_spread(struct gt_djin_state* _state,
     }
 
     gt_internal_spread_forget(_state, target.djin, target.row, _source,
-                              GT_INTERNAL_THIS_SCOPE, scope_copy);
+                              GT_INTERNAL_THIS_SCOPE, scope_copy,
+                              GT_INTERNAL_SPREADS);
 
     entry.djin   = target.djin;
     entry.row    = (uint32_t)target.row;
@@ -3367,6 +3549,7 @@ gt_internal_spread_draw(const struct gt_djin*       _djin,
                         uint32_t                    _count,
                         int32_t                     _place,
                         const char*                 _element,
+                        const double*               _limit,
                         struct dj_option_env_value* _value)
 {
     struct gt_djin_state* state = _djin->state;
@@ -3422,9 +3605,92 @@ gt_internal_spread_draw(const struct gt_djin*       _djin,
 
     d_spread_stream(&stream, state->seed, names, sizes, 3u);
 
-    if (e->spread.form == D_SPREAD_LIST)
+    // a limit narrows the spread before the draw: a range to the part of
+    // it within the limit -- to the limit's nearer end where none is -- and
+    // a list to the items within it, where any is
+    struct dj_spread spread = e->spread;
+    uint32_t         place[D_SPREAD_ITEMS];
+    const int        number = ( (_limit != NULL) &&
+                                ( (spread.kind == D_SPREAD_REAL) ||
+                                  (spread.kind == D_SPREAD_INT) ) );
+
+    for (uint32_t i = 0u; i < spread.count; ++i)
     {
-        const uint32_t i = d_spread_draw_item(&e->spread, &stream);
+        place[i] = i;
+    }
+
+    if ( (number) &&
+         (spread.form == D_SPREAD_LIST) )
+    {
+        uint32_t kept = 0u;
+
+        for (uint32_t i = 0u; i < e->spread.count; ++i)
+        {
+            const double v = (spread.kind == D_SPREAD_INT)
+                                 ? (double)e->values[i].integer
+                                 : e->values[i].real;
+
+            if ( (v >= _limit[0]) &&
+                 (v <= _limit[1]) )
+            {
+                spread.items[kept] = e->spread.items[i];
+                place[kept++]      = i;
+            }
+        }
+
+        if (kept == 0u)
+        {
+            spread = e->spread;
+
+            for (uint32_t i = 0u; i < spread.count; ++i)
+            {
+                place[i] = i;
+            }
+        }
+        else
+        {
+            spread.count = kept;
+        }
+    }
+    else if (number)
+    {
+        double low  = (spread.kind == D_SPREAD_INT) ? (double)spread.low_int
+                                                    : spread.low;
+        double high = (spread.kind == D_SPREAD_INT) ? (double)spread.high_int
+                                                    : spread.high;
+
+        if (high < _limit[0])
+        {
+            low = high = _limit[0];
+        }
+        else if (low > _limit[1])
+        {
+            low = high = _limit[1];
+        }
+        else
+        {
+            low  = (low < _limit[0]) ? _limit[0] : low;
+            high = (high > _limit[1]) ? _limit[1] : high;
+        }
+
+        if (spread.kind == D_SPREAD_INT)
+        {
+            spread.low_int  = (int64_t)low;
+            spread.high_int = (int64_t)high;
+        }
+        else
+        {
+            spread.low  = low;
+            spread.high = high;
+            spread.mode = (spread.mode < low)  ? low
+                        : (spread.mode > high) ? high
+                                               : spread.mode;
+        }
+    }
+
+    if (spread.form == D_SPREAD_LIST)
+    {
+        const uint32_t i = place[d_spread_draw_item(&spread, &stream)];
 
         _value->integer = e->values[i].integer;
         _value->real    = e->values[i].real;
@@ -3433,14 +3699,14 @@ gt_internal_spread_draw(const struct gt_djin*       _djin,
         return;
     }
 
-    switch (e->spread.kind)
+    switch (spread.kind)
     {
         case D_SPREAD_REAL:
-            _value->real = d_spread_draw_real(&e->spread, &stream);
+            _value->real = d_spread_draw_real(&spread, &stream);
             break;
 
         case D_SPREAD_INT:
-            _value->integer = d_spread_draw_int(&e->spread, &stream);
+            _value->integer = d_spread_draw_int(&spread, &stream);
             break;
 
         case D_SPREAD_COLOR:
@@ -3558,4 +3824,501 @@ gt_internal_spread_in_force(const struct gt_djin* _djin,
     }
 
     return NULL;
+}
+
+
+//==============================================================================
+// 8.  LIMITS
+//==============================================================================
+//   A limit (ruling 39 C) bounds what is read of a number in its scope and
+// every scope under it: "terrain.hill_radius=[2..8]". It binds no value: it
+// is an entry of the spread table (7.), with `limit` set, beside whatever
+// value or spread the same source binds there, and it is forgotten with
+// them by `unset`, `reset` and a change of instances (which carries it, as
+// a script, to the instance's new id). In each scope -- the global one and
+// each of a read's chain -- the limit of highest standing made there is the
+// one in force; going from the global scope to the most specific, each
+// narrows what the broader ones left, so nothing under a limit is read
+// outside it. A spread in force is narrowed before it is drawn; a value is
+// held to the nearer end.
+
+/*
+gt_internal_limit_value
+  Whether a statement's value is written as a limit, "[LOW..HIGH]", and
+where its inside lies.
+*/
+static int
+gt_internal_limit_value(const char*  _statement,
+                        const char** _value,
+                        size_t*      _size)
+{
+    const char* eq = strchr(_statement, '=');
+    size_t      n  = 0u;
+
+    if (eq == NULL)
+    {
+        return 0;
+    }
+
+    const char* v = eq + 1;
+
+    while ( (*v == ' ') ||
+            (*v == '\t') ||
+            (*v == '"') )
+    {
+        ++v;
+    }
+
+    if (*v != '[')
+    {
+        return 0;
+    }
+
+    ++v;
+
+    while ( (v[n] != '\0') &&
+            (v[n] != ']') )
+    {
+        ++n;
+    }
+
+    if (v[n] != ']')
+    {
+        return 0;
+    }
+
+    *_value = v;
+    *_size  = n;
+
+    return 1;
+}
+
+/*
+gt_internal_limit_end
+  One end of a limit, as the row's kind reads a number: an integer for an
+int's, a finite real for a real's. 0 where it is not one.
+*/
+static int
+gt_internal_limit_end(const char* _text,
+                      size_t      _size,
+                      int32_t     _kind,
+                      double*     _out)
+{
+    char  buffer[64];
+    char* end = NULL;
+
+    while ( (_size > 0u) &&
+            ( (*_text == ' ') || (*_text == '\t') ) )
+    {
+        ++_text;
+        --_size;
+    }
+
+    while ( (_size > 0u) &&
+            ( (_text[_size - 1u] == ' ') || (_text[_size - 1u] == '\t') ) )
+    {
+        --_size;
+    }
+
+    if ( (_size == 0u) ||
+         (_size >= sizeof(buffer)) )
+    {
+        return 0;
+    }
+
+    memcpy(buffer, _text, _size);
+    buffer[_size] = '\0';
+
+    if (_kind == D_OPTION_ENV_KIND_INT)
+    {
+        const long long v = strtoll(buffer, &end, 10);
+
+        *_out = (double)v;
+    }
+    else
+    {
+        *_out = strtod(buffer, &end);
+    }
+
+    return ( (end != NULL) &&
+             (*end == '\0') &&
+             (*_out == *_out) &&
+             (*_out < 1.0e300) &&
+             (*_out > -1.0e300) );
+}
+
+/*
+gt_internal_put_limit
+  Binds a limit from a source: its range read as the row reads a number,
+its ends in order; the entry made in place of any limit this source held
+in the scope. Nothing of the value this source binds there changes.
+*/
+static int32_t
+gt_internal_put_limit(struct gt_djin_state* _state,
+    struct dj_option_env_registry* _registry,
+    const char*                    _name,
+    size_t                         _size,
+    const char*                    _value,
+    size_t                         _value_size,
+    int32_t                        _source,
+    char*                          _message,
+    size_t                         _capacity)
+{
+    struct gt_internal_name   target;
+    struct gt_internal_spread entry;
+    const char*               dots = NULL;
+    double                    ends[2];
+    char                      text[384];
+
+    gt_internal_resolve_name(_state, _registry, _name, _size, &target);
+
+    const int32_t kind  = target.djin->rows[target.row].var.kind;
+    const char*   scope = gt_internal_scope_name(target.djin, target.scope);
+
+    for (size_t i = 0u; i + 1u < _value_size; ++i)
+    {
+        if ( (_value[i] == '.') &&
+             (_value[i + 1u] == '.') )
+        {
+            dots = _value + i;
+            break;
+        }
+    }
+
+    if ( (dots == NULL) ||
+         (!gt_internal_limit_end(_value, (size_t)(dots - _value), kind,
+                                 &ends[0])) ||
+         (!gt_internal_limit_end(dots + 2, _value_size -
+                                               (size_t)(dots + 2 - _value),
+                                 kind, &ends[1])) )
+    {
+        snprintf(text, sizeof(text), "%.*s: \"[%.*s]\": a limit is a range "
+                 "of %s, [LOW..HIGH]", (int)_size, _name, (int)_value_size,
+                 _value, (kind == D_OPTION_ENV_KIND_INT) ? "integers"
+                                                         : "numbers");
+        gt_internal_say(_message, _capacity, text);
+
+        return GT_ERR_SETTING;
+    }
+
+    if (ends[1] < ends[0])
+    {
+        snprintf(text, sizeof(text), "%.*s: \"[%.*s]\": its high end is "
+                 "below its low end", (int)_size, _name, (int)_value_size,
+                 _value);
+        gt_internal_say(_message, _capacity, text);
+
+        return GT_ERR_SETTING;
+    }
+
+    memset(&entry, 0, sizeof(entry));
+    entry.limit       = 1;
+    entry.djin        = target.djin;
+    entry.row         = (uint32_t)target.row;
+    entry.source      = _source;
+    entry.spread.form = D_SPREAD_RANGE;
+
+    if (kind == D_OPTION_ENV_KIND_INT)
+    {
+        entry.spread.kind     = D_SPREAD_INT;
+        entry.spread.low_int  = (int64_t)ends[0];
+        entry.spread.high_int = (int64_t)ends[1];
+        snprintf(text, sizeof(text), "[%lld..%lld]", (long long)ends[0],
+                 (long long)ends[1]);
+    }
+    else
+    {
+        char low[64];
+        char high[64];
+
+        gt_format_real(low, sizeof(low), ends[0]);
+        gt_format_real(high, sizeof(high), ends[1]);
+        entry.spread.kind = D_SPREAD_REAL;
+        entry.spread.low  = ends[0];
+        entry.spread.high = ends[1];
+        snprintf(text, sizeof(text), "[%s..%s]", low, high);
+    }
+
+    entry.text  = gt_internal_copy(text, strlen(text));
+    entry.scope = (scope != NULL) ? gt_internal_copy(scope, strlen(scope))
+                                  : NULL;
+
+    if ( (entry.text == NULL) ||
+         ( (scope != NULL) &&
+           (entry.scope == NULL) ) )
+    {
+        free(entry.text);
+        free(entry.scope);
+        gt_internal_say(_message, _capacity, "no memory for a limit");
+
+        return GT_ERR_MEMORY;
+    }
+
+    if (_state->spread_count == _state->spread_capacity)
+    {
+        const uint32_t             room  = (_state->spread_capacity > 0u)
+                                               ? _state->spread_capacity * 2u
+                                               : 8u;
+        struct gt_internal_spread* grown =
+            (struct gt_internal_spread*)realloc(
+                _state->spreads, sizeof(struct gt_internal_spread) * room);
+
+        if (grown == NULL)
+        {
+            free(entry.text);
+            free(entry.scope);
+            gt_internal_say(_message, _capacity, "no memory for a limit");
+
+            return GT_ERR_MEMORY;
+        }
+
+        _state->spreads         = grown;
+        _state->spread_capacity = room;
+    }
+
+    gt_internal_spread_forget(_state, target.djin, target.row, _source,
+                              GT_INTERNAL_THIS_SCOPE, entry.scope,
+                              GT_INTERNAL_LIMITS);
+    _state->spreads[_state->spread_count++] = entry;
+    ((struct gt_djin*)target.djin)->spreads += 1;
+
+    return GT_OK;
+}
+
+/*
+gt_internal_limit_in
+  The limit of highest standing a djin's row has in one scope, named (null
+for the global one); null where it has none.
+*/
+static const struct gt_internal_spread*
+gt_internal_limit_in(const struct gt_djin* _djin,
+                     uint32_t              _row,
+                     const char*           _scope)
+{
+    const struct gt_djin_state*      state = _djin->state;
+    const struct gt_internal_spread* best  = NULL;
+
+    for (uint32_t i = 0u; (state != NULL) && (i < state->spread_count); ++i)
+    {
+        const struct gt_internal_spread* e = &state->spreads[i];
+
+        if ( (e->limit) &&
+             (e->djin == _djin) &&
+             (e->row == _row) &&
+             gt_internal_same_scope(e->scope, _scope) &&
+             ( (best == NULL) ||
+               (e->source > best->source) ) )
+        {
+            best = e;
+        }
+    }
+
+    return best;
+}
+
+/*
+gt_internal_limit_narrow
+  What a limit leaves of a range: the part of both, or, where they do not
+meet, the range's end nearer the limit.
+*/
+static void
+gt_internal_limit_narrow(double                           _range[2],
+                         const struct gt_internal_spread* _limit)
+{
+    const double low  = (_limit->spread.kind == D_SPREAD_INT)
+                            ? (double)_limit->spread.low_int
+                            : _limit->spread.low;
+    const double high = (_limit->spread.kind == D_SPREAD_INT)
+                            ? (double)_limit->spread.high_int
+                            : _limit->spread.high;
+
+    if (high < _range[0])
+    {
+        _range[1] = _range[0];
+    }
+    else if (low > _range[1])
+    {
+        _range[0] = _range[1];
+    }
+    else
+    {
+        _range[0] = (low > _range[0]) ? low : _range[0];
+        _range[1] = (high < _range[1]) ? high : _range[1];
+    }
+
+    return;
+}
+
+static int
+gt_internal_limit_of(const struct gt_djin* _djin,
+                     uint32_t              _row,
+                     const int32_t*        _chain,
+                     uint32_t              _count,
+                     double                _limit[2])
+{
+    const struct gt_internal_spread* global;
+    int                              found = 0;
+
+    _limit[0] = -1.0e300;
+    _limit[1] = 1.0e300;
+
+    if (_djin->state == NULL)
+    {
+        return 0;
+    }
+
+    // the global scope first, then the chain from its broadest scope to
+    // its most specific
+    global = gt_internal_limit_in(_djin, _row, NULL);
+
+    if (global != NULL)
+    {
+        gt_internal_limit_narrow(_limit, global);
+        found = 1;
+    }
+
+    for (uint32_t k = _count; k > 0u; --k)
+    {
+        const int32_t index = _chain[k - 1u];
+
+        if ( (index < 0) ||
+             ((uint32_t)index >= _djin->frame.scope_count) ||
+             (_djin->frame.scopes[index] == NULL) )
+        {
+            continue;
+        }
+
+        const struct gt_internal_spread* in =
+            gt_internal_limit_in(_djin, _row, _djin->frame.scopes[index]);
+
+        if (in != NULL)
+        {
+            gt_internal_limit_narrow(_limit, in);
+            found = 1;
+        }
+    }
+
+    return found;
+}
+
+static void
+gt_internal_limit_hold(const struct gt_djin*       _djin,
+                       uint32_t                    _row,
+                       const double                _limit[2],
+                       struct dj_option_env_value* _value)
+{
+    const struct dj_option_env_var* var = &_djin->rows[_row].var;
+
+    switch (var->kind)
+    {
+        case D_OPTION_ENV_KIND_INT:
+            // a named value ("auto") is a word, not a number: no limit
+            // moves it
+            for (uint32_t i = 0u; i < var->name_count; ++i)
+            {
+                if (var->names[i].value == _value->integer)
+                {
+                    return;
+                }
+            }
+
+            if ((double)_value->integer < _limit[0])
+            {
+                _value->integer = (int64_t)_limit[0];
+            }
+            else if ((double)_value->integer > _limit[1])
+            {
+                _value->integer = (int64_t)_limit[1];
+            }
+
+            break;
+
+        case D_OPTION_ENV_KIND_REAL:
+            _value->real = (_value->real < _limit[0]) ? _limit[0]
+                         : (_value->real > _limit[1]) ? _limit[1]
+                                                      : _value->real;
+            break;
+
+        default:
+            break;
+    }
+
+    return;
+}
+
+size_t
+gt_djin_limit(const struct gt_djin* _djin,
+              uint32_t              _row,
+              const int32_t*        _chain,
+              uint32_t              _count,
+              char*                 _out,
+              size_t                _capacity)
+{
+    double limit[2];
+    char   text[160];
+
+    if ( (_djin == NULL) ||
+         (_row >= _djin->count) ||
+         (_djin->spreads <= 0) ||
+         (!gt_internal_limit_of(_djin, _row, _chain, _count, limit)) )
+    {
+        return 0u;
+    }
+
+    if (_djin->rows[_row].var.kind == D_OPTION_ENV_KIND_INT)
+    {
+        snprintf(text, sizeof(text), "[%lld..%lld]", (long long)limit[0],
+                 (long long)limit[1]);
+    }
+    else
+    {
+        char low[64];
+        char high[64];
+
+        gt_format_real(low, sizeof(low), limit[0]);
+        gt_format_real(high, sizeof(high), limit[1]);
+        snprintf(text, sizeof(text), "[%s..%s]", low, high);
+    }
+
+    if ( (_out != NULL) &&
+         (_capacity > 0u) )
+    {
+        snprintf(_out, _capacity, "%s", text);
+    }
+
+    return strlen(text);
+}
+
+/*
+gt_internal_limits_out
+  A source's limits as statements a script reads back: every one, or the
+scoped ones of djins scoped by instances, as a change of instances carries
+them.
+*/
+static void
+gt_internal_limits_out(const struct gt_djin_state* _state,
+                       int32_t                     _source,
+                       int                         _scoped,
+                       struct gt_strbuf*           _out)
+{
+    for (uint32_t i = 0u; i < _state->spread_count; ++i)
+    {
+        const struct gt_internal_spread* e = &_state->spreads[i];
+
+        if ( (!e->limit) ||
+             ( (_source >= 0) && (e->source != _source) ) ||
+             ( (_scoped) &&
+               ( (e->scope == NULL) ||
+                 (e->djin->scoping != GT_SCOPING_INSTANCES) ) ) )
+        {
+            continue;
+        }
+
+        gt_strbuf_printf(_out, "%s.%s%s%s=%s\n", e->djin->name,
+                         (e->scope != NULL) ? e->scope : "",
+                         (e->scope != NULL) ? "." : "",
+                         e->djin->rows[e->row].var.name, e->text);
+    }
+
+    return;
 }
