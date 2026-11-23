@@ -48,9 +48,19 @@ PIN_WORLDS="2026-11-13"
 WARN="-Wall -Wextra -Wpedantic -Wshadow -Werror"
 FLOAT="-O2 -ffp-contract=off"
 INC="-Iinc -isystem ${DJINTERP_ROOT}/inc"
-SOURCES="$(find src -name '*.c' | sort)"
+# the library's sources only: its tools' are the command line's
+SOURCES="$(find src -path src/genterp/tools -prune -o -name '*.c' -print \
+           | sort)"
 OPTION="$(ls "${DJINTERP_ROOT}"/src/djinterp/c/option/option_*.c \
           | grep -v option_conformance)"
+# the command line: its sources in the rung's language, djinterp's CLI kit
+# as plain C, as the option sources are; both with POSIX's declarations
+CLI="$(find src/genterp/tools -name '*.c' | sort)"
+KIT="$(ls "${DJINTERP_ROOT}"/src/djinterp/c/modules/parse/cli/arg_parser/*.c \
+          "${DJINTERP_ROOT}"/src/djinterp/c/util/sink_common.c \
+          "${DJINTERP_ROOT}"/src/re_std/c/cstdint/dstdint.c \
+          "${DJINTERP_ROOT}"/src/djinterp/tools/cli/c/*.c \
+          "${DJINTERP_ROOT}"/src/djinterp/c/filesys/file_*.c)"
 
 failed=0
 
@@ -116,18 +126,40 @@ rung()
         objects="${objects} ${object}"
     done
 
-    for program in tools/genterp tests/genterp_tests
-    do
-        object="${dir}/obj/main_$(basename "${program}").o"
+    tool=""
 
-        "${compiler}" -x "${language}" "-std=${level}" ${FLOAT} ${WARN} \
-            ${INC} -c "${program}.c" -o "${object}" >>"${log}" 2>&1 \
-            || state="build"
-        # the link's driver is the rung's own, so a C++ rung links as C++
-        "${compiler}" "${object}" ${objects} -lm \
-            -o "${dir}/$(basename "${program}")" >>"${log}" 2>&1 \
-            || state="build"
+    for source in ${KIT}
+    do
+        object="${dir}/obj/kit_$(echo "${source#"${DJINTERP_ROOT}"/}" \
+                                 | tr '/' '_' | sed 's/\.c$//').o"
+
+        "${plain_c}" -std=c99 -D_GNU_SOURCE ${FLOAT} \
+            "-I${DJINTERP_ROOT}/inc" -c "${source}" -o "${object}" \
+            >>"${log}" 2>&1 || state="build"
+        tool="${tool} ${object}"
     done
+
+    for source in ${CLI} tools/genterp.c
+    do
+        object="${dir}/obj/cli_$(echo "${source}" | tr '/' '_' \
+                                 | sed 's/\.c$//').o"
+
+        "${compiler}" -x "${language}" "-std=${level}" -D_GNU_SOURCE \
+            ${FLOAT} ${WARN} ${INC} -c "${source}" -o "${object}" \
+            >>"${log}" 2>&1 || state="build"
+        tool="${tool} ${object}"
+    done
+
+    # the link's driver is the rung's own, so a C++ rung links as C++
+    "${compiler}" ${tool} ${objects} -lm -ldl -o "${dir}/genterp" \
+        >>"${log}" 2>&1 || state="build"
+
+    object="${dir}/obj/main_genterp_tests.o"
+    "${compiler}" -x "${language}" "-std=${level}" ${FLOAT} ${WARN} \
+        ${INC} -c tests/genterp_tests.c -o "${object}" >>"${log}" 2>&1 \
+        || state="build"
+    "${compiler}" "${object}" ${objects} -lm -o "${dir}/genterp_tests" \
+        >>"${log}" 2>&1 || state="build"
 
     # the kit's suite: the kit's headers alone, in the rung's language
     "${compiler}" -x "${language}" "-std=${level}" ${FLOAT} ${WARN} ${INC} \

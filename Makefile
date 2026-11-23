@@ -19,11 +19,26 @@ WARN          := -Wall -Wextra -Wpedantic -Wshadow
 STD           := -std=c99 -ffp-contract=off
 INC           := -Iinc -isystem $(DJINTERP_ROOT)/inc
 
-SOURCES       := $(shell find src -name '*.c' | sort)
+# the library: every source but its tools', which it knows nothing of
+SOURCES       := $(shell find src -path src/genterp/tools -prune -o \
+                   -name '*.c' -print | sort)
 OPTION_SRC    := $(filter-out %option_conformance.c, \
                    $(wildcard $(DJINTERP_ROOT)/src/djinterp/c/option/option_*.c))
 OBJECTS       := $(patsubst %.c,$(OUT)/obj/%.o,$(SOURCES))
 OPTION_OBJ    := $(patsubst $(DJINTERP_ROOT)/%.c,$(OUT)/djinterp/%.o,$(OPTION_SRC))
+
+# the command line (tools/cli): genterp's commands on djinterp's CLI kit,
+# whose files and modules want POSIX's and the system's own declarations
+CLI_SRC       := $(shell find src/genterp/tools -name '*.c' | sort)
+KIT_SRC       := $(wildcard \
+                   $(DJINTERP_ROOT)/src/djinterp/c/modules/parse/cli/arg_parser/*.c) \
+                 $(DJINTERP_ROOT)/src/djinterp/c/util/sink_common.c \
+                 $(DJINTERP_ROOT)/src/re_std/c/cstdint/dstdint.c \
+                 $(wildcard $(DJINTERP_ROOT)/src/djinterp/tools/cli/c/*.c) \
+                 $(wildcard $(DJINTERP_ROOT)/src/djinterp/c/filesys/file_*.c)
+CLI_OBJ       := $(patsubst %.c,$(OUT)/cli/%.o,$(CLI_SRC))
+KIT_OBJ       := $(patsubst $(DJINTERP_ROOT)/%.c,$(OUT)/kit/%.o,$(KIT_SRC))
+SYSTEM        := -D_GNU_SOURCE
 
 all: $(OUT)/libgenterp.a $(OUT)/genterp $(OUT)/genterp_tests \
      $(OUT)/kit_tests $(OUT)/core_tests
@@ -36,11 +51,24 @@ $(OUT)/djinterp/%.o: $(DJINTERP_ROOT)/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(STD) $(CFLAGS) -I$(DJINTERP_ROOT)/inc -c $< -o $@
 
+$(OUT)/cli/%.o: %.c
+	@mkdir -p $(dir $@)
+	$(CC) $(STD) $(SYSTEM) $(CFLAGS) $(WARN) $(INC) -MMD -MP -c $< -o $@
+
+$(OUT)/kit/%.o: $(DJINTERP_ROOT)/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(STD) $(SYSTEM) $(CFLAGS) -I$(DJINTERP_ROOT)/inc -c $< -o $@
+
 $(OUT)/libgenterp.a: $(OBJECTS) $(OPTION_OBJ)
 	ar rcs $@ $^
 
-$(OUT)/genterp: tools/genterp.c $(OUT)/libgenterp.a
-	$(CC) $(STD) $(CFLAGS) $(WARN) $(INC) $< $(OUT)/libgenterp.a -lm -o $@
+# the command line, apart: a host links it, or the library alone
+$(OUT)/libgenterp_cli.a: $(CLI_OBJ) $(KIT_OBJ)
+	ar rcs $@ $^
+
+$(OUT)/genterp: tools/genterp.c $(OUT)/libgenterp_cli.a $(OUT)/libgenterp.a
+	$(CC) $(STD) $(SYSTEM) $(CFLAGS) $(WARN) $(INC) $< \
+	    $(OUT)/libgenterp_cli.a $(OUT)/libgenterp.a -lm -ldl -o $@
 
 $(OUT)/genterp_tests: tests/genterp_tests.c $(OUT)/libgenterp.a
 	$(CC) $(STD) $(CFLAGS) $(WARN) $(INC) $< $(OUT)/libgenterp.a -lm -o $@
@@ -93,10 +121,95 @@ json_suite:
 	    tests/genterp/posix/json_suite.c -o $(OUT)/json_suite
 	$(OUT)/json_suite $(JSONTESTSUITE)/test_parsing
 
+# -----------------------------------------------------------------------------
+#  the workbench (inc/ui/genterp): the window over the command line, on
+#  uxoxo, drawn by its Dear ImGui platform. `make gui` builds the module
+#  `genterp gui` loads, beside the program, and the headless suite; `make
+#  gui_test` runs the suite. Needs C++17, uxoxo's initiative and its ImGui
+#  platform, and, for the module, GLFW and OpenGL.
+#
+#      make gui UXOXO_ROOT=<initiative>/uxoxo UXOXO_IMGUI_ROOT=<uxoxo-imgui>
+#
+#  GT_GUI_PROGRAM and GT_GUI_VERSION name the program the module belongs to:
+#  a host that carries the command line under its own name builds the module
+#  under it too (GUI_DEFINES='-DGT_GUI_PROGRAM="hexcourse"').
+# -----------------------------------------------------------------------------
+UXOXO_ROOT       ?= ../uxoxo/uxoxo-initiative/uxoxo
+UXOXO_IMGUI_ROOT ?= ../uxoxo/uxoxo-imgui
+IMGUI_ROOT       ?= $(UXOXO_IMGUI_ROOT)/third-party/imgui
+CXX              ?= c++
+CXXSTD           := -std=c++17 -ffp-contract=off
+GUI_DEFINES      ?=
+GUI_INC          := -Iinc -isystem $(UXOXO_ROOT)/inc \
+                    -isystem $(UXOXO_IMGUI_ROOT)/inc -isystem $(IMGUI_ROOT) \
+                    -isystem $(IMGUI_ROOT)/backends \
+                    -isystem $(DJINTERP_ROOT)/inc
+GUI_LIBS         ?= -lglfw -lGL
+
+UI_SRC        := $(shell find src/ui -name '*.cpp' 2>/dev/null | sort)
+UI_MODEL_SRC  := $(filter-out %gui_module.cpp,$(UI_SRC))
+IMGUI_SRC     := $(IMGUI_ROOT)/imgui.cpp $(IMGUI_ROOT)/imgui_draw.cpp \
+                 $(IMGUI_ROOT)/imgui_tables.cpp $(IMGUI_ROOT)/imgui_widgets.cpp \
+                 $(IMGUI_ROOT)/misc/cpp/imgui_stdlib.cpp \
+                 $(UXOXO_IMGUI_ROOT)/src/uxoxo/platform/imgui_platform.cpp
+IMGUI_GLFW    := $(IMGUI_ROOT)/backends/imgui_impl_glfw.cpp \
+                 $(IMGUI_ROOT)/backends/imgui_impl_opengl3.cpp
+IMGUI_NULL    := $(IMGUI_ROOT)/backends/imgui_impl_null.cpp
+
+# every object the module holds is position-independent: it is loaded
+PIC           := $(OUT)/pic
+PIC_C         := $(patsubst %.c,$(PIC)/genterp/%.o,$(SOURCES) $(CLI_SRC)) \
+                 $(patsubst $(DJINTERP_ROOT)/%.c,$(PIC)/djinterp/%.o, \
+                   $(OPTION_SRC) $(KIT_SRC))
+PIC_UI        := $(patsubst %.cpp,$(PIC)/genterp/%.o,$(UI_MODEL_SRC))
+PIC_MODULE    := $(patsubst %.cpp,$(PIC)/genterp/%.o,$(filter \
+                   %gui_module.cpp,$(UI_SRC)))
+PIC_IMGUI     := $(patsubst $(IMGUI_ROOT)/%.cpp,$(PIC)/imgui/%.o, \
+                   $(filter $(IMGUI_ROOT)/%,$(IMGUI_SRC))) \
+                 $(PIC)/imgui/imgui_platform.o
+PIC_GLFW      := $(patsubst $(IMGUI_ROOT)/%.cpp,$(PIC)/imgui/%.o,$(IMGUI_GLFW))
+PIC_NULL      := $(PIC)/imgui/backends/imgui_impl_null.o
+
+$(PIC)/genterp/%.o: %.c
+	@mkdir -p $(dir $@)
+	$(CC) $(STD) $(SYSTEM) -fPIC $(CFLAGS) $(WARN) $(INC) -c $< -o $@
+
+$(PIC)/djinterp/%.o: $(DJINTERP_ROOT)/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(STD) $(SYSTEM) -fPIC $(CFLAGS) -I$(DJINTERP_ROOT)/inc -c $< -o $@
+
+$(PIC)/genterp/%.o: %.cpp
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXXSTD) $(SYSTEM) -fPIC $(CFLAGS) $(WARN) $(GUI_DEFINES) \
+	    $(GUI_INC) -MMD -MP -c $< -o $@
+
+$(PIC)/imgui/%.o: $(IMGUI_ROOT)/%.cpp
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXXSTD) -fPIC $(CFLAGS) $(GUI_INC) -c $< -o $@
+
+$(PIC)/imgui/imgui_platform.o: \
+        $(UXOXO_IMGUI_ROOT)/src/uxoxo/platform/imgui_platform.cpp
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXXSTD) -fPIC $(CFLAGS) $(GUI_INC) -c $< -o $@
+
+$(OUT)/genterp-gui.so: $(PIC_MODULE) $(PIC_UI) $(PIC_IMGUI) $(PIC_GLFW) \
+                       $(PIC_C)
+	$(CXX) -shared -o $@ $^ $(GUI_LIBS) -ldl -lm
+
+$(OUT)/workbench_tests: tests/ui/workbench_tests.cpp $(PIC_UI) $(PIC_IMGUI) \
+                        $(PIC_NULL) $(PIC_C)
+	$(CXX) $(CXXSTD) $(SYSTEM) $(CFLAGS) $(WARN) $(GUI_INC) $^ -ldl -lm \
+	    -o $@
+
+gui: $(OUT)/genterp $(OUT)/genterp-gui.so $(OUT)/workbench_tests
+
+gui_test: $(OUT)/workbench_tests
+	$(OUT)/workbench_tests tests/data/course.uxo
+
 clean:
 	rm -rf $(OUT)
 
 # each object's headers, so a changed header rebuilds what includes it
--include $(OBJECTS:.o=.d)
+-include $(OBJECTS:.o=.d) $(CLI_OBJ:.o=.d) $(PIC_UI:.o=.d) $(PIC_MODULE:.o=.d)
 
-.PHONY: all test threads json_suite glue_reals clean
+.PHONY: all test threads json_suite glue_reals gui gui_test clean
