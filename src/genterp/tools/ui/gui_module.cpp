@@ -23,7 +23,7 @@
 * the module under it too.
 *
 *
-* path:      /src/ui/genterp/gui_module.cpp
+* path:      /src/genterp/tools/ui/gui_module.cpp
 * link(s):   TBA
 * author(s): Samuel 'teer' Neal-Blim                         created: 2026.11.22
 *******************************************************************************/
@@ -46,10 +46,11 @@
 #include <uxoxo/platform/imgui_platform.hpp>  // imgui_platform
 #include <uxoxo/realize.hpp>                  // realize
 // genterp
-#include "../../../inc/genterp/c/djin/djin.h"        // gt_djin_at
-#include "../../../inc/genterp/tools/cli/cli.h"      // gt_cli_ready
-#include "../../../inc/genterp/tools/cli/session.h"  // gt_cli_session
-#include "../../../inc/ui/genterp/workbench.hpp"     // host
+#include "../../../../inc/genterp/c/djin/djin.h"        // gt_djin_at
+#include "../../../../inc/genterp/tools/cli/cli.h"      // gt_cli_ready
+#include "../../../../inc/genterp/tools/cli/session.h"  // gt_cli_session
+#include "../../../../inc/genterp/tools/ui/scene.hpp"         // draw_world
+#include "../../../../inc/genterp/tools/ui/workbench.hpp"     // host
 
 
 #ifndef GT_GUI_PROGRAM
@@ -73,6 +74,10 @@ struct window_options
     long                     frames = 0;      // 0: until it is closed
     std::string              shot;            // where the last frame goes
     std::string              page;            // the djin shown first
+    std::string              draw;            // a scene's SVG, no window
+    std::string              view;            // map or orbit
+    double                   yaw   = 0.6;
+    double                   pitch = 0.75;
     std::vector<std::string> lines;           // run before the first frame
 };
 
@@ -336,6 +341,29 @@ open_window(dj_cli_program* _program,
 
     options.shot  = one_text(_command, "--shot");
     options.page  = one_text(_command, "--page");
+    options.draw  = one_text(_command, "--draw");
+    options.view  = one_text(_command, "--view");
+
+    if ( (!options.view.empty()) &&
+         (options.view != "map") &&
+         (options.view != "orbit") )
+    {
+        return d_cli_usage_error(_program, nullptr,
+                                 "--view takes map or orbit: '%s'",
+                                 options.view.c_str());
+    }
+
+    if (!one_text(_command, "--yaw").empty())
+    {
+        options.yaw = std::strtod(one_text(_command, "--yaw").c_str(),
+                                  nullptr);
+    }
+
+    if (!one_text(_command, "--pitch").empty())
+    {
+        options.pitch = std::strtod(one_text(_command, "--pitch").c_str(),
+                                    nullptr);
+    }
     options.lines = all_text(_command, "--exec");
 
     if (!size.empty())
@@ -381,6 +409,37 @@ open_window(dj_cli_program* _program,
         return ready;
     }
 
+    // the scene, drawn through djinterp's geometry and camera, to a file
+    if (!options.draw.empty())
+    {
+        gt::ui::view view;
+
+        view.how    = (options.view == "orbit") ? gt::ui::view::mode::orbit
+                                                : gt::ui::view::mode::map;
+        view.width  = options.width;
+        view.height = options.height;
+        view.yaw    = options.yaw;
+        view.pitch  = options.pitch;
+
+        if (!run.session->grown)
+        {
+            d_cli_report(_program, (int)D_CLI_SEVERITY_ERROR,
+                         "nothing grown to draw");
+
+            return D_CLI_EXIT_NO;
+        }
+
+        const std::string svg = gt::ui::svg_of(
+            gt::ui::draw_world(run.session->world, view),
+            run.session->brand.title);
+        const int err = d_cli_write_file(options.draw.c_str(), svg.data(),
+                                         svg.size());
+
+        return (err != 0) ? d_cli_file_error(_program, "write",
+                                             options.draw.c_str(), err)
+                          : D_CLI_EXIT_OK;
+    }
+
     return run_window(_program, *run.session, options);
 }
 
@@ -412,10 +471,28 @@ add_options(dj_arg_command* _root)
     dj_arg_option* const page =
         d_arg_command_add_option(_root, "--page",
                                  "open at a djin's page: terrain, feature");
+    dj_arg_option* const draw =
+        d_arg_command_add_option(_root, "--draw",
+                                 "draw the world to FILE as SVG, through "
+                                 "djinterp's geometry and camera, and open "
+                                 "no window");
+    dj_arg_option* const view =
+        d_arg_command_add_option(_root, "--view",
+                                 "what --draw draws: map (from above) or "
+                                 "orbit (columns, from a camera)");
+    dj_arg_option* const yaw =
+        d_arg_command_add_option(_root, "--yaw",
+                                 "the orbit's turn about the vertical, in "
+                                 "radians (0.6)");
+    dj_arg_option* const pitch =
+        d_arg_command_add_option(_root, "--pitch",
+                                 "the orbit's height above the horizon, in "
+                                 "radians (0.75)");
 
     if ( (template_operand == nullptr) || (files == nullptr) ||
          (lines == nullptr) || (size == nullptr) || (frames == nullptr) ||
-         (shot == nullptr) || (page == nullptr) )
+         (shot == nullptr) || (page == nullptr) || (draw == nullptr) ||
+         (view == nullptr) || (yaw == nullptr) || (pitch == nullptr) )
     {
         return false;
     }
@@ -432,6 +509,10 @@ add_options(dj_arg_command* _root)
     (void)d_arg_option_set_type_name(frames, "N");
     (void)d_arg_option_set_type_name(shot, "FILE");
     (void)d_arg_option_set_type_name(page, "DJIN");
+    (void)d_arg_option_set_type_name(draw, "FILE");
+    (void)d_arg_option_set_type_name(view, "VIEW");
+    (void)d_arg_option_set_type_name(yaw, "R");
+    (void)d_arg_option_set_type_name(pitch, "R");
 
     return true;
 }

@@ -122,7 +122,7 @@ json_suite:
 	$(OUT)/json_suite $(JSONTESTSUITE)/test_parsing
 
 # -----------------------------------------------------------------------------
-#  the workbench (inc/ui/genterp): the window over the command line, on
+#  the workbench (inc/genterp/tools/ui): the window over the command line, on
 #  uxoxo, drawn by its Dear ImGui platform. `make gui` builds the module
 #  `genterp gui` loads, beside the program, and the headless suite; `make
 #  gui_test` runs the suite. Needs C++17, uxoxo's initiative and its ImGui
@@ -146,7 +146,8 @@ GUI_INC          := -Iinc -isystem $(UXOXO_ROOT)/inc \
                     -isystem $(DJINTERP_ROOT)/inc
 GUI_LIBS         ?= -lglfw -lGL
 
-UI_SRC        := $(shell find src/ui -name '*.cpp' 2>/dev/null | sort)
+UI_SRC        := $(shell find src/genterp/tools/ui -name '*.cpp' 2>/dev/null \
+                   | sort)
 UI_MODEL_SRC  := $(filter-out %gui_module.cpp,$(UI_SRC))
 IMGUI_SRC     := $(IMGUI_ROOT)/imgui.cpp $(IMGUI_ROOT)/imgui_draw.cpp \
                  $(IMGUI_ROOT)/imgui_tables.cpp $(IMGUI_ROOT)/imgui_widgets.cpp \
@@ -196,15 +197,28 @@ $(OUT)/genterp-gui.so: $(PIC_MODULE) $(PIC_UI) $(PIC_IMGUI) $(PIC_GLFW) \
                        $(PIC_C)
 	$(CXX) -shared -o $@ $^ $(GUI_LIBS) -ldl -lm
 
-$(OUT)/workbench_tests: tests/ui/workbench_tests.cpp $(PIC_UI) $(PIC_IMGUI) \
-                        $(PIC_NULL) $(PIC_C)
+$(OUT)/workbench_tests: tests/genterp/tools/ui/workbench_tests.cpp \
+                        $(PIC_UI) $(PIC_IMGUI) $(PIC_NULL) $(PIC_C)
 	$(CXX) $(CXXSTD) $(SYSTEM) $(CFLAGS) $(WARN) $(GUI_INC) $^ -ldl -lm \
 	    -o $@
 
-gui: $(OUT)/genterp $(OUT)/genterp-gui.so $(OUT)/workbench_tests
+# the scene, over djinterp's geometry and render3d; and djinterp's geometry
+# checked for the shapes the scene and the shape DSL draw with
+$(OUT)/scene_tests: tests/genterp/tools/ui/scene_tests.cpp $(PIC_UI) $(PIC_C)
+	$(CXX) $(CXXSTD) $(SYSTEM) $(CFLAGS) $(WARN) $(GUI_INC) $^ -ldl -lm \
+	    -o $@
 
-gui_test: $(OUT)/workbench_tests
+$(OUT)/shapes_tests: tests/genterp/tools/ui/shapes_tests.cpp
+	$(CXX) $(CXXSTD) $(CFLAGS) $(WARN) -isystem $(DJINTERP_ROOT)/inc $< \
+	    -lm -o $@
+
+gui: $(OUT)/genterp $(OUT)/genterp-gui.so $(OUT)/workbench_tests \
+     $(OUT)/scene_tests $(OUT)/shapes_tests
+
+gui_test: $(OUT)/workbench_tests $(OUT)/scene_tests $(OUT)/shapes_tests
 	$(OUT)/workbench_tests tests/data/course.uxo
+	$(OUT)/scene_tests tests/data/course.uxo
+	$(OUT)/shapes_tests
 
 clean:
 	rm -rf $(OUT)

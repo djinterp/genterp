@@ -42,13 +42,13 @@
 * in a GLFW window, and the tests in none.
 *
 *
-* path:      /inc/ui/genterp/workbench.hpp
+* path:      /inc/genterp/tools/ui/workbench.hpp
 * link(s):   TBA
 * author(s): Samuel 'teer' Neal-Blim                         created: 2026.11.22
 *******************************************************************************/
 
-#ifndef GENTERP_INC_UI_GENTERP_WORKBENCH_HPP
-#define GENTERP_INC_UI_GENTERP_WORKBENCH_HPP 1
+#ifndef GENTERP_TOOLS_UI_WORKBENCH_HPP
+#define GENTERP_TOOLS_UI_WORKBENCH_HPP 1
 
 /*
 TABLE OF CONTENTS
@@ -74,7 +74,7 @@ TABLE OF CONTENTS
 #include <uxoxo/event.hpp>          // event
 #include <uxoxo/vdom/document.hpp>  // document
 // genterp
-#include "../../genterp/tools/cli/session.h"  // gt_cli_session
+#include "../cli/session.h"              // gt_cli_session
 
 struct gt_djin;
 
@@ -250,4 +250,4 @@ private:
 }  // namespace gt
 
 
-#endif  // GENTERP_INC_UI_GENTERP_WORKBENCH_HPP
+#endif  // GENTERP_TOOLS_UI_WORKBENCH_HPP

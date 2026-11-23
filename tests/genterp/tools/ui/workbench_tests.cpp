@@ -10,7 +10,7 @@
 *     workbench_tests TEMPLATE
 *
 *
-* path:      /tests/ui/workbench_tests.cpp
+* path:      /tests/genterp/tools/ui/workbench_tests.cpp
 * link(s):   TBA
 * author(s): Samuel 'teer' Neal-Blim                         created: 2026.11.22
 *******************************************************************************/
@@ -29,9 +29,9 @@
 #include <uxoxo/platform/imgui_platform.hpp>  // imgui_platform
 #include <uxoxo/realize.hpp>                  // realize
 // genterp
-#include "../../inc/genterp/c/djin/djin.h"            // gt_djin_*
-#include "../../inc/genterp/tools/cli/session.h"      // gt_cli_session
-#include "../../inc/ui/genterp/workbench.hpp"         // host
+#include "../../../../inc/genterp/c/djin/djin.h"            // gt_djin_*
+#include "../../../../inc/genterp/tools/cli/session.h"      // gt_cli_session
+#include "../../../../inc/genterp/tools/ui/workbench.hpp"         // host
 
 
 namespace
@@ -293,6 +293,27 @@ main(int    _argc,
               std::strstr(gt_strbuf_text(&command),
                           "-e 'set terrain.sigma=5.5'") != nullptr);
         gt_strbuf_free(&command);
+
+        // 8b. a limit typed in the window's console: what the world reads
+        //     is held within it, and the row says so
+        ::uxoxo::event limit;
+        limit.kind = "gt.line";
+        limit.payload.set("value", std::string("set terrain.sigma=[2..3]"));
+        (void)host.offer(limit);
+        check("a limit set from the window's console",
+              get(session, "terrain.sigma") ==
+              "terrain.sigma = 5.5, limited to [2.0..3.0]");
+        {
+            const struct gt_djin* terrain_djin =
+                gt_djin_at(static_cast<uint32_t>(place_of("terrain")));
+            const uint32_t sigma = static_cast<uint32_t>(
+                gt_djin_row_index(terrain_djin, "sigma"));
+            char limit_text[64];
+            check("and what the world reads is held within it",
+                  (gt_djin_limit(terrain_djin, sigma, nullptr, 0u, limit_text,
+                                 sizeof(limit_text)) > 0u) &&
+                  (gt_djin_real(terrain_djin, sigma, nullptr, 0u) == 3.0));
+        }
 
         // 9. every page drawn, and a page whose spread shows two ends
         (void)host.offer(event("gt.set", "terrain.sigma",

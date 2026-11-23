@@ -5,7 +5,7 @@
 * elements (workbench.hpp).
 *
 *
-* path:      /src/ui/genterp/workbench.cpp
+* path:      /src/genterp/tools/ui/workbench.cpp
 * link(s):   TBA
 * author(s): Samuel 'teer' Neal-Blim                         created: 2026.11.22
 *******************************************************************************/
@@ -36,8 +36,8 @@
 #include <uxoxo/element_text_field.hpp>   // text_field
 #include <uxoxo/element_toggle.hpp>       // toggle
 // genterp
-#include "../../../inc/genterp/c/djin/djin.h"    // gt_djin
-#include "../../../inc/ui/genterp/workbench.hpp" // workbench
+#include "../../../../inc/genterp/c/djin/djin.h"    // gt_djin
+#include "../../../../inc/genterp/tools/ui/workbench.hpp" // workbench
 
 
 namespace gt
@@ -1313,10 +1313,25 @@ workbench::control(
                               attrs({ { "tooltip", text_value(name + ": " +
                                         (var.help ? var.help : "")) } })));
     cells.push_back(el::row(std::move(value_cells), 1));
-    cells.push_back(el::label(source_name(source),
-                              attrs({ { "tone", text_value(
-                                  (source == D_OPTION_ENV_SOURCE_DEFAULT)
-                                      ? "muted" : "accent") } })));
+    // where its value came from, and the limit in force over it, if any
+    {
+        char limit[160];
+
+        limit[0] = '\0';
+        (void)gt_djin_limit(_djin, _row, &place, (place >= 0) ? 1u : 0u,
+                            limit, sizeof(limit));
+        cells.push_back(el::label(
+            limit[0] ? std::string(source_name(source)) + " " + limit
+                     : std::string(source_name(source)),
+            attrs({ { "tone", text_value(
+                        (source == D_OPTION_ENV_SOURCE_DEFAULT)
+                            ? "muted" : "accent") },
+                    { "tooltip", text_value(limit[0]
+                        ? std::string("held within ") + limit +
+                          ": a limit set here or over this scope (" +
+                          m_word + " get -v " + name + ")"
+                        : std::string("where its value came from")) } })));
+    }
     cells.push_back((source == D_OPTION_ENV_SOURCE_OVERRIDE)
                         ? el::button(el::label("x"), true,
                               attrs({ { "action", text_value("gt.unset") },
@@ -1415,7 +1430,7 @@ workbench::page_of(
                         { "setting", "value", "from", "" },
                         std::move(rows),
                         attrs({ { "widths", text_value(
-                                    "170\n1*\n90\n24") },
+                                    "170\n1*\n130\n24") },
                                 { "row_bg", ::djinterp::option_value(
                                     true) } })) },
             true, attrs({ { "key", text_value(group) } })));
