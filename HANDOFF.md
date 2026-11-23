@@ -4,7 +4,7 @@
 genterp on. Branch `stems` at the commit this file was written in; nothing
 pushed (there is no remote), nothing uncommitted.
 
-Read this, then `decisions_2026-11-23b.html` (in the handoff's
+Read this, then `decisions_2026-11-23c.html` (in the handoff's
 ZIP): its one open decision first, then every ruling so far, each with
 all that was put for it and where it stands. Then `README.md` for what genterp is and how
 it is laid out, and `docs/stems/RULINGS.md` for every ruling with what is
@@ -246,14 +246,25 @@ ZIP). Its rules, each asked for by the owner:
 - A page replaces the last; its name carries its day (and, for a second
   page on one day, the part of it: `_evening`).
 
-`decisions_builder/` in this ZIP makes it; its README says how. A new page
-is a new records file over the last (`ruled13.py` imports `ruled12.py`,
-back to `ruled5.py` and the first pages' records) and a copy of the last
-builder (`build13.py`, over `ruled13.py`) with its title and opening
-changed. When the owner rules 48, it moves out of `OPEN` into a group of
-its own, as `ruled13.py`'s `RULED_1123B` did for 49 and 50. Check every
-page in a browser before sending it: `check.py` loads it in a headless
-Chromium, chooses a ruling, reads the export, and measures a phone's
+`decisions_builder/` in this ZIP makes it; its README says how. Since
+2026-11-23 the page takes the form of the math lane's page of that day,
+which the owner asked it to resemble as closely as possible: `build14.py`
+makes it, with that page's styles and script kept as `template_math.css`
+and `template_math.js` and changed only where they name the math lane
+(each change asserted, so a changed template fails loudly). It reads every
+decision through `records.py`: the open decision (its points tagged, from
+`points.py`), the rulings still to build, the work, the export, and an
+archive of every decision as it was put, with search, filters, views and
+pages, each entry showing the options as put, your ruling, and where each
+page since said it stood. A new page is a new records file over the last
+(`ruled13.py` imports `ruled12.py`, back to `ruled5.py` and the first
+pages' records), added to `records.py`'s `PAGES`, and a copy of the last
+builder with its names, its glance and its "where things stand" changed.
+When the owner rules 48, it moves out of `OPEN` into a group of its own,
+as `ruled13.py`'s `RULED_1123B` did for 49 and 50. Check every page in a
+browser before sending it: `check_math.py` loads it in a headless
+Chromium, chooses a ruling, reads the export, searches, filters and
+regroups the archive, follows a link into it, and measures a phone's
 width.
 
 **The complete list.** Beside each page goes `decisions_list.md`, every
@@ -400,7 +411,7 @@ accuracy, speed, size, schedule), in the builder's `points.py`.
 | Path | What |
 |---|---|
 | `genterp/` | The repository, a fresh clone with every branch and the tag; `HANDOFF.md` is this file |
-| `decisions_2026-11-23b.html` | The page: 48 open, 72 ruled |
+| `decisions_2026-11-23c.html` | The page, in the math lane's form: 48 open, 72 ruled |
 | `decisions_list.md` | Every decision, in the math lane's form, from the page's records |
 | `shots/` | The workbench as the window draws it (`--shot`), a world's SVG map and heights, and the scene from above and from the orbit camera |
 | `decisions_builder/` | What makes the page, with its template; its README says how |
