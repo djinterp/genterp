@@ -7,7 +7,9 @@ ruling and a recommendation differ, the ruling is what is built.
 Status of this file: all 46 rulings recorded (sections 2, 5 and 6). What is
 built under them is in sections 4 and 7. Section 8 records the ruling of
 2026-11-16, 21:03, on the plan `play_first_2026-11-16`. Section 9 puts one
-new decision, 32, which building ruling 12 left.
+new decision, 32, which building ruling 12 left. Sections 12 to 15 put 34
+to 47; section 17 records the owner's rulings on them of 2026-11-23;
+sections 18 to 20 put 48 to 50, open.
 
 
 ## 1. The ground rule (2026-11-16)
@@ -654,3 +656,154 @@ frames over Dear ImGui's null backend with no error; and the window under
 `xvfb-run`, its frames captured. `genterp grow course.uxo --terrain.sigma=4
 -e 'set feature.hills=3..5' -e 'set terrain.algebra.relief=2' --command`
 writes a command that, run, grows the same hash (`660b8653`).
+
+
+## 17. The rulings of 2026-11-23, on 34 to 47
+
+The owner sent them on 2026-11-23 as "genterp's decisions of 2026-11-22,
+night (stems at f478886): the owner's rulings", ending "All 14 ruled."
+Two differ from what was recommended, 39 and 46, and the owner said so on
+each.
+
+| # | Question | Ruled | What it asks, and where it stands |
+|---|---|---|---|
+| 34 | genterp's own wasm C library | **A** | Both until djinterp lands its kit on main; then genterp's copy goes. In force as it ran (`GT_WASM_LIBC=auto`); the removal waits on djinterp's main |
+| 35 | Where genterp.js lives | **A** | A sibling repository, `genterp.js`, beside genterp's. Built: its first commit (`0b691d0`), from the proof of 11-20, runs against today's trees (`./run.sh`) |
+| 36 | How a setting gives a range | **A** | A spread, as built (`c20e32d`) |
+| 37 | Where a spread's draw comes from | **A** | A stream per element and row, as built. A drawn value may now be pinned |
+| 38 | What an element is | **A** | Named by what made it; built for features; props, roads and bodies when they are grown so |
+| 39 | How spreads cascade | **C** (recommended A) | "A, and a second form, a limit, that narrows everything under it". Built (`4adf849`): below |
+| 40 | Which aspects take a spread | **C** | "A, and every number a stage decides becomes a row with its number as the default, stage by stage as world is split (step 10)". A stands (209 of 233 rows); the rest at step 10 |
+| 41 | How the studio uses genterp | **A** | On genterp's repository; hexcourse's copy goes. Hexcourse's lane's to do; asked (`TO_HEXCOURSE.md`, 13) |
+| 42 | How visible genterp is in a host | **A** | Every word a brand's, as built |
+| 43 | The command line's settings and genterp's checks | **C** | A as built, until djinterp gives a djin a binder; then B over it (`TO_DJINTERP.md`, 4) |
+| 44 | The window and the command line's settings | **C** | A as built, until the kit's plugin command passes the settings on (`TO_DJINTERP.md`, 5) |
+| 45 | Where a line typed in the window goes | **A** | As built |
+| 46 | Open-ended | **C** (recommended A) | "A, then a value may be an expression of other settings and an element's attributes (terrain.relief = 1 + 2 * difficulty)". A in its order (forms built; every constant a row at step 10, per 40 C; spread shapes; drivers, PL7), then expressions; their engine is decision 50 |
+| 47 | How the window shows the world | **A** | The text preview until uxoxo has a canvas; then the map drawn, and an element picked by clicking it. Built for the canvas: the scene (`8fc46d5`), below |
+
+**Limits, as built for 39 C.** A limit is `[LOW..HIGH]`, written as an
+int's or a real's value, from any source and in any scope. It binds
+nothing of the value: a source's limit and its value stand side by side
+in one scope. In each scope -- the global one and each of the chain -- the
+limit of highest standing made there is in force; from the broadest scope
+to the most specific, each narrows what the broader left (a limit
+disjoint from the one above is held to that one's nearer end). A spread
+is narrowed before it is drawn: a range to its part within the limit, a
+list to its items within it (all of them, if none is). A value is held at
+the nearer end when it is read, so the order things are bound in cannot
+matter. A named value (`auto`) is a word and no limit moves it; a bool or
+a choice refuses a limit. `unset` takes the value, the spread and the
+limit a source made in a scope; `reset`, clearing a source and a change of
+instances forget them as they forget values. A script writes them; `get`
+says `, limited to [..]`; `get -v` lists each limit, its scope and its
+source; `gt_djin_limit` gives a host the limit in force. How a limit is
+written is put as decision 49, with `[LOW..HIGH]` running.
+
+**The scene, built for 47 A.** `inc/genterp/tools/ui/scene.hpp` draws a
+grown world through djinterp's math: each cell djinterp's regular hexagon
+(`geometry/named_2d.hpp`) turned π/6, from above; or columns from
+djinterp's orbit camera (`render/render3d.hpp`), each face projected,
+culled, lit, and drawn far to near. It makes a draw list -- polygons,
+lines, circles and words, each with its cell -- that uxoxo's canvas will
+draw; `gt::ui::pick` answers the cell under a pixel.
+`genterp gui T --draw=FILE` writes it as SVG today.
+
+**The owner's note on 47**, verbatim: "I have a shape DSL that I will
+attach. Use it/not use it? It is quite stale but the bones are there.
+Check math and render in djinterp for shapes". Attached: `flowchart.abnf`,
+`attachment.txt` (the grammar with an example of its use) and
+`geometry.zip`. The question is put as decision 48; what was checked is
+there and in `TO_DJINTERP.md`, sections 7 and 8.
+
+
+## 18. Open: the shape DSL
+
+**48.** Put 2026-11-23, at the owner's note on 47.
+
+What the grammar is: `flowchart.abnf`, the same file as djinterp's
+`res/abnf/flowchart.abnf` but for its line endings; nothing in djinterp
+reads it. It describes documents of plane shapes, solids, connections,
+labels, styles, layout, animation and interaction, with expressions from
+djinterp's `res/abnf/math/math.abnf`.
+
+What is stale, measured by a check of the grammar's rules and by reading
+its example against it: four rules used and never defined (`integer`,
+`number`, `range-expression`, `vector-expression`); no rule for
+whitespace, newlines or comments, so no text with a space in it matches;
+13 quoted literals outside ASCII, which ABNF's quoted strings do not
+allow; 11 property words claimed by two rules; one left-recursive rule;
+two rules never reached; and an example that departs from the grammar in
+at least four places.
+
+What the bones are: djinterp's own vocabulary. Of its 54 plane shapes, 16
+are shapes `geometry/named_2d.hpp` and `star_2d.hpp` name, 20 polygons by
+their corners, 18 outlines of lines, arcs and Béziers; 13 of its 14 solids
+are in `named_3d.hpp` and `platonic.hpp`. Its custom shapes are djinterp's
+parametric and implicit regions and polygons; its positions djinterp's
+polar, cylindrical and spherical coordinates; its 3D view djinterp's
+orbit camera.
+
+What was checked of djinterp's math: every geometry suite passes at C++98
+and C++17; render3d's six pass at C++17 and C++20 (with a driver: they
+have no main); 33 measures of the named shapes agree with formulas written
+apart from djinterp within 5e-16 of their size
+(`tests/genterp/tools/ui/shapes_tests.cpp`); genterp's hexagon is
+djinterp's, corner for corner within 9e-16.
+
+| | Option | Advantages | Disadvantages |
+|---|---|---|---|
+| A | Use it now as genterp's scene language: genterp fixes the grammar in its own tree, parses it, and writes and reads scenes in it | A text form of a scene now | A language of djinterp's forked into genterp; genterp fixing a grammar whose owner is djinterp's lane; most of it (styles, layout, animation, interaction) is nothing genterp draws |
+| B | Do not use it: the scene stays a draw list of genterp's, written as SVG | Nothing to fix or carry | A second vocabulary of shapes beside djinterp's; nothing another djinterp tool can read |
+| **C** | Use its bones now and its text later, in djinterp: the scene speaks its vocabulary, drawn by djinterp's geometry (built); the grammar fixed where it lives and parsed on djinterp's expression core v2; then genterp writes a world as a document in it (`--as=scene`) and reads shapes from one | The math is djinterp's and checked now; the language fixed once, for every djinterp tool; genterp's drawing waits on nothing | No text form of a scene until djinterp's lane takes it up; until then genterp keeps its draw list to the DSL's words |
+
+Recommended: **C**. Asked of djinterp in `TO_DJINTERP.md`, section 7.
+Until ruled, C runs: nothing of the grammar is in genterp.
+
+
+## 19. Open: how a limit is written
+
+**49.** Put 2026-11-23, with limits built for 39 C.
+
+| | Option | Advantages | Disadvantages |
+|---|---|---|---|
+| **A** | `[LOW..HIGH]`, written as the row's value (runs) | One form in every source: a file, the environment, the command line, the console, a script; read back by `get` | A shell takes `[...]` for a pattern: quote it on the command line (zsh refuses it unquoted when no file matches) |
+| B | A verb: `limit NAME LOW..HIGH`, `unlimit NAME` | No brackets | Not a value: a file, the environment and the command line need a second form of their own (`--limit.NAME=...`) |
+| C | No form of its own: a limit refuses values outside it when they are bound | Errors where the value is typed | The order of bindings decides what is refused; a spread across the limit is refused, not narrowed |
+
+Recommended: **A**. Until ruled, A runs.
+
+
+## 20. Open: the engine for expressions
+
+**50.** Put 2026-11-23, for 46 C: a value an expression of other settings
+and an element's attributes, after A's order. Nothing is built.
+
+| | Option | Advantages | Disadvantages |
+|---|---|---|---|
+| **A** | djinterp's C expression core v2: a signature of genterp's (operators, functions), names resolved by the fold's algebra to settings and attributes at read time; the core the shape DSL's expressions would use | C, so the library reads its own settings on every rung and in wasm32; one grammar for djinterp's tools | Waits on what the core offers as it stands (parse, fold, walk, render); anything it lacks is asked of djinterp's lane |
+| B | An evaluator of genterp's own: arithmetic, comparisons, the rows' names | Small, in genterp's hands | A second expression language beside djinterp's, and a third when the DSL has its own |
+| C | djinterp's C++ `math/expr` | Symbolic, richer | C++ only: the library is C, on every rung from C99 and in wasm32, and could not read its own settings |
+
+Recommended: **A**, decided when drivers (PL7) are built, before
+expressions. Until ruled, nothing runs.
+
+
+## 21. Done since (2026-11-23)
+
+| Commit | Does | Ruling |
+|---|---|---|
+| `4adf849` | Limits: `[LOW..HIGH]`, narrowing everything under it; 57 checks | 39 C |
+| `8fc46d5` | The scene, through djinterp's geometry and render3d, and `gui --draw`; djinterp's geometry checked for the shapes it draws; the window under `genterp/tools/ui`, where the ground rule names uxoxo | 47 A, 48 (C runs) |
+| genterp.js `0b691d0` | genterp.js's first commit, a sibling repository | 35 A |
+
+Measured on 2026-11-23, on djinterp `7a064700`, uxoxo's initiative
+`756dc57` and uxoxo-imgui `fffab75`: the ladder, every rung (genterp's
+suites 1,601, 957 and 449 on fourteen native rungs, hash `c715f102` on each;
+103, 957 and 449 on wasm32; `wasm32-dj` absent, as that tree has no wasm
+kit; the pins of both builds); the pins of 2026-11-13 through the program,
+19 of 19; hexcourse's `build/test.sh` (no browser) with this tree as its
+`genterp/`: every check passes (the app's 206, the module's pins, the
+host's 63, the server's 15, every other file of genterp's hidden); the
+workbench's suite (26), the scene's (11) and the shapes' (39), headless;
+the window under `xvfb-run`, its frames captured.

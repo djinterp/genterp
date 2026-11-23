@@ -81,11 +81,12 @@ holds djinterp's `inc/` and `src/`). The style checker needs Python 3.
 
 ```sh
 make DJINTERP_ROOT=../../djinterp            # out/libgenterp.a, out/genterp, the suites
-make test DJINTERP_ROOT=../../djinterp       # 1544 checks, the kit's 957, the core's 449
+make test DJINTERP_ROOT=../../djinterp       # 1601 checks, the kit's 957, the core's 449
 make gui DJINTERP_ROOT=../../djinterp \
     UXOXO_ROOT=../uxoxo/uxoxo-initiative/uxoxo \
     UXOXO_IMGUI_ROOT=../uxoxo/uxoxo-imgui      # out/genterp-gui.so and the workbench's suite
-make gui_test DJINTERP_ROOT=../../djinterp   # the workbench, headless: 24 checks
+make gui_test DJINTERP_ROOT=../../djinterp   # the workbench, headless (26), the
+                                             # scene (11), djinterp's shapes (39)
 make threads DJINTERP_ROOT=../../djinterp    # worlds on threads at once; TSAN=1 to check for races
 make json_suite JSONTESTSUITE=../JSONTestSuite  # the JSON kit against JSONTestSuite's cases
 make glue_reals                              # the wasm glue's printf of a real against C's
@@ -216,8 +217,29 @@ feature.hill_radius = 1.5..4.5 (console)
 | An element alone | A feature's key, `hill_calculus_2` (`gt_world_feature_key`), becomes an instance when a setting names it, as a cell's name does; 36 rows are read per feature |
 | What a host reads | The schema's `"spreads"`; `"r"` in the values, chain and bindings JSON; a script writes the spread whole |
 
-Each is a decision on the page of 2026-11-22, evening (36 to 40), and runs
-as recommended until ruled; no drawn value is pinned before then.
+Each was a decision on the page of 2026-11-22, evening (36 to 40), ruled
+on 2026-11-23: 36, 37, 38 as built; 39 with limits beside (below); 40 with
+every number a stage decides made a row, at step 10.
+
+**Limits** (ruling 39 C). A spread gives an element a range to draw from;
+a limit bounds what every scope under it reads:
+
+```sh
+> set feature.hill_radius=[2..8]              # every hill held within 2..8
+> set feature.hill_calculus_2.hill_radius=12  # read as 8
+> set terrain.relief=0.5..9.5                 # drawn from 2..8's part of it
+> get feature.hill_radius
+feature.hill_radius = 2.8, limited to [2.0..8.0]
+```
+
+| Part | What |
+|---|---|
+| The form | `[LOW..HIGH]` as an int's or a real's value, from any source; a shell globs `[...]`, so quote it there (`'--feature.hill_radius=[2..8]'`) |
+| What it binds | Nothing of the value: a source's limit and its value in one scope stand side by side; `unset` takes both, `reset` every one the console made |
+| In force | In each scope -- the global one and each of the chain -- the limit of highest standing made there; from the broadest scope to the most specific, each narrows what the broader left, so nothing under a limit is read outside it |
+| What it does | A spread is narrowed before it is drawn (a range to its part within, a list to its items within); a value is held at the nearer end when it is read, so the order things are bound in cannot matter |
+| What it leaves | A named value (`auto`) is a word, not a number: no limit moves it. A choice takes none |
+| What a host reads | `gt_djin_limit`; `get` says it (`, limited to [2.0..8.0]`), `get -v` which limit, where, from what; a script writes it, and a change of instances carries it |
 
 
 ## What a world is written as
@@ -322,6 +344,27 @@ cannot, and shows, for every world, the command that grows it again.
 - **A world grown once a frame.** However many lines a frame's controls
   ran, the world grows again once, at the frame's end, from the stage they
   need; `out.regrow=false` leaves it to the Grow button.
+
+**The world drawn.** `inc/genterp/tools/ui/scene.hpp` draws a grown world
+through djinterp's math and render: each cell djinterp's regular hexagon
+(`geometry/named_2d.hpp`, turned π/6 to genterp's pointy-top grid), from
+above; or as columns from djinterp's orbit camera (`render/render3d.hpp`),
+each face projected, turned away or kept, lit, and drawn far to near. What
+comes out is a draw list -- polygons, lines, circles, words, each with the
+cell it is of -- written as SVG today and drawn on uxoxo's canvas when it
+has one (decision 47); `gt::ui::pick` is the cell under a pixel, on the
+map by its hex and in the orbit by the camera's ray.
+
+```sh
+genterp gui course.uxo --draw=map.svg
+genterp gui course.uxo --terrain.relief=2 --draw=view.svg --view=orbit \
+    --yaw=2.2 --pitch=0.5 --size=1200x800
+```
+
+`tests/genterp/tools/ui/shapes_tests.cpp` checks djinterp's geometry for what it draws
+with: 33 measures of the shapes djinterp names against formulas written
+apart from it, its integration against its closed forms, and genterp's hex
+as djinterp's hexagon, corner for corner.
 
 `genterp gui` loads the module `genterp-gui` (found as the kit finds a
 plugin's: beside the program, then `../lib/genterp/`, or
@@ -550,7 +593,7 @@ Today:
 | `src/genterp/c/` | The sources of the above, directory for directory |
 | `inc/genterp/tools/cli/`, `src/genterp/tools/cli/` | The command line on djinterp's CLI kit: `cli.h` (the program, its commands, a brand), `session.h` (what a command and the window work on); outside the library |
 | `inc/genterp/config/tools/` | `cfg_cli.h`: the knobs of the command line's own djin, `out` |
-| `inc/ui/genterp/`, `src/ui/genterp/` | The workbench on uxoxo (`workbench.hpp`), and the module `genterp gui` loads (`gui_module.cpp`) |
+| `inc/genterp/tools/ui/`, `src/genterp/tools/ui/` | The workbench on uxoxo (`workbench.hpp`); the world drawn through djinterp's geometry and render3d (`scene.hpp`); and the module `genterp gui` loads (`gui_module.cpp`) |
 | `tests/` | `genterp_tests.c`; `ui/`, the workbench's headless suite; `genterp/c/kit/` and `genterp/cpp/kit/`, the kit's suites; `genterp/wasm/`, the harness, its runner and the glue's check; `genterp/posix/`, threads and the JSON corpus; `pins/`, the pins; `data/` |
 | `tools/` | `genterp.c`, the program's `main`; the ladder, the style checker |
 | `platform/wasm/` | The wasm32 build, its C library and its host glue |

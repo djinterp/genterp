@@ -91,7 +91,7 @@ specific wins, as in uxoxo. If the owner rules otherwise, a note follows.
 
 # 2026-11-22, night: the workbench, built of uxoxo
 
-genterp has a window now: the workbench (`inc/ui/genterp/workbench.hpp`),
+genterp has a window now: the workbench (`inc/genterp/tools/ui/workbench.hpp`),
 built of uxoxo's elements, reconciled through a `vdom::document`, drawn by
 uxoxo-imgui's platform, its events lifted by a `console::shell`. Built and
 run against the initiative's branch `initiative` at `756dc57` and
@@ -139,3 +139,33 @@ with one of them is routed to the world's.
 - **A widget's value read back.** A `text_field` with `read_only` holds
   the command that grows the world, to copy; a "copy" action on it would
   save the selecting.
+
+
+# 2026-11-23: what a canvas would draw
+
+genterp now draws a world through djinterp's geometry and render3d
+(`inc/genterp/tools/ui/scene.hpp`): from above, a hexagon a cell; or as columns
+from djinterp's orbit camera, each face projected, culled, lit and ordered
+far to near. What it makes is a draw list, each item one of four:
+
+| item | holds |
+|---|---|
+| polygon | its corners in pixels, a fill, a stroke |
+| polyline | its points, a stroke and its width |
+| circle | its center and radius, a fill, a stroke, a title |
+| text | where it begins, its words |
+
+Each item says the cell it is of, and `gt::ui::pick` answers the cell
+under a pixel (on the map, the hex it lies in; in the orbit, the nearest
+top the camera's ray meets). Today the list is written as SVG
+(`genterp gui TEMPLATE --draw=FILE --view=map|orbit`).
+
+## 7. Asked: a canvas element
+
+An element whose attributes hold a list of such items (or a draw callback
+over ImDrawList on the ImGui platform, and a canvas 2D context on the web),
+posting the pixel of a click with its action, would let the workbench
+draw the world in the window and pick an element to set alone
+(genterp's decision 47, ruled A: the text preview until then). The items
+are djinterp's shapes already projected; nothing of genterp's would cross
+into uxoxo but the list.

@@ -129,3 +129,86 @@ command, and its `--version -v` would name the window's module.
   `AT_FDCWD`) and do not ask for them: under plain `-std=c99` they fail to
   compile. genterp builds them with `-D_GNU_SOURCE`; the sources could
   define `_POSIX_C_SOURCE 200809L` themselves.
+
+
+# 2026-11-23: the shape DSL, and djinterp's geometry and render
+
+The owner asked genterp's lane whether to use a shape DSL of theirs,
+"quite stale but the bones are there", and to check djinterp's math and
+render for shapes. The DSL is djinterp's `res/abnf/flowchart.abnf` (the
+owner's copy differs only in its line endings). genterp's answer is its
+decision 48; what it found of djinterp's is here.
+
+
+## 7. The shape DSL, as it stands
+
+Read by a check of genterp's (rules defined, referenced, claimed), and by
+hand against its own example:
+
+- **Nothing reads it.** No file of djinterp's source, headers, tests or
+  docs names it.
+- **180 rules; four used but never defined**: `integer`, `number`,
+  `range-expression`, `vector-expression`; and `expression` is
+  `<from base mathematical grammar>`, which is `res/abnf/math/math.abnf`.
+- **No whitespace, newline or comment rule**: as written, no text with a
+  space in it matches.
+- **13 quoted literals outside ASCII** (`°` `∈` `≤` `≥` `⊥` `⊳` `■` `□`
+  `▶` `◆` `◇` `○` `●`), which RFC 5234's quoted strings do not allow
+  (`%x2208` and the like do); and ABNF's quoted strings match either case.
+- **11 property words claimed by two rules** (`width`, `weight`, `size`,
+  `align`, `border_color`, `opacity`, `radius`, `d`, `x`, `y`, `z`), some
+  within one block (`align` alone and `align` with two values; a bare
+  measurement is itself a `spacing-property`); `text-decoration-value` is
+  left-recursive; `easing-function` and `word-spacing-property` are never
+  reached.
+- **Its example does not match it** in at least four places:
+  `content { text: "..." }` (the grammar has no `text:` inside
+  `content`), `fill: gradient(linear(...))` (the grammar's gradient is
+  `gradient: linear(...)`), `custom { parametric { x: ... t ∈ [...] } }`
+  (the grammar has no `parametric` wrapper and wants commas), and
+  `radial(center, ...)` (`center` alone is not a position).
+
+**The bones** are djinterp's own vocabulary. Of its 54 words for a plane
+shape, 16 name a shape `geometry/named_2d.hpp` and `star_2d.hpp` name
+(rectangle, square, circle, ellipse, the regular pentagon, hexagon and
+octagon, triangle, star(n)); 20 are polygons by their corners
+(`shape_2d.hpp`'s `polygon`: diamond, parallelogram, the arrows, and
+flowchart symbols); 18 are outlines of lines, arcs and Béziers
+(`shape_from_edges`: cloud, document, tape, terminator, database ...). Of
+its 14 solids, 13 are named in `named_3d.hpp` and `platonic.hpp`; a
+capsule is a cylinder and two hemispheres. Its custom shapes are
+`parametric_region`, `implicit_region` and `polygon`; its routings are
+`line_segment`, `arc`, the Béziers and `polyline_edge` (curved, smooth,
+spline, manhattan and auto are not); its polar, cylindrical and spherical
+positions are `c/modules/math/coord.h`; its transforms are linalg's; its
+3D is render3d's camera.
+
+**Asked, if the owner rules decision 48 as recommended:** the DSL taken
+up as djinterp's, where it lives: the four rules defined, whitespace and
+comments said, the literals written as code points, the clashes settled,
+the example and the grammar made one, and a parser on the expression core
+v2 (whose math table its `expression` names). genterp would then write a
+world as a document in it, and read shapes from one.
+
+
+## 8. djinterp's geometry and render3d, checked
+
+- Every geometry suite (`tests/djinterp/cpp/modules/math/geometry/`, 13
+  files) builds and passes at C++98 and C++17 with
+  `-Wall -Wextra -Werror -pedantic-errors`, as their headers say.
+- render3d's suites (`tests/djinterp/cpp/modules/render/`) have no main:
+  with a driver of six lines, all six pass at C++17 and C++20.
+- genterp checked 33 measures of the DSL's named shapes against formulas
+  of its own (`tests/genterp/tools/ui/shapes_tests.cpp`): every one agrees
+  within 5e-16 of its size, the platonic volumes (circumradius 1)
+  included. A circle's area by Green's theorem (`area_green`) agrees
+  within 2.5e-8, the error of its central differences of step 2π/16384.
+- genterp's hex is `regular_polygon<cartesian<2>, 6>` of circumradius 1
+  turned π/6: its corners are genterp's within 9e-16.
+- `camera::frame` fits a box's bounding sphere, so a long world fills
+  little of the view. genterp brings it in after framing, by projecting what
+  it draws and zooming and panning (`src/genterp/tools/ui/scene.cpp`); a
+  `frame` that fits the projected corners would spare a caller the passes.
+- The owner's `geometry.zip` of 2026-11-23 holds the geometry headers as
+  they were on 2026-10-18; djinterp's tree holds them as revised to
+  2026-11-21, and is what genterp built on.

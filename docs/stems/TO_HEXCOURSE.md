@@ -211,7 +211,7 @@ section 5 is that build. Until ruled, nothing in hexcourse changes.
 # 2026-11-22, night: the command line and the workbench, under hexcourse's name
 
 genterp has a command line (`inc/genterp/tools/cli/`) and a window over it
-(`inc/ui/genterp/`), and the owner has said hexcourse will use genterp
+(`inc/genterp/tools/ui/`), and the owner has said hexcourse will use genterp
 directly and most of the window, perhaps without genterp's name anywhere.
 Nothing here asks hexcourse to change; this is what it can take.
 
@@ -263,3 +263,61 @@ journal of the shell's lines is a journal of the world's settings.
 - Every pin of 2026-11-13 holds through the new program; hexcourse's
   `pins/run.mjs --tool` runs it unchanged, as `genterp TEMPLATE --console`
   is `grow TEMPLATE --console`.
+
+
+# 2026-11-23: the owner's rulings, limits, and the world drawn
+
+The owner ruled genterp's decisions 34 to 47 on 2026-11-23. Four bear on
+hexcourse.
+
+
+## 13. The studio builds on genterp's repository (ruling 41 A)
+
+Ruled: the studio builds on genterp's repository, a checkout beside
+hexcourse's, named by `build/genterp.mk`'s `GENTERP_ROOT`; hexcourse's own
+copy of genterp goes. Section 5's measurement is that build, and it still
+holds at `stems` of today (`8fc46d5`): native, wasm32, the host test, the
+server's 15, every other file of genterp's hidden. Removing hexcourse's
+`genterp/` is the hexcourse lane's commit to make; genterp's lane does not
+touch hexcourse's tree.
+
+
+## 14. Every word a brand's (ruling 42 A)
+
+Ruled as it runs: the command line and the window say the brand's words,
+genterp's by default, and the host chooses (section 10). Nothing to change.
+
+
+## 15. Limits, beside spreads (ruling 39 C)
+
+A spread gives each element a range to draw from; a **limit** bounds what
+every scope under it reads. `[LOW..HIGH]` as an int's or a real's value,
+from any source:
+
+```sh
+genterp run course.uxo "set feature.hill_radius=[2..8]" \
+    "set feature.hill_calculus_2.hill_radius=12" \
+    "get feature.hill_calculus_2.hill_radius"
+# feature.hill_calculus_2.hill_radius = 12.0, limited to [2.0..8.0]
+# what the world reads is 8.0
+```
+
+- A spread under a limit is narrowed before it is drawn; a value is held at
+  the nearer end when it is read, whatever order things were bound in.
+- In each scope the limit of highest standing is in force; from the global
+  scope to the most specific, each narrows the one above.
+- A studio slider can take its ends from `gt_djin_limit` (the limit in
+  force for a row and a chain); `get` says `, limited to [..]`.
+- No pin moves: no template of hexcourse's binds a limit.
+
+
+## 16. The world drawn, for a map in the studio (ruling 47 A)
+
+Ruled: the window shows the text preview until uxoxo has a canvas; then
+the map drawn, and an element picked by clicking it. genterp has built
+what the canvas will draw (`inc/genterp/tools/ui/scene.hpp`): a draw list
+of polygons, lines, circles and words, each with the cell it is of, from
+above or from an orbit camera, through djinterp's geometry and render3d.
+`gt::ui::pick(world, view, x, y)` answers the cell under a pixel. Until
+uxoxo draws it, `genterp gui TEMPLATE --draw=map.svg [--view=orbit]`
+writes it as SVG; the studio may take that SVG as it takes `--as=svg`.
