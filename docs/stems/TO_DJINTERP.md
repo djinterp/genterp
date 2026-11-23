@@ -212,3 +212,46 @@ world as a document in it, and read shapes from one.
 - The owner's `geometry.zip` of 2026-11-23 holds the geometry headers as
   they were on 2026-10-18; djinterp's tree holds them as revised to
   2026-11-21, and is what genterp built on.
+
+
+# 2026-11-23, second: genterp's limits are djinterp's intervals
+
+The owner ruled genterp's decision 49 A, with a note: "[LOW..HIGH], written
+as the row's value (runs)... but stored as a djinterp math interval"; and
+50 A: genterp's expressions will run on djinterp's C expression core v2.
+
+
+## 9. What genterp uses of `math/interval.h` and `interval_float.h`
+
+A limit of an int's row is a `struct dj_interval_imax`, a real's a
+`struct dj_interval_d`, each closed and continuous. genterp holds a value
+by `d_interval_*_clamp`, keeps a list's item by `d_interval_*_contains`,
+and narrows one interval by another through `d_interval_*_overlaps` and
+the inclusive bounds. Its hosts read the limit in force as the interval
+(`gt_djin_limit_int`, `gt_djin_limit_real`). Both headers build under
+genterp's flags at C99 to C23, C++17 to C++23, GCC and Clang, and on
+wasm32.
+
+**Asked: an intersection kernel.** Narrowing a limit by a broader one, or
+a spread by a limit, needs the part two intervals share and, where they
+share none, the end of the outer one nearer the inner. djinterp's kernels
+answer whether two intervals meet (`overlaps`, `intersects`) but make no
+interval of what they share. genterp writes it (`gt_internal_limit_narrow`
+in `src/genterp/c/djin/djin.c`); a
+`d_interval_*_intersection(a, b, *out)` that returns whether they meet,
+with the strides' and open ends' cases settled once, would replace it.
+
+**Found:** `interval_float.h` calls `sprintf` and `sscanf` for its
+formatting. A freestanding C library has to give them (genterp's wasm
+library does now); the note to the wasm lane has the rest.
+
+
+## 10. The expression core v2, for genterp's expressions (50 A)
+
+Nothing is asked yet. When genterp builds expressions (after drivers),
+it will give core v2 a signature of its own operators and functions, and
+fold a term with an algebra that reads a name as a setting or an
+element's attribute at the moment a value is read; `d_parse_expr_fold`'s
+context pointer carries what it needs. What the core lacks then will be
+asked here. The shape DSL's `expression` (decision 48, open; C
+recommended) would use the same core.

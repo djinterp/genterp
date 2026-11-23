@@ -4,8 +4,8 @@
 genterp on. Branch `stems` at the commit this file was written in; nothing
 pushed (there is no remote), nothing uncommitted.
 
-Read this, then `decisions_2026-11-23.html` (in the handoff's
-ZIP): its three open decisions first, then every ruling so far, each with
+Read this, then `decisions_2026-11-23b.html` (in the handoff's
+ZIP): its one open decision first, then every ruling so far, each with
 all that was put for it and where it stands. Then `README.md` for what genterp is and how
 it is laid out, and `docs/stems/RULINGS.md` for every ruling with what is
 built under it and the commit that built it.
@@ -51,7 +51,7 @@ determinism, languages, layout). In one table:
 | The kit: hash, generators, records, rows, tables, reals, JSON, spreads | `inc/genterp/c/kit/` | Eight header-only kits in djinterp's names (`d_`, `dj_`, `D_`), to hand to djinterp (ruling 4c). None handed yet |
 | The core: sessions, stems, contexts, instances, artifacts, budgets | `inc/genterp/c/{session,stem}.h`, `src/genterp/c/session.c` | Built; proven by stems that live only in the suite |
 | Spreads: a setting that gives a range of values, drawn per element; features set alone by key | `kit/spread.h`, `djin/djin.c` (section 7), `world/feature.c` | Built; ruled 2026-11-23 (36 to 40) |
-| Limits: `[LOW..HIGH]`, narrowing what every scope under it reads | `djin/djin.c` (section 8) | Built (39 C) |
+| Limits: `[LOW..HIGH]`, narrowing what every scope under it reads | `djin/djin.c` (section 8) | Built (39 C); held as djinterp's math interval (49 A) |
 | The stem `world` | `modules/world/` | The old generator wrapped whole; a row `day` chooses the world |
 | The world of 2026-11-13 | `src/genterp/c/world/` and the rest of the old tree | Today's world: hexcourse's trails and landforms, merged (HX5 C). Today's calls and the tool grow it |
 | The world of 2026-11-11 | `modules/world/day_2026_11_11/` | Kept whole under renamed names; reached only by the stem's `day` |
@@ -65,10 +65,11 @@ determinism, languages, layout). In one table:
 | The ladder | `tools/ladder.sh` | 14 native rungs (C99 to C23 and C++17 to C++23, under GCC and Clang), two wasm32 rungs, the pins |
 | The style check | `tools/check_style.py` | Banners, guards, 80 columns, tables of contents |
 
-Counts at this commit, on every native rung: genterp's suite 1,601, the
+Counts at this commit, on every native rung: genterp's suite 1,613, the
 kit's 957, the core's 449, all passing; headless, the workbench's 26, the
-scene's 11 and djinterp's shapes' 39; in wasm32, the harness's 103 (all
-31 pins, both widths) beside the kit's and the core's.
+scene's 11 and djinterp's shapes' 39; in wasm32, the harness's 107 (all
+31 pins, both widths; limits; djinterp's intervals as text) beside the
+kit's and the core's.
 
 
 ## 3. Building and checking
@@ -131,12 +132,12 @@ over djinterp. They add files only; step 2 deletes one.
 | # | Question | Recommended | What runs until ruled |
 |---|---|---|---|
 | 48 | The owner's shape DSL: use it or not | C: its bones now (built: the scene speaks its words, drawn by djinterp's math), its text later in djinterp, fixed and parsed on the expression core v2 | C: nothing of the grammar in genterp; asked of djinterp (`TO_DJINTERP.md`, 7) |
-| 49 | How a limit is written | A: `[LOW..HIGH]` as the value | A, built |
-| 50 | The engine for expressions (46 C) | A: djinterp's C expression core v2, names resolved by genterp | Nothing; decided when drivers are built |
 
 34 to 47 were ruled on 2026-11-23 (`RULINGS.md`, section 17): twelve as
 recommended, 39 C (limits beside spreads, built) and 46 C (expressions
-after A's order).
+after A's order). 49 and 50 were ruled A later that day (section 22): a
+limit is written `[LOW..HIGH]` and held as djinterp's math interval
+(built); expressions will run on djinterp's C expression core v2.
 
 ### Waiting on the owner, not as decisions
 
@@ -164,7 +165,7 @@ after A's order).
 
 PL9 A set the order as 4, 6, 7, 5. Step 4 is done.
 
-0. **The owner's rulings on 48 to 50**, when they come; record them in
+0. **The owner's ruling on 48**, when it comes; record it in
    `RULINGS.md` and on the next page. 37 is ruled: pin a few drawn values
    (a feature's drawn size under a spread, and under a limit) beside the
    worlds.
@@ -222,7 +223,10 @@ Alongside, when the other side is ready:
 - **Decision 46, in its order (ruled C)**: every constant a stage still
   holds made a row, at step 10 (40 C); spread shapes by name (36 C);
   drivers (PL7) with the context document; then expressions of other
-  settings and an element's attributes, on the engine decision 50 picks.
+  settings and an element's attributes, on djinterp's C expression core
+  v2 (50 A): a signature of genterp's operators and functions, and a fold
+  whose algebra reads a name as a setting or an attribute when a value is
+  read.
 
 
 ## 6. The decisions page
@@ -243,11 +247,11 @@ ZIP). Its rules, each asked for by the owner:
   page on one day, the part of it: `_evening`).
 
 `decisions_builder/` in this ZIP makes it; its README says how. A new page
-is a new records file over the last (`ruled12.py` imports `ruled11.py`,
+is a new records file over the last (`ruled13.py` imports `ruled12.py`,
 back to `ruled5.py` and the first pages' records) and a copy of the last
-builder (`build12.py`, over `ruled12.py`) with its title and opening
-changed. When the owner rules 48 to 50, they move out of `OPEN` into a
-group of their own, as `ruled12.py`'s `RULED_1123` did for 34 to 47. Check every
+builder (`build13.py`, over `ruled13.py`) with its title and opening
+changed. When the owner rules 48, it moves out of `OPEN` into a group of
+its own, as `ruled13.py`'s `RULED_1123B` did for 49 and 50. Check every
 page in a browser before sending it: `check.py` loads it in a headless
 Chromium, chooses a ruling, reads the export, and measures a phone's
 width.
@@ -343,6 +347,17 @@ width.
 * **A limit and a named value**: holding a value within a limit must skip
   a row's named values (`auto` is 0 underneath, and is not a number to
   hold).
+* **A header of djinterp's included as a system header hides its own
+  errors**: `interval_float.h` calls `sprintf` and `sscanf`, which
+  genterp's wasm C library lacked, and the wasm32 build passed because
+  `-isystem` silences them. Probe a new djinterp header with `-I` as well.
+* **A `long double` on wasm32 is a 128-bit float**: converting to it calls
+  compiler-rt (`__extenddftf2`), which the wasm32 build does not link; the
+  module then fails to instantiate. genterp's C library takes no `long
+  double`.
+* **A new form needs the row's range checked too.** The first build of
+  limits took a limit past the row's own range; a spread's ends had always
+  been checked. Check each new form against ruling 21.
 * **djinterp's `camera::frame` fits a bounding sphere**: a long world fills
   little of the view. The scene frames by projecting what it draws.
 * **A feature's place among its area's is not its index.** Features that
@@ -374,7 +389,7 @@ width.
 | Path | What |
 |---|---|
 | `genterp/` | The repository, a fresh clone with every branch and the tag; `HANDOFF.md` is this file |
-| `decisions_2026-11-23.html` | The page: 48 to 50 open, 70 ruled |
+| `decisions_2026-11-23b.html` | The page: 48 open, 72 ruled |
 | `shots/` | The workbench as the window draws it (`--shot`), a world's SVG map and heights, and the scene from above and from the orbit camera |
 | `decisions_builder/` | What makes the page, with its template; its README says how |
 | `genterp.js/` | genterp.js's repository (35 A), a fresh clone; its README says how to run it |

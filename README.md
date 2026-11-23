@@ -81,7 +81,7 @@ holds djinterp's `inc/` and `src/`). The style checker needs Python 3.
 
 ```sh
 make DJINTERP_ROOT=../../djinterp            # out/libgenterp.a, out/genterp, the suites
-make test DJINTERP_ROOT=../../djinterp       # 1601 checks, the kit's 957, the core's 449
+make test DJINTERP_ROOT=../../djinterp       # 1613 checks, the kit's 957, the core's 449
 make gui DJINTERP_ROOT=../../djinterp \
     UXOXO_ROOT=../uxoxo/uxoxo-initiative/uxoxo \
     UXOXO_IMGUI_ROOT=../uxoxo/uxoxo-imgui      # out/genterp-gui.so and the workbench's suite
@@ -234,12 +234,13 @@ feature.hill_radius = 2.8, limited to [2.0..8.0]
 
 | Part | What |
 |---|---|
-| The form | `[LOW..HIGH]` as an int's or a real's value, from any source; a shell globs `[...]`, so quote it there (`'--feature.hill_radius=[2..8]'`) |
+| The form | `[LOW..HIGH]` as an int's or a real's value, from any source (ruling 49 A); a shell globs `[...]`, so quote it there (`'--feature.hill_radius=[2..8]'`). Its ends lie within the row's own range, as a value's do |
+| What is held | djinterp's math interval of the row's kind (49 A's note): `dj_interval_imax` for an int, `dj_interval_d` for a real, closed and continuous; a value is held by its `clamp`, a list's item kept by its `contains` |
 | What it binds | Nothing of the value: a source's limit and its value in one scope stand side by side; `unset` takes both, `reset` every one the console made |
 | In force | In each scope -- the global one and each of the chain -- the limit of highest standing made there; from the broadest scope to the most specific, each narrows what the broader left, so nothing under a limit is read outside it |
 | What it does | A spread is narrowed before it is drawn (a range to its part within, a list to its items within); a value is held at the nearer end when it is read, so the order things are bound in cannot matter |
 | What it leaves | A named value (`auto`) is a word, not a number: no limit moves it. A choice takes none |
-| What a host reads | `gt_djin_limit`; `get` says it (`, limited to [2.0..8.0]`), `get -v` which limit, where, from what; a script writes it, and a change of instances carries it |
+| What a host reads | `gt_djin_limit_int`, `gt_djin_limit_real`: the limit in force as djinterp's interval; `gt_djin_limit`, as text; `get` says it (`, limited to [2.0..8.0]`), `get -v` which limit, where, from what; a script writes it, and a change of instances carries it |
 
 
 ## What a world is written as
@@ -566,6 +567,12 @@ native rungs 1,519 passed in genterp's suite, 957 in the kit's and 449 in
 the core's, with 0 failed, and the tool printed `c715f102`; on wasm32 the
 harness's 103, the kit's 957 and the core's 449; the pins held, natively
 and in wasm32. `wasm32-dj` was absent: that tree has no wasm kit.
+
+Measured on 2026-11-23, on the same djinterp: on each of the fourteen
+native rungs 1,613 passed in genterp's suite, 957 in the kit's and 449 in
+the core's, and the tool printed `c715f102`; on wasm32 the harness's 107
+(the pins, limits, and djinterp's intervals written as text), the kit's
+957 and the core's 449; the pins held, natively and in wasm32.
 
 The C++ face will stand on C++17, with a C++20 form beside it wherever the
 level has one: `snake_case` types in `namespace genterp`. A C++

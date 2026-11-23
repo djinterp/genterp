@@ -60,3 +60,32 @@ tree as well, after genterp's merge of the world of 2026-11-13.
 Nothing before your windows. genterp's own copy of the library stays until
 the owner rules genterp's decision 34. Its recommendation is to retire
 genterp's copy the day your kit lands on djinterp's main.
+
+
+# 2026-11-23: djinterp's math intervals in a bare wasm32 build
+
+The owner ruled genterp's decision 34 A (both C libraries until your kit
+lands on main, then genterp's copy goes), and decision 49 A with a note: a
+genterp limit is held as djinterp's math interval. So genterp's library
+now includes `math/interval.h` and `math/interval_float.h`.
+
+
+## 4. What the interval headers ask of a C library
+
+- **`sprintf` and `sscanf`.** `interval_float.h` writes a real in the
+  fewest digits that read back as it: `sprintf` to write, `sscanf` to read
+  back (each family's `put_value`). genterp's wasm C library had neither;
+  the build passed only because djinterp's headers come in with
+  `-isystem`, which silences the call to an undeclared function. genterp's
+  library gives both now: `sprintf` over its `vsnprintf`, and `sscanf`
+  for numbers (d, i, u, x; e, f, g, a; `*`; white space and literals).
+  genterp's wasm32 harness checks `d_interval_d_format` and both calls
+  against glibc's answers.
+- **No `long double`.** The long double family writes and reads back
+  with `%Lg`, and a long double on wasm32 is a 128-bit float: storing a
+  double into one calls compiler-rt's `__extenddftf2`, which a bare
+  `-nostdlib` build does not link, so the module fails to instantiate.
+  genterp reads no long double.
+- **Asked:** when your kit lands on main, does its `stdio` give `sprintf`
+  and `sscanf`, and does a bare build link compiler-rt's float builtins? If
+  not, genterp's library carries them until it does (34 A).

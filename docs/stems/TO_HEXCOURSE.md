@@ -321,3 +321,17 @@ above or from an orbit camera, through djinterp's geometry and render3d.
 `gt::ui::pick(world, view, x, y)` answers the cell under a pixel. Until
 uxoxo draws it, `genterp gui TEMPLATE --draw=map.svg [--view=orbit]`
 writes it as SVG; the studio may take that SVG as it takes `--as=svg`.
+
+
+# 2026-11-23, second: a limit is djinterp's interval
+
+## 17. For a slider's ends
+
+The owner ruled 49 A: a limit is written `[LOW..HIGH]` and held as
+djinterp's math interval. A studio control can take the limit in force
+for a row and a chain as that interval: `gt_djin_limit_real(djin, row,
+chain, count, &interval)` gives a `struct dj_interval_d` (and
+`gt_djin_limit_int` a `struct dj_interval_imax`), 1 where a limit is in
+force. A limit's ends now lie within the row's own range, as a value's
+do: `terrain.sigma=[0.1..8]` is refused (the row takes 0.5 to 64). No
+template of hexcourse's binds a limit, so no pin moves.

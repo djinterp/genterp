@@ -9,7 +9,8 @@ built under them is in sections 4 and 7. Section 8 records the ruling of
 2026-11-16, 21:03, on the plan `play_first_2026-11-16`. Section 9 puts one
 new decision, 32, which building ruling 12 left. Sections 12 to 15 put 34
 to 47; section 17 records the owner's rulings on them of 2026-11-23;
-sections 18 to 20 put 48 to 50, open.
+sections 18 to 20 put 48 to 50; section 22 records the rulings on 49 and
+50 of later that day. 48 is open.
 
 
 ## 1. The ground rule (2026-11-16)
@@ -771,7 +772,8 @@ Until ruled, C runs: nothing of the grammar is in genterp.
 | B | A verb: `limit NAME LOW..HIGH`, `unlimit NAME` | No brackets | Not a value: a file, the environment and the command line need a second form of their own (`--limit.NAME=...`) |
 | C | No form of its own: a limit refuses values outside it when they are bound | Errors where the value is typed | The order of bindings decides what is refused; a spread across the limit is refused, not narrowed |
 
-Recommended: **A**. Until ruled, A runs.
+Recommended: **A**. Until ruled, A runs. **Ruled A** on 2026-11-23, with a
+note: section 22.
 
 
 ## 20. Open: the engine for expressions
@@ -786,7 +788,8 @@ and an element's attributes, after A's order. Nothing is built.
 | C | djinterp's C++ `math/expr` | Symbolic, richer | C++ only: the library is C, on every rung from C99 and in wasm32, and could not read its own settings |
 
 Recommended: **A**, decided when drivers (PL7) are built, before
-expressions. Until ruled, nothing runs.
+expressions. Until ruled, nothing runs. **Ruled A** on 2026-11-23: section
+22.
 
 
 ## 21. Done since (2026-11-23)
@@ -807,3 +810,61 @@ kit; the pins of both builds); the pins of 2026-11-13 through the program,
 host's 63, the server's 15, every other file of genterp's hidden); the
 workbench's suite (26), the scene's (11) and the shapes' (39), headless;
 the window under `xvfb-run`, its frames captured.
+
+
+## 22. The rulings of 2026-11-23, second: 49 and 50
+
+The owner sent them on 2026-11-23, 09:42, as "genterp's decisions of
+2026-11-23 (stems at 93c3c7f): the owner's rulings", with "Not yet ruled:
+48". Both as recommended.
+
+**49. How a limit is written: A**, with the owner's note, verbatim: "A.
+[LOW..HIGH], written as the row's value (runs)... but stored as a djinterp
+math interval".
+
+What it asks, and what is built: the form stays `[LOW..HIGH]` in every
+source, and genterp writes it back so. What is held is djinterp's math
+interval of the row's kind: an int's row's `struct dj_interval_imax`
+(`math/interval.h`), a real's `struct dj_interval_d`
+(`math/interval_float.h`), closed and continuous. Every test a limit makes
+is one of the interval's kernels: a value is held by `clamp`, a list's item
+kept by `contains`, a range narrowed through `overlaps` and the inclusive
+bounds. A host reads the limit in force as the interval:
+`gt_djin_limit_int`, `gt_djin_limit_real` (and as text, `gt_djin_limit`,
+as before). djinterp has no kernel that makes the part two intervals share
+and, where they share none, the end of one nearer the other; genterp
+writes it over the kernels (`gt_internal_limit_narrow`), and asks for one
+(`TO_DJINTERP.md`, section 9).
+
+Two things came of it. A limit's ends are now checked against the row's
+own range, as a value's and a spread's ends are (ruling 21): before, a
+limit past it was taken, and could hold a value where the row refuses one.
+And `interval_float.h` writes a real with `sprintf` and reads it back with
+`sscanf`, which genterp's wasm C library did not have: it has both now,
+`sscanf` for numbers only (no `long double`, which on wasm32 needs a
+runtime the library does not have). The wasm32 harness checks them against
+glibc's answers, and checks a limit there as natively.
+
+**50. The engine for expressions: A.** djinterp's C expression core v2,
+with a table of genterp's operators and functions and names resolved by
+genterp's fold to settings and attributes when a value is read; the core
+the shape DSL's expressions would use too. Nothing is built: expressions
+come after A's order of 46 (the forms, built; every constant a row at step
+10; spread shapes; drivers, PL7).
+
+**48** stays open; C runs.
+
+
+## 23. Done since (2026-11-23, second)
+
+| Commit | Does | Ruling |
+|---|---|---|
+| `72fe837` | A limit held as djinterp's math interval; `gt_djin_limit_int`, `gt_djin_limit_real`; a limit past the row's own range refused; sprintf and sscanf in genterp's wasm C library; 12 checks natively, 4 in wasm32 | 49 A, 21 |
+
+Measured on 2026-11-23, on djinterp `7a064700`, uxoxo's initiative
+`756dc57` and uxoxo-imgui `fffab75`: the ladder, every rung (genterp's
+suites 1,613, 957 and 449 on fourteen native rungs, hash `c715f102` on each;
+107, 957 and 449 on wasm32; `wasm32-dj` absent; the pins of both builds);
+the pins of 2026-11-13 through the program, 19 of 19; hexcourse's
+`build/test.sh` (no browser) with this tree as its `genterp/`: every check
+passes; the workbench's suite (26), the scene's (11) and the shapes' (39).
