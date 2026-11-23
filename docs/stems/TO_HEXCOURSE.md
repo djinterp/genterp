@@ -206,3 +206,60 @@ Put to the owner as decision 41. Recommended: **A**, the studio builds on
 genterp's repository, a checkout beside hexcourse's, and hexcourse's copy
 goes. `build/genterp.mk` already takes `GENTERP_ROOT`; the measurement in
 section 5 is that build. Until ruled, nothing in hexcourse changes.
+
+
+# 2026-11-22, night: the command line and the workbench, under hexcourse's name
+
+genterp has a command line (`inc/genterp/tools/cli/`) and a window over it
+(`inc/ui/genterp/`), and the owner has said hexcourse will use genterp
+directly and most of the window, perhaps without genterp's name anywhere.
+Nothing here asks hexcourse to change; this is what it can take.
+
+
+## 10. Every word is a brand's
+
+`struct gt_cli_brand` holds every word the program says of itself: its
+name, version, one line of what it is for, the window's title, and what it
+grows ("world"; "course" if hexcourse likes). A brand's name is also the
+environment's prefix (`HEXCOURSE_TERRAIN_SIGMA`), the word the window's
+shell runs world lines under (`hexcourse set ...`), and the program its
+`gui` module must belong to. Under a brand, nothing printed says genterp.
+
+```c
+static const struct gt_cli_brand brand =
+    { "hexcourse", "0.4", "grow a course's world", "Hexcourse", "course" };
+int main(int argc, char** argv)
+{ return gt_cli_main(argc, (const char* const*)argv, &brand); }
+```
+
+Or add the commands to a program of hexcourse's own:
+`gt_cli_add_commands(&program, parent, &session)`, with a
+`gt_cli_session` made with the brand.
+
+The module is named by the build: `make gui
+GUI_DEFINES='-DGT_GUI_PROGRAM="hexcourse" -DGT_GUI_VERSION="0.4"'`, then
+renamed `hexcourse-gui.so`.
+
+
+## 11. The workbench in hexcourse's desktop
+
+The desktop already draws a uxoxo template each frame and offers each
+event to a shell (`app.hpp`, `window.hpp`). The workbench fits the same
+loop: `gt::ui::host` holds a `workbench`, a document and a shell; each
+frame, `host.frame()` is the template, each event goes to `host.offer()`,
+then `host.end_frame()` grows the world once if a control asked. Or, to
+keep hexcourse's own document and shell, make a `gt::ui::workbench` over a
+session, `install()` it in hexcourse's shell, and place `view()` (or its
+parts) in hexcourse's template. Every control is a console line, so a
+journal of the shell's lines is a journal of the world's settings.
+
+
+## 12. What the studio can read now
+
+- `genterp grow TEMPLATE --command` (or `gt_cli_session_invocation`): the
+  command that grows the same world again.
+- `genterp grow TEMPLATE --as=svg|obj|pgm|csv` (or `gt_world_export`): a
+  map, a mesh, a heightmap, a table of cells.
+- Every pin of 2026-11-13 holds through the new program; hexcourse's
+  `pins/run.mjs --tool` runs it unchanged, as `genterp TEMPLATE --console`
+  is `grow TEMPLATE --console`.

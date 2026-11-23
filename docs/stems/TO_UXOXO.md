@@ -87,3 +87,55 @@ djins).
 Decision 39 on genterp's page asks the owner whether a broad spread should
 bound the narrow ones under it. Recommended, and running: no, the most
 specific wins, as in uxoxo. If the owner rules otherwise, a note follows.
+
+
+# 2026-11-22, night: the workbench, built of uxoxo
+
+genterp has a window now: the workbench (`inc/ui/genterp/workbench.hpp`),
+built of uxoxo's elements, reconciled through a `vdom::document`, drawn by
+uxoxo-imgui's platform, its events lifted by a `console::shell`. Built and
+run against the initiative's branch `initiative` at `756dc57` and
+uxoxo-imgui beside it at `fffab75`: a headless suite of 24 checks draws every page
+three frames over Dear ImGui's null backend with no error, and the window
+opens and is captured under a virtual display.
+
+
+## 5. What it uses, and how it found it
+
+| uxoxo | Used for |
+|---|---|
+| `element::` label, row, column, button, toggle, combo, int_field, real_field, slider, color_field, text_field, selectable, section, table and table_row, panel, separator | every control and the layout |
+| `vdom::document` (`mount`, `reconcile`, `to_template` with state and ids) | the frame's template, nodes kept across frames so a drag survives |
+| `console::shell` (`add`, `add_lifter`, `run`, `lift`) | every control's event is a console line |
+| `realize<platform::imgui_platform>` | the draw |
+| `target`, copied into a payload by the platform's `post` | which setting a control is: the lifter reads it |
+
+The shell's adding is what let the workbench grow with uxoxo: each of the
+world's verbs (`set`, `get`, `generate` ...) is offered to the shell, and
+one another module holds (`set`, `get`, `help`, `describe` today) stays
+uxoxo's. The world's are reached under the program's word
+(`genterp set ...`), and a line typed in the window's console that begins
+with one of them is routed to the world's.
+
+
+## 6. What it missed
+
+- **A canvas.** The map is the world's text preview, a label a row, in a
+  panel. An element that draws filled polygons and lines (a hex each,
+  coloured; roads; places) from a list of shapes in its attributes would
+  let the workbench draw the world as genterp's own SVG writer does
+  (`world/forms.h`), and pick an element by clicking it.
+- **A range control, a weighted choice, a colour range** (section 2): the
+  workbench builds a range from two sliders, and shows a list or a colour
+  range as its text.
+- **Live values while a slider is dragged.** The platform posts the
+  control's action every frame of a drag, so every frame is a line: the
+  workbench grows the world once a frame however many came. A `live`
+  payload on the action, as `uxoxo.value` has, would let it grow only when
+  the drag lets go, as an option.
+- **A payload of more than `target`.** A flag toggle needs the flag's
+  name, a spread's end which end; the workbench writes them after a `#` in
+  `target`. A list of attributes to copy (`carry="flag end"`) would do.
+- **A widget's value read back.** A `text_field` with `read_only` holds
+  the command that grows the world, to copy; a "copy" action on it would
+  save the selecting.

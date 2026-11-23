@@ -14,6 +14,9 @@ any language reads.
 - [Build and test](#build-and-test)
 - [The world generator](#the-world-generator)
 - [Spreads: every aspect, and every element](#spreads-every-aspect-and-every-element)
+- [What a world is written as](#what-a-world-is-written-as)
+- [The command line](#the-command-line)
+- [The workbench](#the-workbench)
 - [Determinism](#determinism)
 - [The kit](#the-kit)
 - [Languages, and the ladder](#languages-and-the-ladder)
@@ -39,6 +42,9 @@ knows a shape or a domain is a module on top of it.
 | The world's tables by field list, and its hash taken through them | Built: twenty-five tables; every pin of both worlds holds, natively and in wasm32 |
 | The core: sessions, the stem registry, contexts, instances, artifacts, budgets | Built, and proven by stems that live only in the suite. Budgets are the three rows every project shares and genterp's own `budget.cells`, each default a knob |
 | Spreads: a setting that gives a range of values, drawn for each element; a feature set alone by its key | Built as decisions 36 to 40 run (put 2026-11-22, not yet ruled). 209 of 233 rows take one |
+| What a world is written as: a map (SVG), a mesh (OBJ), heights (PGM, 16 bits), its cells (CSV), beside its JSON | Built (`world/forms.h`), in the library |
+| The command line: `genterp grow`, `run`, `console`, `check`, `get`, `settings`, `schema` ... on djinterp's CLI kit; every setting a runtime option from the user's file, the environment and the command line | Built (`tools/cli/`); the library knows nothing of it. The tool before it is its `grow`, and its old command line still runs |
+| The workbench: a window over the command line, built of uxoxo's elements; every control a console line | Built (`ui/genterp/`): `genterp gui` loads it; a headless suite draws every page. Its map is the text preview until uxoxo has a canvas |
 | The pins: worlds genterp must go on growing, as data, with a runner and a kit | `tests/pins/`, from hexcourse (HX2). The ladder holds every build to them |
 | The old generator's state in a session (ruling 12) | Built: one struct, and every call takes it. Six worlds grow on six threads at once (`make threads`) |
 | The C++ face in `namespace genterp` | Not built. The C sources already compile and pass as C++17, 20 and 23 |
@@ -58,7 +64,8 @@ no other project.
 |---|---|---|
 | The core and its modules | Always built | djinterp |
 | `couplings/simterp/` | Opt-in, behind one knob | simterp |
-| `tools/` under `genterp/` (a UI) | Optional | uxoxo |
+| The command line, `tools/cli/` | Optional: `make out/genterp` | djinterp's CLI kit (`tools/cli`), POSIX's declarations, the system's loader (`-ldl`) |
+| The workbench, `ui/genterp/` | Optional: `make gui` | uxoxo's initiative and its Dear ImGui platform; C++17; GLFW and OpenGL 3 for the window |
 | genterp.js, in `js/` | Optional | djinterp.js |
 
 Built and tested against djinterp `main` at `d20c0b23`, `6fe35d43` and
@@ -74,7 +81,11 @@ holds djinterp's `inc/` and `src/`). The style checker needs Python 3.
 
 ```sh
 make DJINTERP_ROOT=../../djinterp            # out/libgenterp.a, out/genterp, the suites
-make test DJINTERP_ROOT=../../djinterp       # 1519 checks, the kit's 957, the core's 449
+make test DJINTERP_ROOT=../../djinterp       # 1544 checks, the kit's 957, the core's 449
+make gui DJINTERP_ROOT=../../djinterp \
+    UXOXO_ROOT=../uxoxo/uxoxo-initiative/uxoxo \
+    UXOXO_IMGUI_ROOT=../uxoxo/uxoxo-imgui      # out/genterp-gui.so and the workbench's suite
+make gui_test DJINTERP_ROOT=../../djinterp   # the workbench, headless: 24 checks
 make threads DJINTERP_ROOT=../../djinterp    # worlds on threads at once; TSAN=1 to check for races
 make json_suite JSONTESTSUITE=../JSONTestSuite  # the JSON kit against JSONTestSuite's cases
 make glue_reals                              # the wasm glue's printf of a real against C's
@@ -207,6 +218,119 @@ feature.hill_radius = 1.5..4.5 (console)
 
 Each is a decision on the page of 2026-11-22, evening (36 to 40), and runs
 as recommended until ruled; no drawn value is pinned before then.
+
+
+## What a world is written as
+
+A grown world is plain data (`world/world.h`), and JSON of it
+(`gt_world_json`). `world/forms.h` writes it in the forms other programs
+read, each from the cells as they are -- a hex's exact corners, its
+height, its ground's color -- to a float's precision:
+
+| Form | What | Read by |
+|---|---|---|
+| `svg` | a map from above: a polygon a cell, roads as lines, places as circles titled with their names; `shade` tints by height and water | any browser, Inkscape, Illustrator |
+| `obj` | a mesh: a column a cell, from one unit below the lowest floor to its height, its ground's color on each vertex | Blender, MeshLab, any engine's importer |
+| `pgm` | heights as a raster: plain PGM, 16 bits; the header names the range and where its top left lies; a pixel in no cell is 0 | GIMP, ImageMagick, any heightmap reader |
+| `csv` | a row a cell: q, r, x, z, height, steep, mastery, difficulty, biome, flags, color, place, instance | a spreadsheet, pandas, R |
+
+```sh
+genterp grow course.uxo --as=svg --shade -o map.svg
+genterp grow course.uxo --as=obj -o land.obj
+genterp grow course.uxo --as=pgm --scale=8 -o heights.pgm
+```
+
+The same world writes the same bytes. The suite holds each form to the
+world: a polygon a cell, twelve vertices a cell, a row a cell, the
+highest cell 65535.
+
+
+## The command line
+
+`genterp` is a suite of commands on djinterp's CLI kit (djinterp's
+`tools/cli`), as `bitwisedom` and `vparse` are: the library knows nothing
+of it, and it knows the library. Its code is `tools/cli/`; its window is a
+module of its own (below).
+
+```sh
+genterp grow course.uxo                      # a summary
+genterp grow course.uxo --preview --json -o world.json
+genterp grow course.uxo --terrain.sigma=4 -e 'set feature.hills=3..5' --command
+genterp run course.uxo "set terrain.relief=2" world
+genterp console course.uxo < session.txt     # a line at a time, answered
+genterp check a.uxo b.uxo                    # 1 when one fails
+genterp get -v terrain.sigma                 # where its value came from
+genterp settings | djins | instances | schema | values | bindings
+genterp gui course.uxo                       # the workbench
+```
+
+**Runtime options.** Every setting of every djin is an option of every
+command, from three sources, each from its own standing so the order they
+arrive in cannot change the outcome: the user's settings file (djinterp's,
+`$XDG_CONFIG_HOME/djinterp/settings`, shared by every program on the kit;
+genterp reads the statements that name its djins), the environment
+(`GENTERP_TERRAIN_SIGMA=4`), and the command line (`--terrain.sigma=4`,
+`--set NAME=VALUE`, `--NAME`, `--no-NAME`). A command's `--file` adds files
+of its own. Each is bound through genterp's own layer, so a real's range, a
+spread and an instance a name makes are checked as the console checks
+them; a refusal is an error, exit 2, naming the source; one in the user's
+file is a warning, as the kit says its own.
+
+**Its own djin.** `out` holds what the command line writes when no option
+says (`out.format`, `out.preview_width`) and how its console answers
+(`out.echo`, `out.regrow`, `out.hash`), set from the same sources.
+
+**The command that grows it.** `grow --command` writes the command that
+grows the same world again: the command line's settings as
+`--NAME=VALUE`, the console's as the `-e` lines that set them, so each
+keeps its standing. Running it gives the same hash.
+
+**A brand.** Every word the program says of itself comes from a
+`struct gt_cli_brand`: a host carries the suite under its own name with
+`gt_cli_main(argc, argv, &brand)`, or adds the commands to a program of its
+own with `gt_cli_add_commands`; the environment's prefix follows the name
+(`HEXCOURSE_TERRAIN_SIGMA`). Nothing it prints says genterp under another
+brand.
+
+**The tool before it.** `genterp TEMPLATE [--console|--json [PATH]|--preview
+[W]|--list|--file PATH]` is `grow`, so the pins runners of genterp and
+hexcourse run it unchanged.
+
+
+## The workbench
+
+A window over the command line, built of uxoxo's elements and drawn by its
+Dear ImGui platform (`ui/genterp/workbench.hpp`). Every control is a
+console line: moving a slider runs `set terrain.sigma=4.5`, as it would be
+typed in `genterp console`, so the window does nothing the command line
+cannot, and shows, for every world, the command that grows it again.
+
+- **Every aspect.** Every djin is a page; every row a control of its kind:
+  a toggle, a field, a slider over a real's range, a list of choices, a
+  toggle a flag, a color well, a die for a seed. A row says where its value
+  came from, and one set here can be unset.
+- **Every element.** A djin scoped by the world's instances, or by names of
+  its own, has a list of its scopes: choosing one shows each row as that
+  element reads it, and a change binds it there alone
+  (`terrain.algebra.relief=2`).
+- **Ranges.** A row that takes a spread has a button that makes its value
+  one; a range then shows as its two ends, a list as its text; another
+  button pins it again.
+- **The console.** A line beginning with one of the world's verbs (`set`,
+  `get`, `generate` ...) is the world's; any other is uxoxo's shell's.
+  `genterp LINE` runs any line of the world's.
+- **A world grown once a frame.** However many lines a frame's controls
+  ran, the world grows again once, at the frame's end, from the stage they
+  need; `out.regrow=false` leaves it to the Grow button.
+
+`genterp gui` loads the module `genterp-gui` (found as the kit finds a
+plugin's: beside the program, then `../lib/genterp/`, or
+`GENTERP_PLUGIN_PATH`) and passes it the command line's settings. The
+module reads the user's file and the environment itself. `--page=terrain`
+opens at a page; `--frames=N --shot=FILE` draws N frames, writes the last
+as an image, and closes. A host links the workbench itself
+(`gt::ui::host`) into a window of its own; under another brand the shell's
+word and every title are the host's.
 
 
 ## Determinism
@@ -421,11 +545,14 @@ Today:
 | `inc/genterp/c/template/` | The template's reader |
 | `inc/genterp/c/graph/` | Vertices, edges, roles, instance names |
 | `inc/genterp/c/djin/` | Rows with meta, chains, settings by full name, JSON |
-| `inc/genterp/c/world/` | The world, its stages and its records |
+| `inc/genterp/c/world/` | The world, its stages and its records; `forms.h`, what it is written as |
 | `inc/genterp/c/console/` | The console |
 | `src/genterp/c/` | The sources of the above, directory for directory |
-| `tests/` | `genterp_tests.c`; `genterp/c/kit/` and `genterp/cpp/kit/`, the kit's suites; `genterp/wasm/`, the harness, its runner and the glue's check; `genterp/posix/`, threads and the JSON corpus; `pins/`, the pins; `data/` |
-| `tools/` | The `genterp` tool, the ladder, the style checker |
+| `inc/genterp/tools/cli/`, `src/genterp/tools/cli/` | The command line on djinterp's CLI kit: `cli.h` (the program, its commands, a brand), `session.h` (what a command and the window work on); outside the library |
+| `inc/genterp/config/tools/` | `cfg_cli.h`: the knobs of the command line's own djin, `out` |
+| `inc/ui/genterp/`, `src/ui/genterp/` | The workbench on uxoxo (`workbench.hpp`), and the module `genterp gui` loads (`gui_module.cpp`) |
+| `tests/` | `genterp_tests.c`; `ui/`, the workbench's headless suite; `genterp/c/kit/` and `genterp/cpp/kit/`, the kit's suites; `genterp/wasm/`, the harness, its runner and the glue's check; `genterp/posix/`, threads and the JSON corpus; `pins/`, the pins; `data/` |
+| `tools/` | `genterp.c`, the program's `main`; the ladder, the style checker |
 | `platform/wasm/` | The wasm32 build, its C library and its host glue |
 | `docs/stems/` | The rulings, and the tree read against the design |
 
@@ -437,7 +564,7 @@ files go there from the first, and the old ones move in one commit.
 | `c/`, `cpp/` | The core, and its C++ face |
 | `c/modules/`, `cpp/modules/` | Stems |
 | `c/couplings/<project>/`, `cpp/couplings/` | Opt-in couplings; simterp's first |
-| `tools/` | The optional UI |
+| `tools/` | The optional command line; its window is `ui/genterp/`, beside, as djinterp's tools' are |
 | `config/` | The knobs |
 
 

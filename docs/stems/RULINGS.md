@@ -585,7 +585,40 @@ addressed draws for new stems: A is an addressed draw for spreads alone.
 Every stage keeps its own stream as it was, and no pin moves.
 
 
-## 15. Done since (2026-11-22)
+## 15. Open: the command line, the workbench, and an open-ended genterp
+
+**42 to 47.** Put 2026-11-22, night, at the owner's request of that night,
+verbatim:
+
+> Let's make the genterp UI predicated on a genterp command-line utility
+> suite, complete with runtime options and abstract machines/djins
+> (powered by djinterp). Make genterp agnostic of the CLI utility
+> suite/tools, like bitwise and vparse in genterp. Also make the UI built
+> as much as possible with uxoxo (not complete, but use what you can).
+> [...] Lastly, make genterp as open-ended with the widest range of
+> functionality possible for both parameters and what they can make
+> (accurate AND versatile). Hexcourse itself will use genterp directly AND
+> most of the genterp UI; however it will be in hexcourse and the user may
+> not be aware of genterp at all, as it may not appear anywhere in the
+> UI/code (I haven't decided yet how visible genterp will be).
+
+Asked before building, the owner chose: the window one template, desktop
+first (uxoxo's elements over its ImGui platform now, uxoxo.js later); and
+the console's commands kept in the library, the command line and the
+window thin layers over them. Each decision below runs as recommended and
+is built; the decisions page of 2026-11-22, night, has every option.
+
+| # | Question | Recommended, and running | Built |
+|---|---|---|---|
+| 42 | How visible genterp is in a host | **A**: every word a brand's (`struct gt_cli_brand`; the module's two build knobs), genterp's by default | `tools/cli/`, `ui/genterp/` |
+| 43 | How the command line's settings reach genterp's checks | **C**: genterp takes its own off the command line and binds every source through its own layer (A, running), until djinterp's kit gives a djin a binder of its own | A built; the hook asked (`TO_DJINTERP.md`, 4) |
+| 44 | How the window hears the command line's settings | **C**: genterp's own `gui` command loads the module with the kit's calls and passes them on (A, running), until the kit's plugin command does | A built; asked (`TO_DJINTERP.md`, 5) |
+| 45 | Where a line typed in the window goes | **A**: one beginning with a world verb is the world's; any other the shell's | `workbench::route` |
+| 46 | Open-ended: what genterp makes, what a setting can say | **A**: terrain first, widest out -- forms (SVG, OBJ, PGM, CSV; built), every constant a row, spread shapes (36 C), drivers (PL7) -- and C, expressions, put when drivers are built | the forms (`world/forms.h`) |
+| 47 | How the window shows the world | **A**: the text preview until uxoxo has a canvas | the preview; a canvas asked (`TO_UXOXO.md`, 6) |
+
+
+## 16. Done since (2026-11-22)
 
 | Commit | Does | Ruling |
 |---|---|---|
@@ -595,6 +628,9 @@ Every stage keeps its own stream as it was, and no pin moves.
 | `c20e32d` | Spreads in genterp's djins; a feature's key, an instance once named; features read their sizes for themselves | 36 to 40 |
 | `1aa5886` | genterp's wasm C library without `printf`: the suites' harness gives its own | (07c96f0's clash) |
 | `2f4e2e7` | A djin holds no spread once its state is freed | 36 |
+| `12fc018` | `world/forms.h`: a world written as SVG, OBJ, PGM and CSV | 46 |
+| `a96c625` | The command line on djinterp's CLI kit, outside the library; every setting a runtime option; the program's djin `out`; `grow --command` | 42, 43, 44 |
+| `ad022a5` | The workbench, built of uxoxo; the module `genterp gui` loads; its headless suite | 44, 45, 47 |
 
 Measured on 2026-11-22, on djinterp `7a064700`: the ladder, every rung
 (genterp's suites 1,519, 957 and 449 on fourteen native rungs; 103, 957
@@ -606,3 +642,15 @@ passes. A world with `feature.hills=4` and `feature.hill_radius=1.5..4.5`
 has hash `c7dda125`, the same twice and the same in the studio's module as
 natively; each hill draws its own radius, and one hill set alone leaves
 every other hill's draw as it was.
+
+Measured on 2026-11-22, night, on djinterp `7a064700`, uxoxo's
+initiative `756dc57` and uxoxo-imgui `fffab75`: the ladder, every rung,
+the command line built on each and the pin grown through it (genterp's
+suites 1,544, 957 and 449 on fourteen native rungs; 103, 957 and 449 on
+wasm32); the pins of genterp and of hexcourse's runner through the new
+program, 19 of 19; hexcourse's `build/test.sh` (no browser) with this tree
+as its `genterp/`; the workbench's suite, 24 checks, every page drawn three
+frames over Dear ImGui's null backend with no error; and the window under
+`xvfb-run`, its frames captured. `genterp grow course.uxo --terrain.sigma=4
+-e 'set feature.hills=3..5' -e 'set terrain.algebra.relief=2' --command`
+writes a command that, run, grows the same hash (`660b8653`).
