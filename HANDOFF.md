@@ -256,6 +256,17 @@ page in a browser before sending it: `check.py` loads it in a headless
 Chromium, chooses a ruling, reads the export, and measures a phone's
 width.
 
+**The complete list.** Beside each page goes `decisions_list.md`, every
+decision in the form of the math lane's list of 2026-11-23 (the owner asked
+for that form on 2026-11-23): each once (`### D39.`), with what was put,
+the ruling, his note, where each page since said it stood, and where it
+stands; then the open ones, the rulings to build, the ground rule and his
+notes, the pages, his ruling events and the records. The builder's
+`dec_list_md.py` makes it from the same records as the page; regenerate it
+with each page, never edit it. For a decision put from now on, write its
+advantages and disadvantages one point each, tagged (ease of use,
+accuracy, speed, size, schedule), in the builder's `points.py`.
+
 
 ## 7. The other repositories
 
@@ -390,6 +401,7 @@ width.
 |---|---|
 | `genterp/` | The repository, a fresh clone with every branch and the tag; `HANDOFF.md` is this file |
 | `decisions_2026-11-23b.html` | The page: 48 open, 72 ruled |
+| `decisions_list.md` | Every decision, in the math lane's form, from the page's records |
 | `shots/` | The workbench as the window draws it (`--shot`), a world's SVG map and heights, and the scene from above and from the orbit camera |
 | `decisions_builder/` | What makes the page, with its template; its README says how |
 | `genterp.js/` | genterp.js's repository (35 A), a fresh clone; its README says how to run it |
