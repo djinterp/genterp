@@ -186,6 +186,26 @@ for (const [lines, hash, wide] of PINS_2026_11_11) {
   check(dayWide === wide, `${name}: ${dayWide}, not ${wide}`);
 }
 
+// a limit (ruling 39 C), held as djinterp's interval (49 A): the world a
+// limit grows is the world of the value it holds the default to, here as
+// natively
+const grow = (lines) => host.withStrings([lines.join('\n')],
+                                         (p) => x.gt_test_pin(p));
+
+const held = grow(['set terrain.sigma=3']);
+const heldInt = grow(['set terrain.octaves=2']);
+
+check(held !== 0 && grow(['set terrain.sigma=[2..3]']) === held,
+      'a real\'s limit holds its value to the nearer end');
+check(heldInt !== 0 && grow(['set terrain.octaves=[1..2]']) === heldInt,
+      'an int\'s limit holds its value to the nearer end');
+check(grow(['set terrain.sigma=9', 'set terrain.sigma=[2..3]']) === held,
+      'whatever value is bound under it');
+
+// djinterp's intervals as text, and the sprintf and sscanf they ask for
+check(x.gt_test_interval() === 0, 'djinterp\'s intervals written, and ' +
+      'sscanf and sprintf, as glibc answers');
+
 x.free(at);
 console.log(`passed: ${passed}   failed: ${failed}`);
 process.exit(failed === 0 ? 0 : 1);

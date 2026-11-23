@@ -11,7 +11,7 @@
 * path:      /platform/wasm/libc/libc.c
 * link(s):   TBA
 * author(s): Samuel 'teer' Neal-Blim                         created: 2026.11.10
-*                                                            revised: 2026.11.22
+*                                                            revised: 2026.11.23
 *******************************************************************************/
 
 // std (this library's own headers)
@@ -21,7 +21,7 @@
 #include <math.h>       // sqrt, floor, ...
 #include <stdarg.h>     // va_list
 #include <stddef.h>     // size_t, NULL
-#include <stdio.h>      // snprintf, vsnprintf
+#include <stdio.h>      // snprintf, vsnprintf, sprintf, sscanf
 #include <stdlib.h>     // malloc, strtod, getenv, ...
 #include <string.h>     // memcpy, strlen, ...
 #include <sys/types.h>  // ssize_t
@@ -797,7 +797,7 @@ getenv(const char* _name)
 
 
 //==============================================================================
-// 6.  FORMATTING
+// 6.  FORMATTING, AND READING NUMBERS BACK
 //==============================================================================
 
 struct gt_libc_out
@@ -1196,6 +1196,245 @@ snprintf(char* _buffer, size_t _capacity, const char* _format, ...)
     va_end(args);
 
     return n;
+}
+
+// sprintf: as snprintf with no bound, for djinterp's math headers
+// (interval_float.h writes a real into a buffer of its own sizing); nothing
+// of genterp's calls it. vsnprintf compares its length with the capacity
+// and never forms a pointer from it, so the largest size_t is safe.
+int
+sprintf(char* _buffer, const char* _format, ...)
+{
+    va_list args;
+
+    va_start(args, _format);
+
+    const int n = vsnprintf(_buffer, (size_t)-1, _format, args);
+
+    va_end(args);
+
+    return n;
+}
+
+/*
+gt_libc_scan_space
+  Past any white space of _text.
+*/
+static const char*
+gt_libc_scan_space(const char* _text)
+{
+    while (isspace((unsigned char)*_text))
+    {
+        ++_text;
+    }
+
+    return _text;
+}
+
+/*
+sscanf
+  Reads numbers out of text, as C's sscanf does, for what djinterp's math
+headers ask of it (interval_float.h reads a real back to check it): white
+space in the format matches any white space; other characters match
+themselves; `%%` a percent sign; conversions d, i, u, x, X (an integer:
+none, l, ll, j, z) and e, E, f, F, g, G, a, A (a real: none a float, l a
+double, each read by the host's strtod), with `*` to read and not store. A
+width, h, L, n, s, c and [ are not taken: the scan stops there (a long
+double is wasm32's 128-bit float, which needs a runtime this library does
+not have; djinterp's long double intervals are not built on it). The count
+of values stored; EOF where the text ends before any conversion is done.
+*/
+int
+sscanf(const char* _text, const char* _format, ...)
+{
+    va_list     args;
+    const char* t      = _text;
+    const char* f      = _format;
+    int         stored = 0;
+    int         done   = 0;  // conversions done, stored or not
+    int         ended  = 0;  // the text ended where more was asked
+
+    va_start(args, _format);
+
+    while (*f != '\0')
+    {
+        // white space matches any, none included
+        if (isspace((unsigned char)*f))
+        {
+            t = gt_libc_scan_space(t);
+            ++f;
+            continue;
+        }
+
+        // a character, or `%%`, matches itself
+        if ( (*f != '%') ||
+             (f[1] == '%') )
+        {
+            if (*f == '%')
+            {
+                t = gt_libc_scan_space(t);
+            }
+
+            if (*t == '\0')
+            {
+                ended = 1;
+                break;
+            }
+
+            if (*t != *f)
+            {
+                break;
+            }
+
+            ++t;
+            f += (*f == '%') ? 2 : 1;
+            continue;
+        }
+
+        ++f;
+
+        const int skip = (*f == '*');
+
+        if (skip)
+        {
+            ++f;
+        }
+
+        // length: 0 int (or float), 1 long (or double), 2 long long,
+        // 3 size_t
+        int length = 0;
+
+        if ( (f[0] == 'h') ||
+             (f[0] == 'L') ||
+             (isdigit((unsigned char)f[0])) )
+        {
+            break;
+        }
+        else if ( (f[0] == 'l') &&
+                  (f[1] == 'l') )
+        {
+            length  = 2;
+            f      += 2;
+        }
+        else if (f[0] == 'l')
+        {
+            length  = 1;
+            f      += 1;
+        }
+        else if (f[0] == 'j')
+        {
+            length  = 2;
+            f      += 1;
+        }
+        else if (f[0] == 'z')
+        {
+            length  = 3;
+            f      += 1;
+        }
+
+        const char conv = *f;
+
+        if (conv == '\0')
+        {
+            break;
+        }
+
+        ++f;
+        t = gt_libc_scan_space(t);
+
+        if (*t == '\0')
+        {
+            ended = 1;
+            break;
+        }
+
+        if ( (conv == 'd') ||
+             (conv == 'i') ||
+             (conv == 'u') ||
+             (conv == 'x') ||
+             (conv == 'X') )
+        {
+            char*           end   = NULL;
+            const int       hex   = ( (conv == 'x') || (conv == 'X') );
+            const int       base  = (conv == 'i') ? 0 : (hex ? 16 : 10);
+            const int       whole = ( (conv == 'u') || hex );
+            const long long v     =
+                whole ? (long long)strtoull(t, &end, base)
+                      : strtoll(t, &end, base);
+
+            if (end == t)
+            {
+                break;
+            }
+
+            t = end;
+            ++done;
+
+            if (!skip)
+            {
+                if (length == 0)
+                {
+                    *va_arg(args, int*) = (int)v;
+                }
+                else if (length == 1)
+                {
+                    *va_arg(args, long*) = (long)v;
+                }
+                else if (length == 2)
+                {
+                    *va_arg(args, long long*) = v;
+                }
+                else
+                {
+                    *va_arg(args, size_t*) = (size_t)v;
+                }
+
+                ++stored;
+            }
+        }
+        else if ( (conv == 'e') || (conv == 'E') ||
+                  (conv == 'f') || (conv == 'F') ||
+                  (conv == 'g') || (conv == 'G') ||
+                  (conv == 'a') || (conv == 'A') )
+        {
+            char*        end = NULL;
+            const double v   = strtod(t, &end);
+
+            if ( (end == t) ||
+                 (length == 2) ||
+                 (length == 3) )
+            {
+                break;
+            }
+
+            t = end;
+            ++done;
+
+            if (!skip)
+            {
+                if (length == 0)
+                {
+                    *va_arg(args, float*) = (float)v;
+                }
+                else
+                {
+                    *va_arg(args, double*) = v;
+                }
+
+                ++stored;
+            }
+        }
+        else
+        {
+            break;
+        }
+    }
+
+    va_end(args);
+
+    return ( (ended) &&
+             (done == 0) ) ? EOF
+                           : stored;
 }
 
 

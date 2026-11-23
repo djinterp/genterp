@@ -97,6 +97,8 @@ TABLE OF CONTENTS
 // djinterp
 #include <djinterp/c/option/option_env.h>           // the machine
 #include <djinterp/c/option/option_env_registry.h>  // the djin registry
+#include <djinterp/c/modules/math/interval.h>        // dj_interval_imax
+#include <djinterp/c/modules/math/interval_float.h>  // dj_interval_d
 // genterp
 #include "../genterp.h"         // framework root
 #include "../core/strbuf.h"     // gt_strbuf
@@ -494,6 +496,21 @@ size_t      gt_djin_limit(const struct gt_djin* _djin,
                           uint32_t              _count,
                           char*                 _out,
                           size_t                _capacity);
+
+// the limit in force for a row through a chain as djinterp's math interval
+// (ruling 49 A): an int's row's as dj_interval_imax, a real's as
+// dj_interval_d, closed and continuous. 1 and _out set where a limit is in
+// force over a row of that kind; 0 otherwise, _out untouched
+int         gt_djin_limit_int(const struct gt_djin*    _djin,
+                              uint32_t                 _row,
+                              const int32_t*           _chain,
+                              uint32_t                 _count,
+                              struct dj_interval_imax* _out);
+int         gt_djin_limit_real(const struct gt_djin* _djin,
+                               uint32_t              _row,
+                               const int32_t*        _chain,
+                               uint32_t              _count,
+                               struct dj_interval_d* _out);
 
 // GT_SPREAD_* bits: which forms of spread a row takes; 0 for none
 enum gt_spread_takes

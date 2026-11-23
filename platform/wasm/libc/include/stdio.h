@@ -3,6 +3,7 @@
 *
 * snprintf and vsnprintf for a wasm32 build: integers, text and characters
 * are formatted here; reals go to the host, whose formatting is exact.
+* sprintf and sscanf, numbers only, for djinterp's math headers.
 *
 * Two streams, stdout and stderr, for djinterp's option machine, which
 * prints a binding's report to one (option_env.c, since 2026.11.19). Both
@@ -12,7 +13,7 @@
 * path:      /platform/wasm/libc/include/stdio.h
 * link(s):   TBA
 * author(s): Samuel 'teer' Neal-Blim                         created: 2026.11.10
-*                                                            revised: 2026.11.22
+*                                                            revised: 2026.11.23
 *******************************************************************************/
 
 #ifndef GENTERP_PLATFORM_WASM_LIBC_INCLUDE_STDIO_H
@@ -41,6 +42,12 @@ int vsnprintf(char*       _buffer,
               size_t      _capacity,
               const char* _format,
               va_list     _args);
+
+// for djinterp's math headers (interval_float.h writes a real and reads it
+// back); nothing of genterp's calls them. sscanf reads numbers only
+// (libc.c, section 6)
+int sprintf(char* _buffer, const char* _format, ...);
+int sscanf(const char* _text, const char* _format, ...);
 
 int    fprintf(FILE* _stream, const char* _format, ...);
 int    vfprintf(FILE* _stream, const char* _format, va_list _args);

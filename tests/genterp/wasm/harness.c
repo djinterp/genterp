@@ -9,7 +9,8 @@
 * given another name. The core's is its own file too, built beside this one
 * with its `main` named gt_internal_core_main. This file supplies the two
 * things those files ask of a C library and the wasm32 build has none of:
-* printf, which goes to the host, and nan.
+* printf, which goes to the host, and nan. And djinterp's intervals, which
+* hold a limit, written as text through the C library's sprintf and sscanf.
 *
 *
 * path:      /tests/genterp/wasm/harness.c
@@ -20,7 +21,8 @@
 // std
 #include <stdarg.h>  // va_list
 #include <stddef.h>  // size_t
-#include <stdio.h>   // vsnprintf
+#include <stdio.h>   // vsnprintf, sprintf, sscanf
+#include <string.h>  // strcmp
 
 // what the suites ask of a C library
 #include "./host.h"  // printf, nan
@@ -279,4 +281,66 @@ uint32_t
 gt_test_wide_low(void)
 {
     return (uint32_t)(d_hash_value64(&g_wide) & 0xffffffffu);
+}
+
+
+//==============================================================================
+// 4.  DJINTERP'S INTERVALS, AND WHAT THEIR TEXT ASKS OF A C LIBRARY
+//==============================================================================
+//   A limit is held as djinterp's math interval (ruling 49 A). Its header
+// writes a real in the fewest digits that read back as it, with sprintf and
+// sscanf, which genterp's wasm C library gives for it. Each answer below is
+// glibc's for the same call.
+
+// gt_test_interval
+//   djinterp's intervals written as text, and sscanf and sprintf on their
+// own; how many answers differ from glibc's (0 when none does).
+GT_EXPORT(gt_test_interval)
+uint32_t
+gt_test_interval(void)
+{
+    char      text[64];
+    double    d      = 0.0;
+    float     f      = 0.0f;
+    int       n      = 0;
+    long long ll     = 0;
+    uint32_t  failed = 0u;
+
+    // a 0.1 that is not written 0.10000000000000001 is a sscanf that read
+    // the shortest form back
+    (void)d_interval_d_format(text, sizeof(text),
+                              d_interval_d_make(0.1, 2.5, D_INTERVAL_CLOSED,
+                                                0.0));
+    failed += (strcmp(text, "[0.1, 2.5]") != 0) ? 1u : 0u;
+    (void)d_interval_d_format(text, sizeof(text),
+                              d_interval_d_make(-1e-7, 1.0 / 3.0,
+                                                D_INTERVAL_LEFT_OPEN, 0.0));
+    failed += (strcmp(text, "(-1e-07, 0.3333333333333333]") != 0) ? 1u : 0u;
+    (void)d_interval_imax_format(text, sizeof(text),
+                                 d_interval_imax_make(-4, 9,
+                                                      D_INTERVAL_RIGHT_OPEN,
+                                                      0));
+    failed += (strcmp(text, "[-4, 9)") != 0) ? 1u : 0u;
+
+    // sscanf: numbers, literals, white space, suppression, the end of text
+    failed += ( (sscanf(" 42 , 3.5", "%d , %lg", &n, &d) != 2) ||
+                (n != 42) ||
+                (d != 3.5) ) ? 1u : 0u;
+    failed += (sscanf("x", "%d", &n) != 0) ? 1u : 0u;
+    failed += (sscanf("", "%d", &n) != EOF) ? 1u : 0u;
+    failed += (sscanf("   ", "%d", &n) != EOF) ? 1u : 0u;
+    failed += ( (sscanf("7 9", "%*d %lld", &ll) != 1) ||
+                (ll != 9) ) ? 1u : 0u;
+    failed += ( (sscanf("1.5e3", "%f", &f) != 1) ||
+                (f != 1500.0f) ) ? 1u : 0u;
+    failed += ( (sscanf("ff", "%x", &n) != 1) ||
+                (n != 255) ) ? 1u : 0u;
+    failed += ( (sscanf("50%", "%d%%", &n) != 1) ||
+                (n != 50) ) ? 1u : 0u;
+
+    // sprintf: snprintf with no bound
+    failed += ( (sprintf(text, "%d-%s", 5, "a") != 3) ||
+                (strcmp(text, "5-a") != 0) ) ? 1u : 0u;
+
+    return failed;
 }

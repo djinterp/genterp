@@ -2823,6 +2823,26 @@ test_limits(void)
     CHECK(gt_djin_limit(T, GT_TERRAIN_RELIEF, &algebra, 1u, text,
                         sizeof(text)) > 0u);
     CHECK(strcmp(text, "[0.5..0.75]") == 0);
+
+    // the limit in force is djinterp's math interval (ruling 49 A): a
+    // real's, closed and continuous, its kernels the read's
+    {
+        struct dj_interval_d    reals;
+        struct dj_interval_imax whole;
+
+        CHECK(gt_djin_limit_real(T, GT_TERRAIN_RELIEF, &algebra, 1u,
+                                 &reals) == 1);
+        CHECK( (reals.lower == 0.5) &&
+               (reals.upper == 0.75) &&
+               (reals.bounds == D_INTERVAL_CLOSED) &&
+               (reals.step == 0.0) );
+        CHECK(d_interval_d_clamp(reals, 3.0) ==
+              real_of(GT_DJIN_TERRAIN, GT_TERRAIN_RELIEF, &algebra, 1u));
+        CHECK(gt_djin_limit_int(T, GT_TERRAIN_RELIEF, &algebra, 1u, &whole)
+              == 0);
+        CHECK(gt_djin_limit_real(T, GT_TERRAIN_SIGMA, &algebra, 1u, &reals)
+              == 0);
+    }
     CHECK(put("terrain.algebra.relief=[2..2.5]",
               D_OPTION_ENV_SOURCE_OVERRIDE));
     CHECK(real_of(GT_DJIN_TERRAIN, GT_TERRAIN_RELIEF, &algebra, 1u) == 1.0);
@@ -2846,10 +2866,24 @@ test_limits(void)
     CHECK(gt_settings_get(&g_reg, "feature.hills", &out) == GT_OK);
     CHECK(strcmp(gt_strbuf_text(&out),
                  "feature.hills = auto, limited to [1..3]") == 0);
+    {
+        struct dj_interval_imax whole;
+
+        CHECK(gt_djin_limit_int(F, GT_FEATURE_HILLS, NULL, 0u, &whole) == 1);
+        CHECK( (whole.lower == 1) &&
+               (whole.upper == 3) &&
+               (whole.bounds == D_INTERVAL_CLOSED) &&
+               (whole.step == 0) );
+        CHECK(put("feature.hills=7", D_OPTION_ENV_SOURCE_OVERRIDE));
+        CHECK(gt_djin_int_for(F, GT_FEATURE_HILLS, NULL, 0u, NULL) == 3);
+        CHECK(put("-feature.hills", D_OPTION_ENV_SOURCE_OVERRIDE));
+    }
     CHECK(put_says("water.kind=[1..2]", "takes no limit"));
     CHECK(put_says("terrain.sigma=[8..2]", "below its low end"));
     CHECK(put_says("terrain.sigma=[a..b]", "a range of numbers"));
     CHECK(put_says("feature.hills=[1.5..3]", "a range of integers"));
+    CHECK(put_says("terrain.sigma=[0.1..8]", "within the row's own range"));
+    CHECK(put_says("terrain.sigma=[2..100]", "from 0.5 to 64"));
 
     // none of it moved the world once it is gone
     clear_all();
