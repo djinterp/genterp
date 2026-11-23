@@ -10,7 +10,7 @@ built under them is in sections 4 and 7. Section 8 records the ruling of
 new decision, 32, which building ruling 12 left. Sections 12 to 15 put 34
 to 47; section 17 records the owner's rulings on them of 2026-11-23;
 sections 18 to 20 put 48 to 50; section 22 records the rulings on 49 and
-50 of later that day. 48 is open.
+50 of later that day, and section 24 the ruling on 48. None is open.
 
 
 ## 1. The ground rule (2026-11-16)
@@ -759,6 +759,7 @@ djinterp's, corner for corner within 9e-16.
 | **C** | Use its bones now and its text later, in djinterp: the scene speaks its vocabulary, drawn by djinterp's geometry (built); the grammar fixed where it lives and parsed on djinterp's expression core v2; then genterp writes a world as a document in it (`--as=scene`) and reads shapes from one | The math is djinterp's and checked now; the language fixed once, for every djinterp tool; genterp's drawing waits on nothing | No text form of a scene until djinterp's lane takes it up; until then genterp keeps its draw list to the DSL's words |
 
 Recommended: **C**. Asked of djinterp in `TO_DJINTERP.md`, section 7.
+**Ruled C** on 2026-11-23: section 24.
 Until ruled, C runs: nothing of the grammar is in genterp.
 
 
@@ -868,3 +869,33 @@ suites 1,613, 957 and 449 on fourteen native rungs, hash `c715f102` on each;
 the pins of 2026-11-13 through the program, 19 of 19; hexcourse's
 `build/test.sh` (no browser) with this tree as its `genterp/`: every check
 passes; the workbench's suite (26), the scene's (11) and the shapes' (39).
+
+
+## 24. The ruling of 2026-11-23, third: 48
+
+The owner sent it on 2026-11-23, 15:45, as "genterp's decisions of
+2026-11-23, third (stems at 858dde5): the owner's rulings", ending "All
+rulings made." As recommended.
+
+**48. Your shape DSL: use it, or not: C.** "Use its bones now and its text
+later, in djinterp: the scene speaks its vocabulary, drawn by djinterp's
+geometry (built); the grammar fixed where it lives and parsed on
+djinterp's expression core v2; then genterp writes a world as a document
+in it (--as=scene) and reads shapes from one".
+
+Where it stands:
+
+- **Its bones, built** (`8fc46d5`). The scene's four kinds of item are the
+  DSL's own forms: a closed `points` shape (a polygon by its corners), a
+  `polyline`, a `circle` and `text`; a cell drawn from above is the DSL's
+  `hexagon`, djinterp's regular hexagon turned π/6. What draws them is
+  djinterp's geometry and render3d, checked by `shapes_tests.cpp`.
+- **Its text, djinterp's lane's.** The grammar fixed where it lives
+  (`res/abnf/flowchart.abnf`) and parsed on the expression core v2, as
+  `TO_DJINTERP.md`, section 7, asks. Nothing of the grammar is in genterp.
+- **Then genterp's**: a world written as a document in the DSL
+  (`--as=scene`) and shapes read from one, when djinterp's parser lands.
+
+All 73 decisions put to the owner, 1 to 50 with the plan's and hexcourse's,
+are ruled. None is open.
+

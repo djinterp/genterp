@@ -255,3 +255,15 @@ element's attribute at the moment a value is read; `d_parse_expr_fold`'s
 context pointer carries what it needs. What the core lacks then will be
 asked here. The shape DSL's `expression` (decision 48, open; C
 recommended) would use the same core.
+
+
+# 2026-11-23, third: the shape DSL, ruled
+
+The owner ruled genterp's decision 48 C: the DSL's bones now, in genterp's
+scene (built), and its text later, in djinterp, where it lives. So section
+7's ask stands as written: the four rules defined, white space and comments
+said, the literals written as code points, the clashes settled, the example
+and the grammar made one, and a parser on the expression core v2. genterp
+writes a world as a document in it, and reads shapes from one, when that
+parser lands; it keeps no copy of the grammar meanwhile.
+

@@ -129,9 +129,10 @@ over djinterp. They add files only; step 2 deletes one.
 
 ### Open decisions
 
-| # | Question | Recommended | What runs until ruled |
-|---|---|---|---|
-| 48 | The owner's shape DSL: use it or not | C: its bones now (built: the scene speaks its words, drawn by djinterp's math), its text later in djinterp, fixed and parsed on the expression core v2 | C: nothing of the grammar in genterp; asked of djinterp (`TO_DJINTERP.md`, 7) |
+None. 48 was ruled C on 2026-11-23, 15:45 (`RULINGS.md`, section 24): the
+DSL's bones now (the scene, built), its text later in djinterp, fixed
+where it lives and parsed on the expression core v2 (`TO_DJINTERP.md`, 7);
+then genterp writes a world in it (`--as=scene`) and reads shapes from one.
 
 34 to 47 were ruled on 2026-11-23 (`RULINGS.md`, section 17): twelve as
 recommended, 39 C (limits beside spreads, built) and 46 C (expressions
@@ -165,10 +166,9 @@ limit is written `[LOW..HIGH]` and held as djinterp's math interval
 
 PL9 A set the order as 4, 6, 7, 5. Step 4 is done.
 
-0. **The owner's ruling on 48**, when it comes; record it in
-   `RULINGS.md` and on the next page. 37 is ruled: pin a few drawn values
-   (a feature's drawn size under a spread, and under a limit) beside the
-   worlds.
+0. **Drawn values pinned** (37 A): a few beside the worlds, a feature's
+   drawn size under a spread and under a limit. Every decision is ruled;
+   the next page carries 48 as ruled, and whatever step 6 puts.
 1. **Step 6: the context document.** It writes spreads as well as values
    and maps: a binding's form is one of the three (36), and the text form
    is `kit/spread.h`'s. The design is in the rulings: 19 C
