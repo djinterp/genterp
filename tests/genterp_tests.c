@@ -35,6 +35,7 @@
 #include "../inc/genterp/c/modules/world/records.h"  // gt_world_table_*
 #include "../inc/genterp/c/modules/world/stem.h"     // gt_world_stem
 #include "../inc/genterp/c/session.h"                // the core
+#include "../inc/genterp/c/world/forms.h"      // gt_world_export
 #include "../inc/genterp/c/world/world.h"      // gt_world
 #include "../inc/genterp/config/c/world/cfg_terrain.h"  // the knobs
 
@@ -2698,6 +2699,119 @@ test_spreads(void)
 }
 
 
+//==============================================================================
+// 9.  FORMS
+//==============================================================================
+
+// how many lines of a text begin with a prefix
+static uint32_t
+lines_starting(const char* _text,
+               const char* _prefix)
+{
+    const size_t n     = strlen(_prefix);
+    uint32_t     count = 0u;
+    const char*  at    = _text;
+
+    while (*at != '\0')
+    {
+        count += (strncmp(at, _prefix, n) == 0) ? 1u : 0u;
+        at     = strchr(at, '\n');
+
+        if (at == NULL)
+        {
+            break;
+        }
+
+        ++at;
+    }
+
+    return count;
+}
+
+static void
+test_forms(void)
+{
+    struct gt_strbuf         out;
+    struct gt_export_options options = { 0.0, 0, 0 };
+    const uint32_t           cells   = g_world.cells.count;
+    const struct gt_cell*    cell    = (const struct gt_cell*)
+                                           g_world.cells.data;
+    char                     want[160];
+
+    printf("forms\n");
+    gt_strbuf_init(&out);
+    CHECK(gt_world_generate(&g_world) == GT_OK);
+
+    // the names
+    CHECK(gt_export_form_of("svg") == GT_EXPORT_SVG);
+    CHECK(gt_export_form_of("csv") == GT_EXPORT_CSV);
+    CHECK(gt_export_form_of("png") == -1);
+    CHECK(gt_world_export(&g_world, 9, NULL, &out) == GT_ERR_ARGUMENT);
+
+    // SVG: a polygon a cell, a circle a place, its first cell's color
+    CHECK(gt_world_export(&g_world, GT_EXPORT_SVG, NULL, &out) == GT_OK);
+    CHECK(strncmp(gt_strbuf_text(&out), "<svg ", 5u) == 0);
+    CHECK(lines_starting(gt_strbuf_text(&out), "<polygon ") == cells);
+    CHECK(lines_starting(gt_strbuf_text(&out), "<circle ") ==
+          g_world.places.count);
+    snprintf(want, sizeof(want), "fill=\"#%06x\"",
+             (unsigned)(cell[0].color & 0xffffffu));
+    CHECK(strstr(gt_strbuf_text(&out), want) != NULL);
+
+    // without places, the cells alone
+    gt_strbuf_clear(&out);
+    options.places = -1;
+    CHECK(gt_world_export(&g_world, GT_EXPORT_SVG, &options, &out) == GT_OK);
+    CHECK(lines_starting(gt_strbuf_text(&out), "<circle ") == 0u);
+
+    // OBJ: twelve vertices a cell, seven faces
+    gt_strbuf_clear(&out);
+    CHECK(gt_world_export(&g_world, GT_EXPORT_OBJ, NULL, &out) == GT_OK);
+    CHECK(lines_starting(gt_strbuf_text(&out), "v ") == 12u * cells);
+    CHECK(lines_starting(gt_strbuf_text(&out), "f ") == 7u * cells);
+
+    // the first cell's first corner, at its height, to a float's precision
+    snprintf(want, sizeof(want), "v %.9g %.9g %.9g ",
+             (double)cell[0].x + 0.86602540378443865, (double)cell[0].height,
+             (double)cell[0].z + 0.5);
+    CHECK(strstr(gt_strbuf_text(&out), want) != NULL);
+
+    // CSV: a header and a row a cell, its first row its first cell's
+    gt_strbuf_clear(&out);
+    CHECK(gt_world_export(&g_world, GT_EXPORT_CSV, NULL, &out) == GT_OK);
+    CHECK(lines_starting(gt_strbuf_text(&out), "") >= cells);
+    snprintf(want, sizeof(want), "\n%d,%d,", (int)cell[0].q, (int)cell[0].r);
+    CHECK(strstr(gt_strbuf_text(&out), want) != NULL);
+    CHECK(strncmp(gt_strbuf_text(&out), "q,r,x,z,height,", 15u) == 0);
+
+    // PGM: its size from its scale; the highest cell is 65535
+    gt_strbuf_clear(&out);
+    options.scale = 2.0;
+    CHECK(gt_world_export(&g_world, GT_EXPORT_PGM, &options, &out) == GT_OK);
+    CHECK(strncmp(gt_strbuf_text(&out), "P2\n", 3u) == 0);
+    CHECK(strstr(gt_strbuf_text(&out), " 65535 ") != NULL ||
+          strstr(gt_strbuf_text(&out), " 65535\n") != NULL ||
+          strstr(gt_strbuf_text(&out), "\n65535 ") != NULL);
+
+    // the same world, the same bytes
+    {
+        struct gt_strbuf again;
+
+        gt_strbuf_init(&again);
+        CHECK(gt_world_export(&g_world, GT_EXPORT_PGM, &options, &again) ==
+              GT_OK);
+        CHECK( (again.length == out.length) &&
+               (memcmp(gt_strbuf_text(&again), gt_strbuf_text(&out),
+                       out.length) == 0) );
+        gt_strbuf_free(&again);
+    }
+
+    gt_strbuf_free(&out);
+
+    return;
+}
+
+
 int
 main(int    _argc,
      char** _argv)
@@ -2753,6 +2867,7 @@ main(int    _argc,
     test_pins();
     test_world_stem();
     test_spreads();
+    test_forms();
 
     gt_world_free(&g_world);
     free(g_text);
