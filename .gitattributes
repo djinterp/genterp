@@ -1,0 +1,6 @@
+# genterp: line endings
+#   As djinterp's: every text file is CRLF in a Windows checkout and LF in
+# the repository, as core.autocrlf makes it, but a shell script is LF in
+# every checkout, Windows included, since bash refuses a carriage return at
+# the end of a line (djinterp's ruling of 2026.11.05).
+*.sh text eol=lf
