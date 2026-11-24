@@ -68,8 +68,8 @@ no other project.
 | The workbench, `ui/genterp/` | Optional: `make gui` | uxoxo's initiative and its Dear ImGui platform; C++17; GLFW and OpenGL 3 for the window |
 | genterp.js, in `js/` | Optional | djinterp.js |
 
-Built and tested against djinterp `main` at `d20c0b23`, `6fe35d43` and
-`7a064700` (the owner's tree of 2026-11-22). Today genterp compiles
+Built and tested against djinterp `main` at `d20c0b23`, `6fe35d43`,
+`7a064700` and `ee85c0f0` (the owner's tree of 2026-11-24). Today genterp compiles
 djinterp's `c/option` sources into its own library and includes djinterp's
 root header.
 

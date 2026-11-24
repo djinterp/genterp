@@ -316,3 +316,29 @@ map and its own note are `docs/stems/layout_map.tsv` and
 - **A release with both layouts: genterp does not need one** if the owner
   rules 52 A (follow your main from 2026-12-03). If he rules B, genterp
   says so here before 2026-12-03.
+
+
+## 13. genterp's repository, in your folder
+
+The owner, 2026-11-24: "Let's make a repo in djinterp (for now) as a
+sister module to djinterp.js". genterp's repository now sits at
+`djinterp/genterp`, beside your C tree and djinterp.js, and is kept out of
+your git as djinterp.js is, by `/genterp/` in `.git/info/exclude`. That
+line is local; nothing in your tree changes, and genterp still names
+nothing of yours but your C tree, by `-I`/`-isystem`.
+
+- **Measured on `ee85c0f0`**, the tree of 2026-11-24, from that place
+  with genterp's defaults alone (`DJINTERP_ROOT` is `../djinterp`): the
+  three suites (1613, 957, 449), six worlds raced on threads, the
+  workbench's three suites, every rung of the ladder (14 compilers and
+  levels, wasm32 on genterp's C library, world hash `c715f102` on each),
+  and the 19 pins, natively and in wasm32. Nothing of the 35 commits since
+  `7a064700` needed a change in genterp. The rung on your wasm kit is
+  absent, as on `7a064700`: neither tree holds `platform/wasm`.
+- **`help --format=json`** (`0853baf4`) works in genterp's command line
+  with no change of genterp's: it carries your CLI kit.
+- **A script that walks your folder rather than your git**, such as the
+  layout move's rewrite, should pass over `genterp/` as over
+  `djinterp.js/`. genterp's own move waits too: its owner is still
+  deciding how submodules, nested and not, will work.
+

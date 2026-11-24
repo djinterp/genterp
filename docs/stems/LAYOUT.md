@@ -8,6 +8,10 @@ the map is a draft until they are ruled. The owner, on 2026-11-24 at 09:51,
 verbatim: "Just to reiterate: core functionality goes in
 /<inc/src/tests>/genterp/modules/core".
 
+**Not yet.** The owner, at 09:53: "For now let's not worry about the change
+yet. Still have to decide how submodules (nested and nonnested) will
+work." Nothing here is put to him until then; the map stays a draft.
+
 
 ## 1. In short
 

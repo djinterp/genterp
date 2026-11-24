@@ -933,3 +933,21 @@ Each option's advantages and disadvantages are on the page of 2026-11-24.
 Until ruled, the recommendations run: nothing moves, new files are written
 at today's paths, and the map is kept in step with djinterp's revisions.
 
+
+## 26. The owner's directions of 2026-11-24, later
+
+**The layout change, not yet.** 09:53, verbatim: "For now let's not worry
+about the change yet. Still have to decide how submodules (nested and
+nonnested) will work." 51 to 54 stay open and are not put to him until
+the submodules are decided; the map (`layout_map.tsv`, `LAYOUT.md`) stays a
+draft as of `7268bfb`. Nothing has moved.
+
+**A repository in djinterp's folder.** 09:54, verbatim: "Let's make a repo
+in djinterp (for now) as a sister module to djinterp.js". Done as
+djinterp.js is: genterp's repository at `djinterp/genterp`, beside
+djinterp's C tree and djinterp.js, out of djinterp's git by `/genterp/` in
+its `.git/info/exclude`. `1644c0f`: the build's defaults for that place
+(`DJINTERP_ROOT` `../djinterp`, uxoxo's `../../uxoxo/...`). `9091b3f`:
+`.sh` files LF in every checkout, djinterp's rule of 2026.11.05. Measured
+there on djinterp `ee85c0f0`, the tree it came in, with the defaults alone
+(HANDOFF, section 4).

@@ -362,3 +362,16 @@ glue, none of which moves. Run the same script over that header with
 genterp's map. No name changes: `gt_*` functions and types, `GT_CFG_*`
 knobs and the program's commands stay as they are. Until then nothing
 moves.
+
+
+## 19. Where genterp's repository is
+
+The owner, 2026-11-24: "Let's make a repo in djinterp (for now) as a
+sister module to djinterp.js". genterp's repository now sits in
+djinterp's folder, at `djinterp/genterp`. `build/genterp.mk` still
+defaults `GENTERP_ROOT` to your own copy (`$(HEXCOURSE_ROOT)/genterp`);
+to build on the repository instead (ruling 41 A, section 13), set
+`GENTERP_ROOT` to its path. Section 18's move of paths is not yet: the
+owner is still deciding how submodules will work, so nothing of genterp's
+moves until then.
+

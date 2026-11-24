@@ -1,8 +1,10 @@
 # genterp: handoff
 
-2026-11-23 (first written on 2026-11-22). For the agent who takes
+2026-11-24 (first written on 2026-11-22). For the agent who takes
 genterp on. Branch `stems` at the commit this file was written in; nothing
-pushed (there is no remote), nothing uncommitted.
+pushed (there is no remote yet), nothing uncommitted. The repository sits
+in djinterp's folder, at `djinterp/genterp`, beside djinterp.js, for now
+(section 4, "The owner's repository").
 
 Read this, then `decisions_2026-11-24.html` (beside it): its four open
 decisions first, then every ruling so far, each with
@@ -78,10 +80,12 @@ Needs: a C99 compiler (GCC 13.3 and Clang 18.1 are what was measured),
 Python 3 for the style check, and a checkout of djinterp. For wasm32:
 clang with the wasm32 target, `wasm-ld` and node 22.
 
-**djinterp.** Measured on three trees: `d20c0b23` (the owner's archive of
+**djinterp.** Measured on four trees: `d20c0b23` (the owner's archive of
 2026-11-15), `6fe35d43` (the archive of 2026-11-20, which also holds
-djinterp.js) and `7a064700` (`djinterp.zip` of 2026-11-22, the newest).
-Point at the C tree, the directory with `inc/` and `src/`:
+djinterp.js), `7a064700` (`djinterp.zip` of 2026-11-22) and `ee85c0f0`
+(`djinterp_1.zip` of 2026-11-24, the newest). In djinterp's folder the
+defaults find the C tree (`../djinterp`); elsewhere, point at it, the
+directory with `inc/` and `src/`:
 
 ```sh
 D=/path/to/djinterp/djinterp
@@ -126,6 +130,31 @@ over djinterp. They add files only; step 2 deletes one.
 
 
 ## 4. Where the work stands
+
+### The owner's repository
+
+The owner, 2026-11-24 at 09:54, verbatim: "Let's make a repo in djinterp
+(for now) as a sister module to djinterp.js". So genterp's repository sits
+in djinterp's folder, at `D:\sam\code\projects\repos\djinterp\genterp`,
+beside djinterp's C tree (`djinterp/djinterp`) and djinterp.js, and is
+kept out of djinterp's git as djinterp.js is: by the line `/genterp/` in
+djinterp's `.git/info/exclude`, so neither repository holds the other.
+Its build's defaults find djinterp at `../djinterp` and uxoxo at
+`../../uxoxo/...` (README, "Build and test"). It goes to the owner as a git
+bundle, its whole history (`main`, `stems`, `world-2026-11-13`, the tag
+`as-received`), with the commands to clone it in place. No remote yet;
+djinterp.js's is `djinterp/djinterp.js` on GitHub. "For now": where it
+sits for good waits on how submodules work (next).
+
+### The layout change: not yet
+
+The owner, 2026-11-24 at 09:53, verbatim: "For now let's not worry about
+the change yet. Still have to decide how submodules (nested and nonnested)
+will work." So 51 to 54 wait on that and are not put to him until then;
+the draft map stays as it is. Where it meets genterp: a nested submodule
+(the old generator of 11-11, `world/day_2026_11_11`), modules beside each
+other (`core` and each stem), and the parts the map keeps as folders
+inside `core` (the kit, the djins, the console, the graph, the template).
 
 ### Open decisions
 
@@ -295,7 +324,7 @@ accuracy, speed, size, schedule), in the builder's `points.py`.
 
 | Repository | Where it meets genterp | Note to it |
 |---|---|---|
-| djinterp (C) | The only thing genterp depends on | `docs/stems/TO_DJINTERP.md`; the kits await handing over |
+| djinterp (C) | The only thing genterp depends on; genterp's repository sits in its folder, out of its git, as djinterp.js does | `docs/stems/TO_DJINTERP.md`; the kits await handing over |
 | djinterp's wasm lane | `platform/wasm` builds on its kit | `docs/stems/TO_DJINTERP_WASM.md` |
 | djinterp.js | genterp.js derives from it (31, 35) | Ignorant of every framework but itself: never ask it to name genterp |
 | genterp.js | genterp on djinterp.js; a sibling repository (35 A), `0b691d0` | Its README |
