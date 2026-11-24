@@ -10,7 +10,9 @@ built under them is in sections 4 and 7. Section 8 records the ruling of
 new decision, 32, which building ruling 12 left. Sections 12 to 15 put 34
 to 47; section 17 records the owner's rulings on them of 2026-11-23;
 sections 18 to 20 put 48 to 50; section 22 records the rulings on 49 and
-50 of later that day, and section 24 the ruling on 48. None is open.
+50 of later that day, and section 24 the ruling on 48. Section 25 puts 51
+to 54, on genterp's layout after djinterp's layout change; they are
+open.
 
 
 ## 1. The ground rule (2026-11-16)
@@ -898,4 +900,28 @@ Where it stands:
 
 All 73 decisions put to the owner, 1 to 50 with the plan's and hexcourse's,
 are ruled. None is open.
+
+
+## 25. Open: genterp's layout, after djinterp's layout change
+
+**51 to 54.** Put 2026-11-24, when the owner sent djinterp's layout change
+(`djinterp_layout_change_2026-11-24.md`, ruled that day; djinterp's move
+lands on its main on 2026-12-03): every component under
+`<root>/djinterp/modules/<component>/<facet>/`. Ruling 30 A made genterp's
+tree "one layout, djinterp's own", so genterp follows; these decide when
+and how. genterp's draft map, its defaults, and what it takes from
+djinterp's paths are in `docs/stems/LAYOUT.md` and
+`docs/stems/layout_map.tsv`; `tools/layout_check.py` dry-runs the map
+(103 of 118 files move, into 35 folders, each in the shape).
+
+| # | Question | Options | Recommended |
+|---|---|---|---|
+| 51 | When genterp's own tree takes the new shape | A with djinterp's, after 2026-12-03, by its script reading genterp's map, step 8's move folded in; B now, by a script of genterp's own; C after djinterp's v0.9.0 | **A** |
+| 52 | Which djinterp genterp builds against across the change | A follow djinterp's main from 2026-12-03, the script rewriting genterp's includes and build paths; B both layouts until v0.9.0, by detection and one header of paths; C pin v0.8.0 until v0.9.0 | **A** |
+| 53 | Where couplings and tools go | A beside `modules/`, as ruling 30 and the ground rule have them, the check by path; B couplings as modules, tier in the manifest; C both as modules | **A** |
+| 54 | genterp's manifests | A djinterp's form, when it lands, one per module and tool, written in the move; B a form of genterp's own now; C none | **A** |
+
+Each option's advantages and disadvantages are on the page of 2026-11-24.
+Until ruled, the recommendations run: nothing moves, new files are written
+at today's paths, and the map is kept in step with djinterp's revisions.
 

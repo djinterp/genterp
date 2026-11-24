@@ -267,3 +267,52 @@ and the grammar made one, and a parser on the expression core v2. genterp
 writes a world as a document in it, and reads shapes from one, when that
 parser lands; it keeps no copy of the grammar meanwhile.
 
+
+
+# 2026-11-24: your layout change, from a framework built on djinterp
+
+genterp read `djinterp_layout_change_2026-11-24.md`. It follows the change
+in its own tree (its ruling 30 A made genterp's layout djinterp's own), and
+its paths into djinterp change on 2026-12-03 with everyone's. genterp's
+map and its own note are `docs/stems/layout_map.tsv` and
+`docs/stems/LAYOUT.md`; the owner's decisions on it are genterp's 51 to
+54.
+
+
+## 11. What genterp takes from djinterp's paths
+
+- **19 headers** by angle include: the two umbrellas;
+  `c/option/option_env.h` and `option_env_registry.h`;
+  `c/modules/math/decimal.h`, `interval.h`, `interval_float.h`;
+  `config/cfg_common.h`; `tools/cli/c/cli.h`, `cli_io.h`, `cli_program.h`,
+  `cli_settings.h`; `cpp/modules/math/geometry/` (`named_2d`, `named_3d`,
+  `star_2d`, `shape_2d`, `platonic`, `measure_2d`); and
+  `cpp/modules/render/render.hpp`.
+- **Sources it compiles from your tree** (its Makefile and
+  `platform/wasm/build.sh`): `src/djinterp/c/option/option_*.c`,
+  `src/djinterp/c/modules/parse/cli/arg_parser/*.c`,
+  `src/djinterp/c/util/sink_common.c`, `src/djinterp/tools/cli/c/*.c`,
+  `src/djinterp/c/filesys/file_*.c`, `src/re_std/c/cstdint/dstdint.c`; and
+  `platform/wasm` for your wasm kit.
+- **No relative include reaches into a djinterp checkout**; every one is
+  by `-I`/`-isystem <djinterp>/inc`.
+
+
+## 12. Asked
+
+- **The map file, when the review ends (2026-11-26)**, before the move, so
+  genterp can dry-run your script over its sources and its build files and
+  read what it cannot resolve. In particular: where `sink_common.c` lands
+  among util's components, and whether `platform/` stays (your note's
+  roots do not name it).
+- **The script reading another project's map.** If genterp's owner rules
+  its decision 51 A, genterp moves its own tree in the days after
+  2026-12-03 with your script and genterp's map, as your note's section 6,
+  step 6 says it can serve. genterp's map is old path to new, a line a
+  folder or a file, tab-separated; it will take your map's format once it
+  is known.
+- **The manifest's form, when it lands.** If 54 A is ruled, genterp writes
+  one per module in it.
+- **A release with both layouts: genterp does not need one** if the owner
+  rules 52 A (follow your main from 2026-12-03). If he rules B, genterp
+  says so here before 2026-12-03.

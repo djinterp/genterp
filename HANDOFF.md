@@ -4,8 +4,8 @@
 genterp on. Branch `stems` at the commit this file was written in; nothing
 pushed (there is no remote), nothing uncommitted.
 
-Read this, then `decisions_2026-11-23c.html` (in the handoff's
-ZIP): its one open decision first, then every ruling so far, each with
+Read this, then `decisions_2026-11-24.html` (beside it): its four open
+decisions first, then every ruling so far, each with
 all that was put for it and where it stands. Then `README.md` for what genterp is and how
 it is laid out, and `docs/stems/RULINGS.md` for every ruling with what is
 built under it and the commit that built it.
@@ -129,7 +129,19 @@ over djinterp. They add files only; step 2 deletes one.
 
 ### Open decisions
 
-None. 48 was ruled C on 2026-11-23, 15:45 (`RULINGS.md`, section 24): the
+| # | Question | Recommended | What runs until ruled |
+|---|---|---|---|
+| 51 | When genterp's own tree takes djinterp's new shape | A: with djinterp's move, after 2026-12-03, by its script and genterp's map | nothing moves; new files at today's paths |
+| 52 | Which djinterp genterp builds against across the change | A: follow djinterp's main from 2026-12-03 | today's djinterp tree |
+| 53 | Where couplings and tools go | A: beside `modules/`, as the ground rule has them | as today |
+| 54 | genterp's manifests | A: djinterp's form, when it lands | none yet |
+
+The layout change, genterp's draft map and its defaults:
+`docs/stems/LAYOUT.md`, `docs/stems/layout_map.tsv`, dry-run by
+`tools/layout_check.py`. Check the map against djinterp's when its review
+ends (2026-11-26).
+
+48 was ruled C on 2026-11-23, 15:45 (`RULINGS.md`, section 24): the
 DSL's bones now (the scene, built), its text later in djinterp, fixed
 where it lives and parsed on the expression core v2 (`TO_DJINTERP.md`, 7);
 then genterp writes a world in it (`--as=scene`) and reads shapes from one.

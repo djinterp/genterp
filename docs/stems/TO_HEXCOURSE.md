@@ -335,3 +335,30 @@ chain, count, &interval)` gives a `struct dj_interval_d` (and
 force. A limit's ends now lie within the row's own range, as a value's
 do: `terrain.sigma=[0.1..8]` is refused (the row takes 0.5 to 64). No
 template of hexcourse's binds a limit, so no pin moves.
+
+
+# 2026-11-24: genterp's layout will change, with djinterp's
+
+## 18. genterp's paths, and when
+
+djinterp's layout change was ruled on 2026-11-24; its move lands on
+2026-12-03. genterp follows it: every genterp component moves to
+`<root>/genterp/modules/<component>/<facet>/`, the tools to
+`<root>/genterp/tools/<tool>/<facet>/`, the umbrella to
+`inc/genterp/genterp.h` (`docs/stems/LAYOUT.md`). If genterp's owner rules
+its decision 51 as recommended, genterp's tree moves in the days after
+2026-12-03, by djinterp's rewrite script reading genterp's map
+(`docs/stems/layout_map.tsv`), so a host's includes of genterp and of
+djinterp change in the same week, and one script rewrites both.
+
+What hexcourse would meet: its one header of genterp's,
+`app/inc/hexcourse/genterp.h`, includes eight of genterp's by their paths
+(`<genterp/config/cfg_genterp.h>`, `<genterp/c/genterp.h>`,
+`<genterp/c/core/strbuf.h>`, `.../template/template.h`,
+`.../graph/graph.h`, `.../djin/djin.h`, `.../world/world.h`,
+`.../console/console.h`); each moves. `build/genterp.mk` names genterp's
+root, its include root, its Makefile, its library, its wasm build and its
+glue, none of which moves. Run the same script over that header with
+genterp's map. No name changes: `gt_*` functions and types, `GT_CFG_*`
+knobs and the program's commands stay as they are. Until then nothing
+moves.

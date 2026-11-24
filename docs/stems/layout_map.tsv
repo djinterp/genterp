@@ -1,0 +1,73 @@
+# genterp's layout map, draft of 2026-11-24: old path -> new path.
+#
+# genterp follows djinterp's layout change (ruled 2026-11-24; the move on
+# 2026-12-03): every component under <root>/genterp/modules/<component>/
+# <facet>/, the facets c, cpp, env, config; the tools under
+# <root>/genterp/tools/<tool>/<facet>/. See docs/stems/LAYOUT.md.
+#
+# A line maps a folder's own files (not its subfolders, which have lines of
+# their own) or one file. A path not named here does not move. Files keep
+# their names. tools/layout_check.py dry-runs this map over the tree.
+# Lines marked "default" are under decision until ruled (LAYOUT.md, 4).
+#
+# old	new	note
+
+# the umbrella, above modules/ (default, as djinterp's)
+inc/genterp/c/genterp.h	inc/genterp/genterp.h	default
+
+# base: genterp-wide knobs, and the helpers of the old core/ (default)
+inc/genterp/config/cfg_genterp.h	inc/genterp/modules/base/config/cfg_genterp.h	default
+inc/genterp/c/core	inc/genterp/modules/base/c	default
+src/genterp/c/core	src/genterp/modules/base/c	default
+
+# core: the core as a host holds it, sessions and stems (default)
+inc/genterp/c/stem.h	inc/genterp/modules/core/c/stem.h	default
+inc/genterp/c/session.h	inc/genterp/modules/core/c/session.h	default
+src/genterp/c/session.c	src/genterp/modules/core/c/session.c	default
+inc/genterp/config/c/cfg_budget.h	inc/genterp/modules/core/config/c/cfg_budget.h	default
+tests/genterp/c	tests/genterp/modules/core/c	default
+
+# kit
+inc/genterp/c/kit	inc/genterp/modules/kit/c
+tests/genterp/c/kit	tests/genterp/modules/kit/c
+tests/genterp/cpp/kit	tests/genterp/modules/kit/cpp
+tests/genterp/posix/json_suite.c	tests/genterp/modules/kit/c/posix/json_suite.c
+
+# djin
+inc/genterp/c/djin	inc/genterp/modules/djin/c
+src/genterp/c/djin	src/genterp/modules/djin/c
+inc/genterp/config/c/djin	inc/genterp/modules/djin/config/c
+tests/genterp/posix/threads_tests.c	tests/genterp/modules/djin/c/posix/threads_tests.c
+
+# console, graph, template
+inc/genterp/c/console	inc/genterp/modules/console/c
+src/genterp/c/console	src/genterp/modules/console/c
+inc/genterp/c/graph	inc/genterp/modules/graph/c
+src/genterp/c/graph	src/genterp/modules/graph/c
+inc/genterp/c/template	inc/genterp/modules/template/c
+src/genterp/c/template	src/genterp/modules/template/c
+
+# world: the stem, its two generators in one component (the tree of 11-13
+# as version 2, the wrap and its records); the knobs
+inc/genterp/c/world	inc/genterp/modules/world/c
+src/genterp/c/world	src/genterp/modules/world/c
+inc/genterp/c/modules/world	inc/genterp/modules/world/c
+src/genterp/c/modules/world	src/genterp/modules/world/c
+inc/genterp/config/c/world	inc/genterp/modules/world/config/c
+
+# world/day_2026_11_11: the old generator of 11-11, a nested module
+inc/genterp/c/modules/world/day_2026_11_11	inc/genterp/modules/world/day_2026_11_11/c
+src/genterp/c/modules/world/day_2026_11_11	src/genterp/modules/world/day_2026_11_11/c
+inc/genterp/c/modules/world/day_2026_11_11/config	inc/genterp/modules/world/day_2026_11_11/config/c
+
+# the tools: the command line, and the window (uxoxo, by the ground rule)
+inc/genterp/tools/cli	inc/genterp/tools/cli/c
+src/genterp/tools/cli	src/genterp/tools/cli/c
+inc/genterp/config/tools/cfg_cli.h	inc/genterp/tools/cli/config/c/cfg_cli.h
+tools/genterp.c	src/genterp/tools/cli/c/genterp.c	default
+inc/genterp/tools/ui	inc/genterp/tools/ui/cpp
+src/genterp/tools/ui	src/genterp/tools/ui/cpp
+tests/genterp/tools/ui	tests/genterp/tools/ui/cpp
+
+# whole-library suites, above modules/ (default)
+tests/genterp_tests.c	tests/genterp/genterp_tests.c	default
