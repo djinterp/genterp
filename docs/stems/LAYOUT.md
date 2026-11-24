@@ -4,7 +4,9 @@ Written 2026-11-24, when djinterp's layout change was ruled
 (`djinterp_layout_change_2026-11-24.md`; the move lands on djinterp's main
 on 2026-12-03). genterp follows it: ruling 30 A made genterp's tree "one
 layout, djinterp's own". When and how are decisions 51 to 54 (section 5);
-the map is a draft until they are ruled.
+the map is a draft until they are ruled. The owner, on 2026-11-24 at 09:51,
+verbatim: "Just to reiterate: core functionality goes in
+/<inc/src/tests>/genterp/modules/core".
 
 
 ## 1. In short
@@ -16,14 +18,16 @@ the map is a draft until they are ruled.
       <root>/genterp/tools/<tool>/<facet>/...
 
   where `<facet>` is `c`, `cpp`, `env` or `config`, and `<root>` is `inc`,
-  `src` or `tests`. The umbrella `genterp.h` sits above `modules/`.
+  `src` or `tests`. genterp's core functionality is one component,
+  `modules/core`; each stem is a component beside it (`world` first). The
+  umbrella `genterp.h` sits above `modules/`.
 - The include root does not change (`-I <genterp>/inc`). No name changes:
   functions, types, macros, knobs (`GT_CFG_*`) and the program's commands
   are not derived from paths. Include guards are, and follow the new paths
   (`tools/check_style.py` checks them).
 - The map is `docs/stems/layout_map.tsv`, old path to new; `python3 -I
   tools/layout_check.py` dry-runs it over the tree. Today: 103 of 118 files
-  move, into 35 folders, each in the shape, none on another's path.
+  move, into 32 folders, each in the shape, none on another's path.
 - genterp's paths into djinterp change on 2026-12-03 too: 19 headers it
   includes, and the djinterp sources its builds compile (section 3).
 
@@ -32,13 +36,12 @@ the map is a draft until they are ruled.
 
 | Component | Holds | From |
 |---|---|---|
-| `base` | genterp-wide knobs (`cfg_genterp.h`); the helpers of the old `core/`: `arena`, `strbuf`, `random`, `gt_math`, `hex` | `config/`, `c/core/` |
-| `core` | the core as a host holds it: `session`, `stem`, the budgets' knobs; the core's suite | `c/`, `config/c/`, `tests/genterp/c/` |
-| `kit` | the determinism kit: `row`, `random`, `record`, `hash`, `json`, `spread`, `table`, `real`; its suites | `c/kit/`, tests |
-| `djin` | genterp's djins over djinterp's option machine, spreads and limits; its knobs; the threads suite | `c/djin/`, `config/c/djin/` |
-| `console`, `graph`, `template` | as today | `c/console/`, `c/graph/`, `c/template/` |
+| `core` | genterp's core functionality. At the top of its `c/`: the core proper, `session` and `stem`, and the old `core/`'s helpers (`arena`, `strbuf`, `random`, `gt_math`, `hex`). As folders inside it, keeping their names: `kit/` (the determinism kit), `djin/` (the djins over djinterp's option machine, spreads, limits), `console/`, `graph/`, `template/`. In its `config/`: the knobs' root `cfg_genterp.h`, the budgets', the djins'. Its suites: the core's, the kit's (C and C++), and the POSIX ones | `c/`, `c/core/`, `c/kit/`, `c/djin/`, `c/console/`, `c/graph/`, `c/template/`, `config/`, `tests/genterp/{c,cpp,posix}/` |
 | `world` | the world stem: the tree of 11-13 (version 2), the wrap and its records; its knobs | `c/world/`, `c/modules/world/`, `config/c/world/` |
 | `world/day_2026_11_11` | the old generator of 11-11 (version 1), a nested module with its own knobs | `c/modules/world/day_2026_11_11/` |
+
+The graph and the template stay in `core`: both generators, the umbrella
+and the window use them, not the world alone.
 
 | Tool | Holds | From |
 |---|---|---|
@@ -79,8 +82,8 @@ Each is what the draft does unless a ruling changes it (a note on decision
 | Question | Default |
 |---|---|
 | Where the umbrella goes | `inc/genterp/genterp.h`, above `modules/`, as djinterp's |
-| What the old `core/` is | `base`, beside genterp-wide knobs; `core` is the core as `session.h` names it (ruling 1 found most of the old `core/` is not the core) |
-| Where `cfg_genterp.h` goes | `modules/base/config/`, as djinterp's `cfg_common.h` |
+| Where the old `core/`'s helpers go | the top of `modules/core/c/`, beside `session.h` and `stem.h` (a `core/` inside `core` would say it twice) |
+| Where `cfg_genterp.h` goes | `modules/core/config/`, the root of every knob of genterp's |
 | Whether `config/` keeps a language level | yes, `config/c/`, as djinterp's |
 | Where the program goes | `src/genterp/tools/cli/c/genterp.c` (decision 30 left it in the root `tools/` "until you say where it belongs") |
 | Where the whole library's suites go | above `modules/`: `tests/genterp/genterp_tests.c`, `tests/genterp/wasm/` |

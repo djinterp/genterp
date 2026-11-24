@@ -15,37 +15,33 @@
 # the umbrella, above modules/ (default, as djinterp's)
 inc/genterp/c/genterp.h	inc/genterp/genterp.h	default
 
-# base: genterp-wide knobs, and the helpers of the old core/ (default)
-inc/genterp/config/cfg_genterp.h	inc/genterp/modules/base/config/cfg_genterp.h	default
-inc/genterp/c/core	inc/genterp/modules/base/c	default
-src/genterp/c/core	src/genterp/modules/base/c	default
-
-# core: the core as a host holds it, sessions and stems (default)
-inc/genterp/c/stem.h	inc/genterp/modules/core/c/stem.h	default
-inc/genterp/c/session.h	inc/genterp/modules/core/c/session.h	default
-src/genterp/c/session.c	src/genterp/modules/core/c/session.c	default
-inc/genterp/config/c/cfg_budget.h	inc/genterp/modules/core/config/c/cfg_budget.h	default
-tests/genterp/c	tests/genterp/modules/core/c	default
-
-# kit
-inc/genterp/c/kit	inc/genterp/modules/kit/c
-tests/genterp/c/kit	tests/genterp/modules/kit/c
-tests/genterp/cpp/kit	tests/genterp/modules/kit/cpp
-tests/genterp/posix/json_suite.c	tests/genterp/modules/kit/c/posix/json_suite.c
-
-# djin
-inc/genterp/c/djin	inc/genterp/modules/djin/c
-src/genterp/c/djin	src/genterp/modules/djin/c
-inc/genterp/config/c/djin	inc/genterp/modules/djin/config/c
-tests/genterp/posix/threads_tests.c	tests/genterp/modules/djin/c/posix/threads_tests.c
-
-# console, graph, template
-inc/genterp/c/console	inc/genterp/modules/console/c
-src/genterp/c/console	src/genterp/modules/console/c
-inc/genterp/c/graph	inc/genterp/modules/graph/c
-src/genterp/c/graph	src/genterp/modules/graph/c
-inc/genterp/c/template	inc/genterp/modules/template/c
-src/genterp/c/template	src/genterp/modules/template/c
+# core: genterp's core functionality, in one component (the owner,
+# 2026-11-24: "core functionality goes in /<inc/src/tests>/genterp/modules/
+# core"). The core proper (sessions, stems, the old core/'s helpers) at the
+# facet's top; the kit, the djins, the console, the graph and the template
+# as folders inside it, keeping their names, as djinterp's folders inside a
+# facet do. The knobs' root, the budgets and the djins' knobs with them.
+inc/genterp/c/stem.h	inc/genterp/modules/core/c/stem.h
+inc/genterp/c/session.h	inc/genterp/modules/core/c/session.h
+src/genterp/c/session.c	src/genterp/modules/core/c/session.c
+inc/genterp/c/core	inc/genterp/modules/core/c
+src/genterp/c/core	src/genterp/modules/core/c
+inc/genterp/c/kit	inc/genterp/modules/core/c/kit
+inc/genterp/c/djin	inc/genterp/modules/core/c/djin
+src/genterp/c/djin	src/genterp/modules/core/c/djin
+inc/genterp/c/console	inc/genterp/modules/core/c/console
+src/genterp/c/console	src/genterp/modules/core/c/console
+inc/genterp/c/graph	inc/genterp/modules/core/c/graph
+src/genterp/c/graph	src/genterp/modules/core/c/graph
+inc/genterp/c/template	inc/genterp/modules/core/c/template
+src/genterp/c/template	src/genterp/modules/core/c/template
+inc/genterp/config/cfg_genterp.h	inc/genterp/modules/core/config/cfg_genterp.h
+inc/genterp/config/c/cfg_budget.h	inc/genterp/modules/core/config/c/cfg_budget.h
+inc/genterp/config/c/djin	inc/genterp/modules/core/config/c/djin
+tests/genterp/c	tests/genterp/modules/core/c
+tests/genterp/c/kit	tests/genterp/modules/core/c/kit
+tests/genterp/cpp/kit	tests/genterp/modules/core/cpp/kit
+tests/genterp/posix	tests/genterp/modules/core/c/posix
 
 # world: the stem, its two generators in one component (the tree of 11-13
 # as version 2, the wrap and its records); the knobs

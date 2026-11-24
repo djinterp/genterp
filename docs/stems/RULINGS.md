@@ -912,7 +912,15 @@ tree "one layout, djinterp's own", so genterp follows; these decide when
 and how. genterp's draft map, its defaults, and what it takes from
 djinterp's paths are in `docs/stems/LAYOUT.md` and
 `docs/stems/layout_map.tsv`; `tools/layout_check.py` dry-runs the map
-(103 of 118 files move, into 35 folders, each in the shape).
+(103 of 118 files move, into 32 folders, each in the shape).
+
+The owner, on 2026-11-24 at 09:51, verbatim: "Just to reiterate: core
+functionality goes in /<inc/src/tests>/genterp/modules/core". The map
+follows: genterp's core functionality is one component, `modules/core`
+(the core proper, with the kit, the djins, the console, the graph and the
+template as folders inside it), and each stem a component beside it,
+`world` first, as ruling 30's tree had the essential part under `c/` and
+stems under `c/modules/`.
 
 | # | Question | Options | Recommended |
 |---|---|---|---|
