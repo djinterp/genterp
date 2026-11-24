@@ -4,14 +4,17 @@
 #  genterp's native build: its library, the genterp tool and the tests. The
 #  wasm32 build is platform/wasm/build.sh.
 #
-#      make DJINTERP_ROOT=<djinterp> [CC=clang]
+#      make [DJINTERP_ROOT=<djinterp>] [CC=clang]
 #      make test
+#
+#  genterp's repository sits in djinterp's folder, beside djinterp's C tree
+#  (djinterp/djinterp) and djinterp.js, so DJINTERP_ROOT's default finds it.
 #
 #  The floor is C99, as djinterp's is. tools/ladder.sh builds and runs every
 #  level above it, in C and as C++.
 # =============================================================================
 
-DJINTERP_ROOT ?= ../../djinterp
+DJINTERP_ROOT ?= ../djinterp
 CC            ?= cc
 OUT           ?= out
 CFLAGS        ?= -O2
@@ -134,8 +137,8 @@ json_suite:
 #  a host that carries the command line under its own name builds the module
 #  under it too (GUI_DEFINES='-DGT_GUI_PROGRAM="hexcourse"').
 # -----------------------------------------------------------------------------
-UXOXO_ROOT       ?= ../uxoxo/uxoxo-initiative/uxoxo
-UXOXO_IMGUI_ROOT ?= ../uxoxo/uxoxo-imgui
+UXOXO_ROOT       ?= ../../uxoxo/uxoxo-initiative/uxoxo
+UXOXO_IMGUI_ROOT ?= ../../uxoxo/uxoxo-imgui
 IMGUI_ROOT       ?= $(UXOXO_IMGUI_ROOT)/third-party/imgui
 CXX              ?= c++
 CXXSTD           := -std=c++17 -ffp-contract=off

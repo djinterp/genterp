@@ -79,25 +79,39 @@ root header.
 It needs a C99 compiler, `make`, and a djinterp tree (the directory that
 holds djinterp's `inc/` and `src/`). The style checker needs Python 3.
 
+genterp's repository sits in djinterp's folder, beside djinterp's C tree
+and djinterp.js, for now (the owner, 2026-11-24), so the defaults find
+djinterp and uxoxo where their own archives put them:
+
+```
+repos/
+  djinterp/            djinterp's repository
+    djinterp/          djinterp's C tree: DJINTERP_ROOT, ../djinterp
+    djinterp.js/       its own repository
+    genterp/           this one, its own repository
+  uxoxo/
+    uxoxo-initiative/  UXOXO_ROOT, ../../uxoxo/uxoxo-initiative/uxoxo
+    uxoxo-imgui/       UXOXO_IMGUI_ROOT, ../../uxoxo/uxoxo-imgui
+```
+
 ```sh
-make DJINTERP_ROOT=../../djinterp            # out/libgenterp.a, out/genterp, the suites
-make test DJINTERP_ROOT=../../djinterp       # 1613 checks, the kit's 957, the core's 449
-make gui DJINTERP_ROOT=../../djinterp \
-    UXOXO_ROOT=../uxoxo/uxoxo-initiative/uxoxo \
-    UXOXO_IMGUI_ROOT=../uxoxo/uxoxo-imgui      # out/genterp-gui.so and the workbench's suite
-make gui_test DJINTERP_ROOT=../../djinterp   # the workbench, headless (26), the
+make                                         # out/libgenterp.a, out/genterp, the suites
+make test                                    # 1613 checks, the kit's 957, the core's 449
+make gui                                     # out/genterp-gui.so and the workbench's suite
+make gui_test                                # the workbench, headless (26), the
                                              # scene (11), djinterp's shapes (39)
-make threads DJINTERP_ROOT=../../djinterp    # worlds on threads at once; TSAN=1 to check for races
+make threads                                 # worlds on threads at once; TSAN=1 to check for races
 make json_suite JSONTESTSUITE=../JSONTestSuite  # the JSON kit against JSONTestSuite's cases
 make glue_reals                              # the wasm glue's printf of a real against C's
-tests/pins/build.sh . ../../djinterp /tmp/pins 2026-11-11   # every pin, natively and in wasm32
-make DJINTERP_ROOT=../../djinterp CC=clang   # with another compiler
-tools/ladder.sh ../../djinterp               # every level, as C, as C++ and as wasm32
+tests/pins/build.sh . ../djinterp /tmp/pins 2026-11-11   # every pin, natively and in wasm32
+make CC=clang                                # with another compiler
+tools/ladder.sh ../djinterp                  # every level, as C, as C++ and as wasm32
 python3 tools/check_style.py                 # banners, guards, 80 columns
 ```
 
-`DJINTERP_ROOT` defaults to `../../djinterp`. Everything built goes to
-`out/`. Each suite prints `passed: N   failed: 0` last.
+Elsewhere, name the trees: `make DJINTERP_ROOT=<djinterp's C tree>`, and
+`UXOXO_ROOT`, `UXOXO_IMGUI_ROOT` for the workbench. Everything built goes
+to `out/`. Each suite prints `passed: N   failed: 0` last.
 
 wasm32 is an optional build: nothing of genterp needs it, and a native
 build never reads `platform/`. `platform/wasm/build.sh` builds the library
