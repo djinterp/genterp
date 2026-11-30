@@ -2827,7 +2827,7 @@ test_limits(void)
     // the limit in force is djinterp's math interval (ruling 49 A): a
     // real's, closed and continuous, its kernels the read's
     {
-        struct dj_interval_d    reals;
+        struct dj_interval_dbl  reals;
         struct dj_interval_imax whole;
 
         CHECK(gt_djin_limit_real(T, GT_TERRAIN_RELIEF, &algebra, 1u,
@@ -2836,7 +2836,7 @@ test_limits(void)
                (reals.upper == 0.75) &&
                (reals.bounds == D_INTERVAL_CLOSED) &&
                (reals.step == 0.0) );
-        CHECK(d_interval_d_clamp(reals, 3.0) ==
+        CHECK(d_interval_clamp_dbl(reals, 3.0) ==
               real_of(GT_DJIN_TERRAIN, GT_TERRAIN_RELIEF, &algebra, 1u));
         CHECK(gt_djin_limit_int(T, GT_TERRAIN_RELIEF, &algebra, 1u, &whole)
               == 0);

@@ -249,7 +249,7 @@ feature.hill_radius = 2.8, limited to [2.0..8.0]
 | Part | What |
 |---|---|
 | The form | `[LOW..HIGH]` as an int's or a real's value, from any source (ruling 49 A); a shell globs `[...]`, so quote it there (`'--feature.hill_radius=[2..8]'`). Its ends lie within the row's own range, as a value's do |
-| What is held | djinterp's math interval of the row's kind (49 A's note): `dj_interval_imax` for an int, `dj_interval_d` for a real, closed and continuous; a value is held by its `clamp`, a list's item kept by its `contains` |
+| What is held | djinterp's math interval of the row's kind (49 A's note): `dj_interval_imax` for an int, `dj_interval_dbl` for a real, closed and continuous; a value is held by its `clamp`, a list's item kept by its `contains` |
 | What it binds | Nothing of the value: a source's limit and its value in one scope stand side by side; `unset` takes both, `reset` every one the console made |
 | In force | In each scope -- the global one and each of the chain -- the limit of highest standing made there; from the broadest scope to the most specific, each narrows what the broader left, so nothing under a limit is read outside it |
 | What it does | A spread is narrowed before it is drawn (a range to its part within, a list to its items within); a value is held at the nearer end when it is read, so the order things are bound in cannot matter |

@@ -308,13 +308,14 @@ gt_test_interval(void)
 
     // a 0.1 that is not written 0.10000000000000001 is a sscanf that read
     // the shortest form back
-    (void)d_interval_d_format(text, sizeof(text),
-                              d_interval_d_make(0.1, 2.5, D_INTERVAL_CLOSED,
-                                                0.0));
+    (void)d_interval_format_dbl(text, sizeof(text),
+                                d_interval_make_dbl(0.1, 2.5,
+                                                    D_INTERVAL_CLOSED, 0.0));
     failed += (strcmp(text, "[0.1, 2.5]") != 0) ? 1u : 0u;
-    (void)d_interval_d_format(text, sizeof(text),
-                              d_interval_d_make(-1e-7, 1.0 / 3.0,
-                                                D_INTERVAL_LEFT_OPEN, 0.0));
+    (void)d_interval_format_dbl(text, sizeof(text),
+                                d_interval_make_dbl(-1e-7, 1.0 / 3.0,
+                                                    D_INTERVAL_LEFT_OPEN,
+                                                    0.0));
     failed += (strcmp(text, "(-1e-07, 0.3333333333333333]") != 0) ? 1u : 0u;
     (void)d_interval_imax_format(text, sizeof(text),
                                  d_interval_imax_make(-4, 9,

@@ -40,7 +40,7 @@ struct gt_internal_bounds
 {
     int32_t                 kind;   // D_OPTION_ENV_KIND_INT or _REAL
     struct dj_interval_imax whole;  // an int's
-    struct dj_interval_d    real;   // a real's
+    struct dj_interval_dbl  real;   // a real's
 };
 
 // gt_internal_spread
@@ -3651,8 +3651,8 @@ gt_internal_spread_draw(const struct gt_djin*            _djin,
                 (spread.kind == D_SPREAD_INT)
                     ? d_interval_imax_contains(
                           _limit->whole, (dj_math_imax)e->values[i].integer)
-                    : d_interval_d_contains(_limit->real,
-                                            e->values[i].real);
+                    : d_interval_contains_dbl(_limit->real,
+                                              e->values[i].real);
 
             if (in)
             {
@@ -3684,8 +3684,8 @@ gt_internal_spread_draw(const struct gt_djin*            _djin,
         range.whole = d_interval_imax_make((dj_math_imax)spread.low_int,
                                            (dj_math_imax)spread.high_int,
                                            D_INTERVAL_CLOSED, 0);
-        range.real  = d_interval_d_make(spread.low, spread.high,
-                                        D_INTERVAL_CLOSED, 0.0);
+        range.real  = d_interval_make_dbl(spread.low, spread.high,
+                                          D_INTERVAL_CLOSED, 0.0);
         gt_internal_limit_narrow(_limit, &range);
 
         if (spread.kind == D_SPREAD_INT)
@@ -3697,9 +3697,9 @@ gt_internal_spread_draw(const struct gt_djin*            _djin,
         }
         else
         {
-            spread.low  = d_interval_d_inclusive_lower(range.real);
-            spread.high = d_interval_d_inclusive_upper(range.real);
-            spread.mode = d_interval_d_clamp(range.real, spread.mode);
+            spread.low  = d_interval_inclusive_lower_dbl(range.real);
+            spread.high = d_interval_inclusive_upper_dbl(range.real);
+            spread.mode = d_interval_clamp_dbl(range.real, spread.mode);
         }
     }
 
@@ -4074,8 +4074,8 @@ gt_internal_put_limit(struct gt_djin_state* _state,
     entry.bounds.kind  = kind;
     entry.bounds.whole = d_interval_imax_make(whole[0], whole[1],
                                               D_INTERVAL_CLOSED, 0);
-    entry.bounds.real  = d_interval_d_make(real[0], real[1],
-                                           D_INTERVAL_CLOSED, 0.0);
+    entry.bounds.real  = d_interval_make_dbl(real[0], real[1],
+                                             D_INTERVAL_CLOSED, 0.0);
     gt_internal_bounds_text(&entry.bounds, text, sizeof(text));
 
     entry.text  = gt_internal_copy(text, strlen(text));
@@ -4197,23 +4197,23 @@ gt_internal_limit_narrow(const struct gt_internal_bounds* _outer,
     }
 
     {
-        const double low  = d_interval_d_inclusive_lower(_outer->real);
-        const double high = d_interval_d_inclusive_upper(_outer->real);
-        const double from = d_interval_d_inclusive_lower(_inner->real);
-        const double to   = d_interval_d_inclusive_upper(_inner->real);
+        const double low  = d_interval_inclusive_lower_dbl(_outer->real);
+        const double high = d_interval_inclusive_upper_dbl(_outer->real);
+        const double from = d_interval_inclusive_lower_dbl(_inner->real);
+        const double to   = d_interval_inclusive_upper_dbl(_inner->real);
 
-        if (!d_interval_d_overlaps(_outer->real, _inner->real))
+        if (!d_interval_overlaps_dbl(_outer->real, _inner->real))
         {
             const double end = (to < low) ? low : high;
 
-            _inner->real = d_interval_d_make(end, end, D_INTERVAL_CLOSED,
-                                             0.0);
+            _inner->real = d_interval_make_dbl(end, end, D_INTERVAL_CLOSED,
+                                               0.0);
         }
         else
         {
-            _inner->real = d_interval_d_make((from > low) ? from : low,
-                                             (to < high) ? to : high,
-                                             D_INTERVAL_CLOSED, 0.0);
+            _inner->real = d_interval_make_dbl((from > low) ? from : low,
+                                               (to < high) ? to : high,
+                                               D_INTERVAL_CLOSED, 0.0);
         }
     }
 
@@ -4316,7 +4316,7 @@ gt_internal_limit_hold(const struct gt_djin*            _djin,
             break;
 
         case D_OPTION_ENV_KIND_REAL:
-            _value->real = d_interval_d_clamp(_limit->real, _value->real);
+            _value->real = d_interval_clamp_dbl(_limit->real, _value->real);
             break;
 
         default:
@@ -4351,9 +4351,9 @@ gt_internal_bounds_text(const struct gt_internal_bounds* _bounds,
         char high[64];
 
         gt_format_real(low, sizeof(low),
-                       d_interval_d_inclusive_lower(_bounds->real));
+                       d_interval_inclusive_lower_dbl(_bounds->real));
         gt_format_real(high, sizeof(high),
-                       d_interval_d_inclusive_upper(_bounds->real));
+                       d_interval_inclusive_upper_dbl(_bounds->real));
 
         const int n = snprintf(_out, _capacity, "[%s..%s]", low, high);
 
@@ -4416,11 +4416,11 @@ gt_djin_limit_int(const struct gt_djin*    _djin,
 }
 
 int
-gt_djin_limit_real(const struct gt_djin* _djin,
-                   uint32_t              _row,
-                   const int32_t*        _chain,
-                   uint32_t              _count,
-                   struct dj_interval_d* _out)
+gt_djin_limit_real(const struct gt_djin*   _djin,
+                   uint32_t                _row,
+                   const int32_t*          _chain,
+                   uint32_t                _count,
+                   struct dj_interval_dbl* _out)
 {
     struct gt_internal_bounds limit;
 
