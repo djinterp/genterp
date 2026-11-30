@@ -111,8 +111,13 @@ for src in $(find "$ROOT/src" -path "$ROOT/src/genterp/tools" -prune -o \
     compile "$src" "gt_$(echo "${rel%.c}" | tr '/' '_')"
 done
 
-for src in "$DJINTERP_ROOT"/src/djinterp/c/option/option_*.c; do
+# djinterp's option machine, and the stream it writes through (djinterp's
+# util/ostream, since 2026-11-25; absent from older trees)
+for src in "$DJINTERP_ROOT"/src/djinterp/c/option/option_*.c \
+           "$DJINTERP_ROOT"/src/djinterp/c/util/ostream/ostream.c \
+           "$DJINTERP_ROOT"/src/djinterp/c/util/ostream/ostream_console.c; do
     case "$src" in *option_conformance.c) continue ;; esac
+    [ -f "$src" ] || continue
     compile "$src" "dj_$(basename "$src" .c)"
 done
 

@@ -25,8 +25,13 @@ INC           := -Iinc -isystem $(DJINTERP_ROOT)/inc
 # the library: every source but its tools', which it knows nothing of
 SOURCES       := $(shell find src -path src/genterp/tools -prune -o \
                    -name '*.c' -print | sort)
+# djinterp's option machine, and the stream it writes through (djinterp's
+# util/ostream, since 2026-11-25; absent from older trees)
+DJINTERP_C    := $(DJINTERP_ROOT)/src/djinterp/c
 OPTION_SRC    := $(filter-out %option_conformance.c, \
-                   $(wildcard $(DJINTERP_ROOT)/src/djinterp/c/option/option_*.c))
+                   $(wildcard $(DJINTERP_C)/option/option_*.c)) \
+                 $(wildcard $(DJINTERP_C)/util/ostream/ostream.c \
+                            $(DJINTERP_C)/util/ostream/ostream_console.c)
 OBJECTS       := $(patsubst %.c,$(OUT)/obj/%.o,$(SOURCES))
 OPTION_OBJ    := $(patsubst $(DJINTERP_ROOT)/%.c,$(OUT)/djinterp/%.o,$(OPTION_SRC))
 
@@ -42,6 +47,7 @@ KIT_SRC       := $(wildcard \
 CLI_OBJ       := $(patsubst %.c,$(OUT)/cli/%.o,$(CLI_SRC))
 KIT_OBJ       := $(patsubst $(DJINTERP_ROOT)/%.c,$(OUT)/kit/%.o,$(KIT_SRC))
 SYSTEM        := -D_GNU_SOURCE
+DJ_SYSTEM     :=
 
 all: $(OUT)/libgenterp.a $(OUT)/genterp $(OUT)/genterp_tests \
      $(OUT)/kit_tests $(OUT)/core_tests
@@ -52,7 +58,11 @@ $(OUT)/obj/%.o: %.c
 
 $(OUT)/djinterp/%.o: $(DJINTERP_ROOT)/%.c
 	@mkdir -p $(dir $@)
-	$(CC) $(STD) $(CFLAGS) -I$(DJINTERP_ROOT)/inc -c $< -o $@
+	$(CC) $(STD) $(DJ_SYSTEM) $(CFLAGS) -I$(DJINTERP_ROOT)/inc -c $< -o $@
+
+# the stream's console asks the system whether a channel is a terminal
+# (fileno, isatty), which strict C99 does not declare
+$(OUT)/djinterp/src/djinterp/c/util/ostream/%.o: DJ_SYSTEM := $(SYSTEM)
 
 $(OUT)/cli/%.o: %.c
 	@mkdir -p $(dir $@)
@@ -101,9 +111,9 @@ THREADS_FLAGS := $(if $(TSAN),-O1 -g -fsanitize=thread,$(CFLAGS))
 
 threads:
 	@mkdir -p $(THREADS_OUT)
-	$(CC) -std=c11 -ffp-contract=off $(THREADS_FLAGS) $(WARN) $(INC) \
-	    tests/genterp/posix/threads_tests.c $(SOURCES) $(OPTION_SRC) \
-	    -lm -lpthread -o $(THREADS_OUT)/threads_tests
+	$(CC) -std=c11 $(SYSTEM) -ffp-contract=off $(THREADS_FLAGS) $(WARN) \
+	    $(INC) tests/genterp/posix/threads_tests.c $(SOURCES) \
+	    $(OPTION_SRC) -lm -lpthread -o $(THREADS_OUT)/threads_tests
 	$(THREADS_OUT)/threads_tests tests/data/course.uxo
 
 # the wasm glue's printf of a real held to the C library's, case by case
