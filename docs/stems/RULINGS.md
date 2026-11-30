@@ -951,3 +951,28 @@ its `.git/info/exclude`. `1644c0f`: the build's defaults for that place
 `.sh` files LF in every checkout, djinterp's rule of 2026.11.05. Measured
 there on djinterp `ee85c0f0`, the tree it came in, with the defaults alone
 (HANDOFF, section 4).
+
+
+## 27. The owner's directions of 2026-11-30: the repository on GitHub
+
+The owner, 2026-11-30, verbatim: "Let's make a genterp repo for djinterp.
+genterp will (for now) be a sister module to djinterp.js. One day it will
+get its own github account. But today it is a framework derived from
+djinterp. I haven't even made the repo on github yet, so we must start
+from scratch." Asked three questions, he answered each as recommended:
+
+| Question | Answer | Built |
+|---|---|---|
+| Its licence | GPL-2.0, as djinterp | `LICENSE`, djinterp's word for word; the README's License |
+| Public or private | Public, as djinterp and djinterp.js are | `djinterp/genterp` on GitHub (HANDOFF, section 4) |
+| Checks on GitHub, as djinterp has | Yes | `.github/workflows/ci.yml`, against djinterp at `37afdd7f` |
+
+Its remote is `github.com/djinterp/genterp`, under djinterp's account
+until it has one of its own. The branches are as ruling 3a has them:
+`stems` the work, and GitHub's default branch; `main` the tree as
+received, tagged `as-received`; `world-2026-11-13`.
+
+Before it went up, genterp was brought to djinterp's main of 2026-11-29
+(`37afdd7f`), on which it did not build: `1d510da` takes djinterp's
+interval names of that day (`struct dj_interval_dbl`), and `d5dc4e9` the
+stream djinterp's option machine writes through since 2026-11-25.

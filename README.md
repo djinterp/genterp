@@ -9,6 +9,11 @@ says so.
 It generates; it draws nothing. What it makes is plain data that a host in
 any language reads.
 
+Its repository is [djinterp/genterp](https://github.com/djinterp/genterp),
+a sister of [djinterp.js](https://github.com/djinterp/djinterp.js) beside
+[djinterp](https://github.com/djinterp/djinterp), for now (the owner,
+2026-11-24). The work is on the branch `stems`.
+
 - [Status](#status)
 - [What genterp depends on](#what-genterp-depends-on)
 - [Build and test](#build-and-test)
@@ -68,10 +73,13 @@ no other project.
 | The workbench, `ui/genterp/` | Optional: `make gui` | uxoxo's initiative and its Dear ImGui platform; C++17; GLFW and OpenGL 3 for the window |
 | genterp.js, in `js/` | Optional | djinterp.js |
 
-Built and tested against djinterp `main` at `d20c0b23`, `6fe35d43`,
-`7a064700` and `ee85c0f0` (the owner's tree of 2026-11-24). Today genterp compiles
-djinterp's `c/option` sources into its own library and includes djinterp's
-root header.
+Built and tested against djinterp `main` at `37afdd7f`, the tree of
+2026-11-29. It needs djinterp's math names of that day (`8c41ba8e` or
+later: `struct dj_interval_dbl`, `d_interval_clamp_dbl`), which keep no
+alias for the old ones; before them it was measured on `d20c0b23`,
+`6fe35d43`, `7a064700` and `ee85c0f0`. Today genterp compiles djinterp's
+`c/option` sources, and the stream they write through (`c/util/ostream`),
+into its own library, and includes djinterp's root header.
 
 
 ## Build and test
@@ -94,6 +102,15 @@ repos/
     uxoxo-imgui/       UXOXO_IMGUI_ROOT, ../../uxoxo/uxoxo-imgui
 ```
 
+To put it there, clone it into djinterp's folder and keep it out of
+djinterp's git, as djinterp.js is:
+
+```sh
+cd repos/djinterp
+git clone https://github.com/djinterp/genterp.git
+echo /genterp/ >> .git/info/exclude
+```
+
 ```sh
 make                                         # out/libgenterp.a, out/genterp, the suites
 make test                                    # 1613 checks, the kit's 957, the core's 449
@@ -108,6 +125,14 @@ make CC=clang                                # with another compiler
 tools/ladder.sh ../djinterp                  # every level, as C, as C++ and as wasm32
 python3 tools/check_style.py                 # banners, guards, 80 columns
 ```
+
+On GitHub, every push to `stems` and every pull request runs
+`.github/workflows/ci.yml`: the three suites under GCC and Clang, the
+world's hash, six worlds raced on threads under ThreadSanitizer, the style
+check, the pins natively and in wasm32, and the ladder. It checks
+djinterp out at the commit its `DJINTERP_REF` names (`37afdd7f`), so a
+change in djinterp reaches it only when that line is bumped. The
+workbench, which needs uxoxo's trees, is not built there.
 
 Elsewhere, name the trees: `make DJINTERP_ROOT=<djinterp's C tree>`, and
 `UXOXO_ROOT`, `UXOXO_IMGUI_ROOT` for the workbench. Everything built goes
@@ -619,6 +644,7 @@ Today:
 | `tools/` | `genterp.c`, the program's `main`; the ladder, the style checker |
 | `platform/wasm/` | The wasm32 build, its C library and its host glue |
 | `docs/stems/` | The rulings, and the tree read against the design |
+| `.github/workflows/` | `ci.yml`: the checks GitHub runs on every push to `stems` |
 
 Where the redo puts things, under each of `inc/`, `src/` and `tests/`. New
 files go there from the first, and the old ones move in one commit.
@@ -654,7 +680,7 @@ files go there from the first, and the old ones move in one commit.
 
 | Name | What |
 |---|---|
-| `stems` | The work. Build from here |
+| `stems` | The work. Build from here; the default branch on GitHub |
 | `main` | The tree as it was received, before the redo |
 | `as-received` | The tag of that commit |
 | `world-2026-11-13` | hexcourse's genterp of 2026-11-13 over the tree as received, merged into `stems` (HX5 C) |
@@ -693,4 +719,6 @@ files go there from the first, and the old ones move in one commit.
 
 ## License
 
-No license is stated in this repository yet.
+The GNU General Public License, version 2, as djinterp's: [LICENSE](LICENSE)
+is djinterp's licence, word for word (the owner, 2026-11-30). genterp's
+library compiles djinterp's sources into itself.

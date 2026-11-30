@@ -342,3 +342,32 @@ nothing of yours but your C tree, by `-I`/`-isystem`.
   `djinterp.js/`. genterp's own move waits too: its owner is still
   deciding how submodules, nested and not, will work.
 
+
+## 14. genterp on `37afdd7f`, and on GitHub
+
+genterp's repository is now `github.com/djinterp/genterp`, public, beside
+yours and djinterp.js, under your account until it has one of its own
+(the owner, 2026-11-30). Its CI checks your repository out at a commit it
+names, `37afdd7f` today, and moves only when genterp bumps that line, so
+your layout move on 2026-12-03 reaches it when genterp says.
+
+- **Measured on `37afdd7f`**, your main of 2026-11-29. Two changes of
+  genterp's were needed. The math's names of that day: a limit on a real
+  is held in `struct dj_interval_dbl`, read by `d_interval_clamp_dbl` and
+  the rest (`1d510da`). And the option machine's describing and
+  reporting now write through `util/ostream` (`48ca9a52`), so genterp
+  compiles `ostream.c` and `ostream_console.c` beside the option sources
+  (`d5dc4e9`). Then: the three suites (1613, 957, 449), six worlds raced
+  on threads, the scene's suite (11) and djinterp's shapes' (39), every
+  rung of the ladder, and the 19 pins natively and in wasm32.
+- **`ostream_console.c` at strict C99.** Compiled `-std=c99` with no
+  feature macro, as genterp compiles your option sources, its POSIX
+  backend calls `fileno` undeclared: GCC 13.3 warns
+  (`-Wimplicit-function-declaration`). GCC 14 makes that an error by
+  default (read in its release notes, not measured here). genterp now
+  passes `-D_GNU_SOURCE` for the stream's two files. If the file is meant
+  to compile at strict C99, it could ask for POSIX's declarations itself
+  before its first include.
+- **On wasm32**, over genterp's own small C library, the stream asks for
+  `EBADF`, `ENOSPC` and `ENOSYS` and nothing else of it beyond `memchr`,
+  `memcpy`, `memset` and `errno`.
