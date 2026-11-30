@@ -1,5 +1,5 @@
 /*******************************************************************************
-* genterp [tools]                                                      genterp.c
+* genterp [tools]                                                 genterp_main.c
 *
 *   The genterp program: genterp's command line (inc/genterp/tools/cli/cli.h),
 * under genterp's own name. A host carries the same program under its own
@@ -12,14 +12,14 @@
 *     genterp gui course.uxo
 *
 *
-* path:      /tools/genterp.c
+* path:      /src/genterp/tools/genterp/genterp_main.c
 * link(s):   TBA
 * author(s): Samuel 'teer' Neal-Blim                         created: 2026.11.10
-*                                                            revised: 2026.11.22
+*                                                            revised: 2026.11.30
 *******************************************************************************/
 
 // genterp
-#include "../inc/genterp/tools/cli/cli.h"  // gt_cli_main
+#include "../../../../inc/genterp/tools/cli/cli.h"  // gt_cli_main
 
 
 int

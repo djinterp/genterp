@@ -7,10 +7,11 @@
 * but genterp's own -- so that genterp can check every pin with no hexcourse
 * present (HX2).
 *
-*   It makes the calls genterp's own tool makes (tools/genterp.c), in the
-* order that tool makes them, and no others: so it builds against any
-* genterp whose tool builds. A line's change is generated again before the
-* line returns, as the tool's console does.
+*   It makes the calls genterp's own tool makes
+* (src/genterp/tools/genterp/genterp_main.c), in the order that tool makes
+* them, and no others: so it builds against any genterp whose tool builds.
+* A line's change is generated again before the line returns, as the
+* tool's console does.
 *
 *   Built by build.sh beside this file; its eight exports are the ones
 * run.mjs names, under pin_ in place of hc_:

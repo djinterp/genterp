@@ -85,7 +85,7 @@ Its sources are not in this tree. The twelve are genterp's own as well:
 the same variants and the same hashes are in `tests/genterp_tests.c`
 (`PINS`), taken natively on genterp's tree, and `tests/pins/build.sh .
 DJINTERP 2026-11-11` holds the branch `stems` to all twelve, natively and
-in wasm32 (measured 2026-11-17). `tools/ladder.sh` runs it last.
+in wasm32 (measured 2026-11-17). `scripts/ladder.sh` runs it last.
 
 The newer world's nineteen were taken the same day in node (wasm32) and natively
 (x86-64): the same nineteen.

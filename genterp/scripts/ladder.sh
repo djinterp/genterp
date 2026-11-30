@@ -1,6 +1,6 @@
 #!/bin/sh
 # =============================================================================
-#  genterp [tools]                                                   ladder.sh
+#  genterp [scripts]                                                 ladder.sh
 #
 #  genterp's ladder: the library, the tool and the suite, built and run on
 #  every rung the tree promises. A rung is a compiler and a level: C99, C11,
@@ -28,19 +28,19 @@
 #  module outside the tree, and holds both to every pin of each world the
 #  tree grows.
 #
-#      tools/ladder.sh DJINTERP_ROOT [OUT]
+#      scripts/ladder.sh DJINTERP_ROOT [OUT]
 #
 #  DJINTERP_ROOT is the directory holding djinterp's inc/ and src/. OUT is
 #  where the rungs are built: out/ladder unless given. djinterp's option
 #  machine is C on every rung, as djinterp builds it.
 #
-#  path:      /tools/ladder.sh
+#  path:      /scripts/ladder.sh
 #  author(s): Samuel 'teer' Neal-Blim                     created: 2026.11.16
 # =============================================================================
 
 set -u
 
-DJINTERP_ROOT="${1:?usage: tools/ladder.sh DJINTERP_ROOT [OUT]}"
+DJINTERP_ROOT="${1:?usage: scripts/ladder.sh DJINTERP_ROOT [OUT]}"
 OUT="${2:-out/ladder}"
 PIN="c715f102"
 # the worlds of tests/pins/pins.json this tree grows, by day
@@ -60,7 +60,7 @@ $(ls "${DJINTERP_ROOT}"/src/djinterp/c/util/ostream/ostream.c \
       2>/dev/null)"
 # the command line: its sources in the rung's language, djinterp's CLI kit
 # as plain C, as the option sources are; both with POSIX's declarations
-CLI="$(find src/genterp/tools -name '*.c' | sort)"
+CLI="$(find src/genterp/tools/cli -name '*.c' | sort)"
 KIT="$(ls "${DJINTERP_ROOT}"/src/djinterp/c/modules/parse/cli/arg_parser/*.c \
           "${DJINTERP_ROOT}"/src/djinterp/c/util/sink_common.c \
           "${DJINTERP_ROOT}"/src/re_std/c/cstdint/dstdint.c \
@@ -151,7 +151,7 @@ rung()
         tool="${tool} ${object}"
     done
 
-    for source in ${CLI} tools/genterp.c
+    for source in ${CLI} src/genterp/tools/genterp/genterp_main.c
     do
         object="${dir}/obj/cli_$(echo "${source}" | tr '/' '_' \
                                  | sed 's/\.c$//').o"

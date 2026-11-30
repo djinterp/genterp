@@ -1,3 +1,9 @@
-# build output
-out/
-out_*/
+# genterp: what is never versioned, anywhere in the repository
+#   The tree's own .gitignore (genterp/.gitignore) names its build output;
+# here is what any folder may be left with: editors' temporary and backup
+# files (Visual Studio's and Office's name.ext~RF1a2b3c.TMP, Emacs's
+# name.ext~; *.TMP matches .tmp too where Git ignores case), and the
+# compiled caches Python leaves beside the scripts.
+*.TMP
+*~*
+__pycache__/

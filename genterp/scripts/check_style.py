@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # =============================================================================
-#  genterp [tools]                                              check_style.py
+#  genterp [scripts]                                            check_style.py
 #
 #  The mechanical half of djinterp's style guides, for genterp's tree:
 #  banner geometry, include guards derived from the path, no tabs, no
@@ -8,12 +8,13 @@
 #  reported. With --fix it rewrites what it can (banner spacing, guards,
 #  whitespace) and reports the rest.
 #
-#      python3 tools/check_style.py [--fix] [--root=DIR --project=NAME] [paths]
+#      python3 scripts/check_style.py [--fix] [--root=DIR --project=NAME]
+#                                     [paths]
 #
 #  --root and --project check another tree by the same rules: hexcourse's
 #  app is checked with --root=../app --project=hexcourse.
 #
-#  path:      /tools/check_style.py
+#  path:      /scripts/check_style.py
 #  author(s): Samuel 'teer' Neal-Blim                     created: 2026.11.10
 # =============================================================================
 import re
@@ -151,7 +152,7 @@ def main(argv):
         elif a.startswith('--project='):
             PROJECT = a[len('--project='):]
     args = [a for a in argv if not a.startswith('--')]
-    paths = [Path(a).resolve() for a in args] or [ROOT / 'inc', ROOT / 'src', ROOT / 'tools', ROOT / 'tests', ROOT / 'platform']
+    paths = [Path(a).resolve() for a in args] or [ROOT / 'inc', ROOT / 'src', ROOT / 'tests', ROOT / 'platform']
     files = []
     for p in paths:
         files += [p] if p.is_file() else sorted(q for q in p.rglob('*') if q.suffix in EXTS)

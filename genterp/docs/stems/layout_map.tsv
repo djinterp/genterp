@@ -7,7 +7,7 @@
 #
 # A line maps a folder's own files (not its subfolders, which have lines of
 # their own) or one file. A path not named here does not move. Files keep
-# their names. tools/layout_check.py dry-runs this map over the tree.
+# their names. scripts/layout_check.py dry-runs this map over the tree.
 # Lines marked "default" are under decision until ruled (LAYOUT.md, 4).
 #
 # old	new	note
@@ -60,7 +60,7 @@ inc/genterp/c/modules/world/day_2026_11_11/config	inc/genterp/modules/world/day_
 inc/genterp/tools/cli	inc/genterp/tools/cli/c
 src/genterp/tools/cli	src/genterp/tools/cli/c
 inc/genterp/config/tools/cfg_cli.h	inc/genterp/tools/cli/config/c/cfg_cli.h
-tools/genterp.c	src/genterp/tools/cli/c/genterp.c	default
+src/genterp/tools/genterp/genterp_main.c	src/genterp/tools/genterp/c/genterp_main.c	
 inc/genterp/tools/ui	inc/genterp/tools/ui/cpp
 src/genterp/tools/ui	src/genterp/tools/ui/cpp
 tests/genterp/tools/ui	tests/genterp/tools/ui/cpp

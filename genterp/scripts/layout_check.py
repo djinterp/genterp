@@ -1,11 +1,11 @@
 """Dry-runs genterp's layout map (docs/stems/layout_map.tsv) over the tree:
-every file under inc/, src/, tests/ and tools/ placed by exactly one line or
+every file under inc/, src/ and tests/ placed by exactly one line or
 left where it is; no two files landing on one path; every new folder in the
 shape (<root>/genterp/modules/<component>[/<nested>]/<facet>/..., or
 <root>/genterp/tools/<tool>/<facet>/...). Prints the tree it would make,
 and what does not move.
 
-    python3 -I tools/layout_check.py [ROOT]
+    python3 -I scripts/layout_check.py [ROOT]
 """
 
 import os
@@ -45,7 +45,7 @@ def read_map():
 def main():
     folders, files = read_map()
     placed, stays, bad = {}, [], []
-    for top in ("inc", "src", "tests", "tools"):
+    for top in ("inc", "src", "tests"):
         for dirpath, _, names in os.walk(os.path.join(ROOT, top)):
             rel_dir = os.path.relpath(dirpath, ROOT)
             for name in sorted(names):
