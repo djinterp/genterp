@@ -976,3 +976,23 @@ Before it went up, genterp was brought to djinterp's main of 2026-11-29
 (`37afdd7f`), on which it did not build: `1d510da` takes djinterp's
 interval names of that day (`struct dj_interval_dbl`), and `d5dc4e9` the
 stream djinterp's option machine writes through since 2026-11-25.
+
+
+## 28. The owner's direction of 2026-11-30: djinterp's file structure
+
+The owner, 2026-11-30, verbatim: "needs to mimic djinterp's file
+structure". Asked which part, with three shapes shown (the repository's
+outer shape; that and the tree's top folders; also the modules layout of
+`LAYOUT.md`, which djinterp takes on 2026-12-03), he chose the second:
+"Outer shape and top folders". Recommended was the first.
+
+| Shape | Built (`d7ac494`) |
+|---|---|
+| The repository, as djinterp's | `.github`, `.gitignore`, `LICENSE` and the tree, `genterp/`; on his machine the tree is `djinterp/genterp/genterp` |
+| The tree's top folders, as djinterp's | the scripts in `scripts/`; the program's main beside its tools, `src/genterp/tools/genterp/genterp_main.c`, as djinterp's `src/djinterp/tools/djinterp/djinterp_main.c` |
+
+The build's defaults went one folder further (`../../djinterp`,
+`../../../uxoxo/...`), and CI works in `djinterp/genterp/genterp`. The
+layout map places the program as its own tool,
+`src/genterp/tools/genterp/c/`, its place having been said. The modules
+layout stays as ruled on 2026-11-24: not yet.

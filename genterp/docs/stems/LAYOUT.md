@@ -28,10 +28,10 @@ work." Nothing here is put to him until then; the map stays a draft.
 - The include root does not change (`-I <genterp>/inc`). No name changes:
   functions, types, macros, knobs (`GT_CFG_*`) and the program's commands
   are not derived from paths. Include guards are, and follow the new paths
-  (`tools/check_style.py` checks them).
+  (`scripts/check_style.py` checks them).
 - The map is `docs/stems/layout_map.tsv`, old path to new; `python3 -I
-  tools/layout_check.py` dry-runs it over the tree. Today: 103 of 118 files
-  move, into 32 folders, each in the shape, none on another's path.
+  scripts/layout_check.py` dry-runs it over the tree. Today: 103 of 115 files
+  move, into 33 folders, each in the shape, none on another's path.
 - genterp's paths into djinterp change on 2026-12-03 too: 19 headers it
   includes, and the djinterp sources its builds compile (section 3).
 
@@ -49,12 +49,13 @@ and the window use them, not the world alone.
 
 | Tool | Holds | From |
 |---|---|---|
-| `cli` | the command line, and the program (`genterp.c`) | `tools/cli/`, `config/tools/`, root `tools/genterp.c` |
+| `cli` | the command line | `tools/cli/`, `config/tools/` |
+| `genterp` | the program's main (`genterp_main.c`), beside its tools as djinterp's is (the owner, 2026-11-30) | `tools/genterp/` |
 | `ui` | the window, on uxoxo (the ground rule's one place for it) | `tools/ui/` |
 
 Unmoved: `tests/genterp/genterp_tests.c` and `tests/genterp/wasm/` (the
 suites of the whole library, above `modules/`), `tests/pins/`,
-`tests/data/`, `platform/wasm/`, the scripts in the root `tools/`, and
+`tests/data/`, `platform/wasm/`, the scripts in `scripts/`, and
 `docs/stems/`.
 
 
@@ -89,7 +90,7 @@ Each is what the draft does unless a ruling changes it (a note on decision
 | Where the old `core/`'s helpers go | the top of `modules/core/c/`, beside `session.h` and `stem.h` (a `core/` inside `core` would say it twice) |
 | Where `cfg_genterp.h` goes | `modules/core/config/`, the root of every knob of genterp's |
 | Whether `config/` keeps a language level | yes, `config/c/`, as djinterp's |
-| Where the program goes | `src/genterp/tools/cli/c/genterp.c` (decision 30 left it in the root `tools/` "until you say where it belongs") |
+| Where the program goes | `src/genterp/tools/genterp/c/genterp_main.c`: its own tool, beside its tools as djinterp's program is (the owner, 2026-11-30; decision 30 had left it in the root `tools/` "until you say where it belongs") |
 | Where the whole library's suites go | above `modules/`: `tests/genterp/genterp_tests.c`, `tests/genterp/wasm/` |
 | The world's two generators | one component, `world`, the old one nested in it |
 

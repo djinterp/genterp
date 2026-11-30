@@ -381,7 +381,9 @@ moves until then.
 genterp's repository is `https://github.com/djinterp/genterp`, public
 (the owner, 2026-11-30); its work is on `stems`, the default branch. To
 build the studio on it (ruling 41 A, section 13), clone it and set
-`GENTERP_ROOT` to the clone, as section 19 says.
+`GENTERP_ROOT` to its tree, the clone's `genterp/` folder: the
+repository is laid out as djinterp's, its tree one folder down
+(`djinterp/genterp/genterp` on the owner's machine).
 
 It needs djinterp's main of 2026-11-29 or later (`8c41ba8e`): djinterp's
 math renamed its double family with no alias kept, so

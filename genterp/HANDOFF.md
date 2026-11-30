@@ -4,7 +4,9 @@
 genterp on. Branch `stems` at the commit this file was written in;
 nothing uncommitted. The repository is `github.com/djinterp/genterp`,
 public, and sits in djinterp's folder, at `djinterp/genterp`, beside
-djinterp.js, for now (section 4, "The owner's repository").
+djinterp.js, for now. It is laid out as djinterp's: this tree is
+`djinterp/genterp/genterp`, and every path here is from it (section 4,
+"The owner's repository").
 
 Read this, then `decisions_2026-11-24.html` (beside it): its four open
 decisions first, then every ruling so far, each with
@@ -59,13 +61,13 @@ determinism, languages, layout). In one table:
 | The world of 2026-11-11 | `modules/world/day_2026_11_11/` | Kept whole under renamed names; reached only by the stem's `day` |
 | The old generator's state | `djin.h`: `gt_djin_state`, the `_in` calls | One struct (ruling 12); the calls without `_in` go at step 8 (32 B) |
 | What a world is written as: SVG, OBJ, PGM, CSV | `world/forms.h` | Built, in the library, as decision 46 runs |
-| The command line | `inc/genterp/tools/cli/`, `src/genterp/tools/cli/`, `tools/genterp.c` | Built on djinterp's CLI kit; outside the library (decisions 42 to 44). `cli.h` the program and its commands, `session.h` what a command and the window work on |
+| The command line | `inc/genterp/tools/cli/`, `src/genterp/tools/cli/`, `src/genterp/tools/genterp/genterp_main.c` | Built on djinterp's CLI kit; outside the library (decisions 42 to 44). `cli.h` the program and its commands, `session.h` what a command and the window work on |
 | The workbench | `inc/genterp/tools/ui/`, `src/genterp/tools/ui/`, `tests/genterp/tools/ui/` | Built of uxoxo over its ImGui platform; `genterp gui` loads its module (decisions 44, 45, 47). Moved here on 2026-11-23 from `inc/ui/genterp/`, which the ground rule of 11-16 does not name |
 | The scene: the world drawn | `tools/ui/scene.hpp`, `scene.cpp` | A draw list through djinterp's geometry and render3d, from above or an orbit camera; picking; SVG by `gui --draw` (47 A, 48) |
 | The pins | `tests/pins/` | 31 pinned worlds as data, with a runner and a kit (HX2) |
 | wasm32 | `platform/wasm/` | Optional; on genterp's own C library or djinterp's kit (`GT_WASM_LIBC`) |
-| The ladder | `tools/ladder.sh` | 14 native rungs (C99 to C23 and C++17 to C++23, under GCC and Clang), two wasm32 rungs, the pins |
-| The style check | `tools/check_style.py` | Banners, guards, 80 columns, tables of contents |
+| The ladder | `scripts/ladder.sh` | 14 native rungs (C99 to C23 and C++17 to C++23, under GCC and Clang), two wasm32 rungs, the pins |
+| The style check | `scripts/check_style.py` | Banners, guards, 80 columns, tables of contents |
 
 Counts at this commit, on every native rung: genterp's suite 1,613, the
 kit's 957, the core's 449, all passing; headless, the workbench's 26, the
@@ -86,15 +88,15 @@ djinterp.js), `7a064700` (`djinterp.zip` of 2026-11-22), `ee85c0f0`
 (`djinterp_1.zip` of 2026-11-24) and `37afdd7f` (`_2026_11_29_djinterp.zip`,
 djinterp's main of 2026-11-29, the newest). Since `1d510da` genterp needs
 `8c41ba8e` or later, for the math's names of 2026-11-29. In djinterp's
-folder the defaults find the C tree (`../djinterp`); elsewhere, point at
+folder the defaults find the C tree (`../../djinterp`); elsewhere, point at
 it, the directory with `inc/` and `src/`:
 
 ```sh
 D=/path/to/djinterp/djinterp
 make test DJINTERP_ROOT=$D            # the three suites
 make threads DJINTERP_ROOT=$D TSAN=1  # six worlds on six threads, raced
-tools/ladder.sh $D                    # every rung; 20 to 25 minutes
-python3 -I tools/check_style.py       # no notes is a pass
+scripts/ladder.sh $D                  # every rung; 20 to 25 minutes
+python3 -I scripts/check_style.py     # no notes is a pass
 ```
 
 **The command line and the workbench.** `make out/genterp` builds the
@@ -141,9 +143,9 @@ in djinterp's folder, at `djinterp/genterp`, beside djinterp's C tree
 (`djinterp/djinterp`) and djinterp.js, and is kept out of djinterp's git
 as djinterp.js is: by the line `/genterp/` in djinterp's
 `.git/info/exclude`, so neither repository holds the other. Its build's
-defaults find djinterp at `../djinterp` and uxoxo at `../../uxoxo/...`
-(README, "Build and test"). "For now": where it sits for good waits on
-how submodules work (next).
+defaults find djinterp at `../../djinterp` and uxoxo at
+`../../../uxoxo/...` (README, "Build and test"). "For now": where it
+sits for good waits on how submodules work (next).
 
 On 2026-11-30 it went to GitHub as `djinterp/genterp`, public, beside
 `djinterp/djinterp` and `djinterp/djinterp.js`, under djinterp's account
@@ -156,6 +158,18 @@ style check, the pins and the ladder, against djinterp at the commit its
 `DJINTERP_REF` names (`37afdd7f`). To move genterp to a newer djinterp,
 measure it here first, then bump that line and the README's "Built and
 tested against" together.
+
+The same day, at the owner's word that genterp "needs to mimic
+djinterp's file structure" (`RULINGS.md`, section 28), it took
+djinterp's shape at both levels (`d7ac494`). The repository holds
+`.github`, `.gitignore`, `LICENSE` and the tree, `genterp/`, as
+djinterp's holds `djinterp/`. In the tree, the scripts are in `scripts/`
+and the program's main is `src/genterp/tools/genterp/genterp_main.c`, as
+djinterp's is `src/djinterp/tools/djinterp/djinterp_main.c`. A
+`GENTERP_ROOT` (hexcourse's build, genterp.js's) names the tree, the
+clone's `genterp/`. djinterp keeps its style check and ladder one folder
+further down, in `scripts/ci/`; genterp's stay in `scripts/`, as the
+owner chose.
 
 ### The layout change: not yet
 
@@ -178,7 +192,7 @@ inside `core` (the kit, the djins, the console, the graph, the template).
 
 The layout change, genterp's draft map and its defaults:
 `docs/stems/LAYOUT.md`, `docs/stems/layout_map.tsv`, dry-run by
-`tools/layout_check.py`. Check the map against djinterp's when its review
+`scripts/layout_check.py`. Check the map against djinterp's when its review
 ends (2026-11-26).
 
 48 was ruled C on 2026-11-23, 15:45 (`RULINGS.md`, section 24): the

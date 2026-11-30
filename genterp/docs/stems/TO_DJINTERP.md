@@ -346,8 +346,10 @@ nothing of yours but your C tree, by `-I`/`-isystem`.
 ## 14. genterp on `37afdd7f`, and on GitHub
 
 genterp's repository is now `github.com/djinterp/genterp`, public, beside
-yours and djinterp.js, under your account until it has one of its own
-(the owner, 2026-11-30). Its CI checks your repository out at a commit it
+yours and djinterp.js, under your account until it has one of its own,
+and laid out as yours: `.github`, `.gitignore`, `LICENSE` and its tree,
+`genterp/`, with `scripts/` and its program at
+`src/genterp/tools/genterp/` (the owner, 2026-11-30). Its CI checks your repository out at a commit it
 names, `37afdd7f` today, and moves only when genterp bumps that line, so
 your layout move on 2026-12-03 reaches it when genterp says.
 
