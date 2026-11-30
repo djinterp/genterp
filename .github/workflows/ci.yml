@@ -1,0 +1,168 @@
+# genterp - .github/workflows/ci.yml
+#
+#   On every push to stems and every pull request: genterp's three suites
+# with GCC and with Clang, the world's pinned hash, six worlds raced on
+# threads under ThreadSanitizer, the style check, the pins of 2026-11-13
+# natively and as wasm32 in node, and the ladder: every rung from C99 to
+# C23 and C++17 to C++23 under GCC and Clang, and wasm32.
+#   The folders are laid as on the owner's machine: djinterp's repository
+# checked out as djinterp/, genterp's inside it as djinterp/genterp, so the
+# build's defaults find djinterp's C tree at ../djinterp, as they do there.
+#   djinterp is checked out at the commit DJINTERP_REF names, not at its
+# main: a change in djinterp reaches these checks when that line is
+# bumped, never unannounced (its layout moves on 2026-12-03).
+#   The workbench is not built here: it needs uxoxo's two trees.
+
+name: ci
+
+on:
+  push:
+    branches: [stems]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # djinterp's main of 2026-11-29, the tree genterp was last measured on
+  DJINTERP_REF: 37afdd7f0361fb2cbf365aca11274f8f2bc4f28e
+
+defaults:
+  run:
+    shell: bash
+    working-directory: djinterp/genterp
+
+jobs:
+  suites:
+    strategy:
+      fail-fast: false
+      matrix:
+        cc: [gcc, clang]
+    name: suites (${{ matrix.cc }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: djinterp
+        uses: actions/checkout@v4
+        with:
+          repository: djinterp/djinterp
+          ref: ${{ env.DJINTERP_REF }}
+          path: djinterp
+
+      - name: genterp
+        uses: actions/checkout@v4
+        with:
+          path: djinterp/genterp
+
+      - name: Clang's sanitizer runtimes
+        if: matrix.cc == 'clang'
+        working-directory: .
+        run: |
+          # libclang_rt.tsan, which ThreadSanitizer links under Clang
+          sudo apt-get update
+          sudo apt-get install -y libclang-rt-18-dev
+
+      - name: the three suites, and the program
+        run: make -j"$(nproc)" CC=${{ matrix.cc }} all test
+
+      - name: the world's pinned hash
+        run: |
+          hash="$(out/genterp tests/data/course.uxo | grep -o 'hash [0-9a-f]*')"
+          echo "${hash}"
+          test "${hash}" = "hash c715f102"
+
+      - name: worlds raced on threads
+        run: |
+          # ThreadSanitizer maps memory where the runner's address
+          # randomization may already have put something
+          sudo sysctl -w vm.mmap_rnd_bits=28
+          make CC=${{ matrix.cc }} threads TSAN=1
+
+  style:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: genterp
+        uses: actions/checkout@v4
+        with:
+          path: djinterp/genterp
+
+      - name: banners, guards, 80 columns
+        run: |
+          # the checker reports and exits 0; no notes is a pass
+          notes="$(python3 -I tools/check_style.py)"
+          echo "${notes}"
+          echo "${notes}" | tail -n 1 | grep -q '; 0 with notes$'
+
+  pins:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: djinterp
+        uses: actions/checkout@v4
+        with:
+          repository: djinterp/djinterp
+          ref: ${{ env.DJINTERP_REF }}
+          path: djinterp
+
+      - name: genterp
+        uses: actions/checkout@v4
+        with:
+          path: djinterp/genterp
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: clang, its wasm32 linker and llvm-ar
+        working-directory: .
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-18 lld-18 llvm-18
+          echo /usr/lib/llvm-18/bin >> "${GITHUB_PATH}"
+
+      - name: every pin of 2026-11-13, natively and in wasm32
+        run: tests/pins/build.sh . ../djinterp "${RUNNER_TEMP}/pins" 2026-11-13
+
+  ladder:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: djinterp
+        uses: actions/checkout@v4
+        with:
+          repository: djinterp/djinterp
+          ref: ${{ env.DJINTERP_REF }}
+          path: djinterp
+
+      - name: genterp
+        uses: actions/checkout@v4
+        with:
+          path: djinterp/genterp
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: clang, its wasm32 linker and llvm-ar
+        working-directory: .
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-18 lld-18 llvm-18
+          echo /usr/lib/llvm-18/bin >> "${GITHUB_PATH}"
+
+      - name: every rung
+        run: sh tools/ladder.sh ../djinterp
+
+      - name: keep each rung's log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ladder-logs
+          path: djinterp/genterp/out/ladder/*/log.txt
+          if-no-files-found: ignore
