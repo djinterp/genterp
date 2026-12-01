@@ -25,13 +25,15 @@ INC           := -Iinc -isystem $(DJINTERP_ROOT)/inc
 # the library: every source but its tools', which it knows nothing of
 SOURCES       := $(shell find src -path src/genterp/tools -prune -o \
                    -name '*.c' -print | sort)
-# djinterp's option machine, and the stream it writes through (djinterp's
-# util/ostream, since 2026-11-25; absent from older trees)
+# djinterp's option machine, the stream it writes through (djinterp's
+# util/ostream, since 2026-11-25) and the runtime's environment it reads
+# through (dstdlib.c, since 2026-11-30); each absent from older trees
 DJINTERP_C    := $(DJINTERP_ROOT)/src/djinterp/c
 OPTION_SRC    := $(filter-out %option_conformance.c, \
                    $(wildcard $(DJINTERP_C)/option/option_*.c)) \
                  $(wildcard $(DJINTERP_C)/util/ostream/ostream.c \
-                            $(DJINTERP_C)/util/ostream/ostream_console.c)
+                            $(DJINTERP_C)/util/ostream/ostream_console.c \
+                            $(DJINTERP_C)/dstdlib.c)
 OBJECTS       := $(patsubst %.c,$(OUT)/obj/%.o,$(SOURCES))
 OPTION_OBJ    := $(patsubst $(DJINTERP_ROOT)/%.c,$(OUT)/djinterp/%.o,$(OPTION_SRC))
 
@@ -63,7 +65,8 @@ $(OUT)/djinterp/%.o: $(DJINTERP_ROOT)/%.c
 	$(CC) $(STD) $(DJ_SYSTEM) $(CFLAGS) -I$(DJINTERP_ROOT)/inc -c $< -o $@
 
 # the stream's console asks the system whether a channel is a terminal
-# (fileno, isatty), which strict C99 does not declare
+# (fileno, isatty), which strict C99 does not declare (dstdlib.c asks for
+# POSIX's setenv itself)
 $(OUT)/djinterp/src/djinterp/c/util/ostream/%.o: DJ_SYSTEM := $(SYSTEM)
 
 $(OUT)/cli/%.o: %.c

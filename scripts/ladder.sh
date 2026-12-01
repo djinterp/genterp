@@ -51,12 +51,14 @@ INC="-Iinc -isystem ${DJINTERP_ROOT}/inc"
 # the library's sources only: its tools' are the command line's
 SOURCES="$(find src -path src/genterp/tools -prune -o -name '*.c' -print \
            | sort)"
-# djinterp's option machine, and the stream it writes through (djinterp's
-# util/ostream, since 2026-11-25; absent from older trees)
+# djinterp's option machine, the stream it writes through (djinterp's
+# util/ostream, since 2026-11-25) and the runtime's environment it reads
+# through (dstdlib.c, since 2026-11-30); each absent from older trees
 OPTION="$(ls "${DJINTERP_ROOT}"/src/djinterp/c/option/option_*.c \
           | grep -v option_conformance)
 $(ls "${DJINTERP_ROOT}"/src/djinterp/c/util/ostream/ostream.c \
       "${DJINTERP_ROOT}"/src/djinterp/c/util/ostream/ostream_console.c \
+      "${DJINTERP_ROOT}"/src/djinterp/c/dstdlib.c \
       2>/dev/null)"
 # the command line: its sources in the rung's language, djinterp's CLI kit
 # as plain C, as the option sources are; both with POSIX's declarations
@@ -119,6 +121,7 @@ rung()
 
         # the stream's console asks the system whether a channel is a
         # terminal (fileno, isatty), which strict C99 does not declare
+        # (dstdlib.c asks for POSIX's setenv itself)
         case "${source}" in
             */util/ostream/*) system="-D_GNU_SOURCE" ;;
         esac
