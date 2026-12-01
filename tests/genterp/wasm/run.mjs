@@ -7,29 +7,26 @@
 //  through the stem by its day, each held to the value it has natively, in
 //  32 and in 64 bits. Prints `passed: N   failed: 0` last, as the native suites do.
 //
-//      node tests/genterp/wasm/run.mjs HARNESS.wasm TEMPLATE [GLUE]
+//      node tests/genterp/wasm/run.mjs HARNESS.wasm TEMPLATE GLUE
 //
 //  GLUE is the host the harness was built for: the glue.js that
-//  platform/wasm/build.sh wrote beside its archive. Default: genterp's own,
-//  platform/wasm/glue.js.
+//  build/wasm/build.sh wrote beside its archive, over djinterp's host.
 //
 //  path:      /tests/genterp/wasm/run.mjs
 //  author(s): Samuel 'teer' Neal-Blim                       created: 2026.11.16
 // =============================================================================
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pathToFileURL } from 'node:url';
 
 const [wasmPath, templatePath, gluePath] = process.argv.slice(2);
-const HERE = path.dirname(fileURLToPath(import.meta.url));
-const { createHost } = await import(pathToFileURL(
-  gluePath ? path.resolve(gluePath)
-           : path.resolve(HERE, '../../../platform/wasm/glue.js')).href);
 
-if (!wasmPath || !templatePath) {
-  console.log('usage: node run.mjs HARNESS.wasm TEMPLATE');
+if (!wasmPath || !templatePath || !gluePath) {
+  console.log('usage: node run.mjs HARNESS.wasm TEMPLATE GLUE');
   process.exit(2);
 }
+
+const { createHost } = await import(pathToFileURL(path.resolve(gluePath)).href);
 
 // the lines of each pinned world of 2026-11-13, the world genterp grows
 // today, and its hash in 32 and in 64 bits
@@ -202,9 +199,9 @@ check(heldInt !== 0 && grow(['set terrain.octaves=[1..2]']) === heldInt,
 check(grow(['set terrain.sigma=9', 'set terrain.sigma=[2..3]']) === held,
       'whatever value is bound under it');
 
-// djinterp's intervals as text, and the sprintf and sscanf they ask for
-check(x.gt_test_interval() === 0, 'djinterp\'s intervals written, and ' +
-      'sscanf and sprintf, as glibc answers');
+// djinterp's intervals as a limit is held in them, as natively
+check(x.gt_test_interval() === 0, 'djinterp\'s intervals hold a limit ' +
+      'as they do natively');
 
 x.free(at);
 console.log(`passed: ${passed}   failed: ${failed}`);

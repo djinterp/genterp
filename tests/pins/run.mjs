@@ -17,7 +17,8 @@
 //      --pins FILE      the pins (default: pins.json beside this file)
 //      --template FILE  the template (default: the first of the file's paths
 //                       that exists)
-//      --glue FILE      genterp's glue.js, for --wasm (default: found beside)
+//      --glue FILE      for --wasm, the glue.js build/wasm/build.sh wrote
+//                       beside its archive
 //      --prefix P       the module's exports are P + init, load, ... (default
 //                       hc_; genterp's own pins module, module.c, has pin_)
 //      --only ID[,ID]   these variants alone
@@ -54,8 +55,6 @@ const MODULE = {
   length: 'hc_length',   // () -> the length of the text last returned
   alloc: 'malloc',       // and free, memory: the module's own
 };
-// where genterp's glue.js is, from here: in hexcourse, and in genterp's tests
-const GLUE = ['../genterp/platform/wasm/glue.js', '../../platform/wasm/glue.js', '../platform/wasm/glue.js'];
 
 // ---------------------------------------------------------------------------
 //  Arguments
@@ -90,8 +89,8 @@ const sha256 = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex'
 async function wasmBuild(file, gluePath, names) {
   const bytes = fs.readFileSync(file);
   const module = await WebAssembly.compile(bytes);
-  const glue = gluePath ? path.resolve(gluePath) : GLUE.map((g) => path.resolve(HERE, g)).find((g) => fs.existsSync(g));
-  if (!glue) throw new Error('genterp\'s glue.js was not found: name it with --glue');
+  if (!gluePath) throw new Error('name genterp\'s glue.js with --glue: the one build/wasm/build.sh wrote beside its archive');
+  const glue = path.resolve(gluePath);
   const { createHost } = await import(pathToFileURL(glue).href);
   const n = { ...MODULE, ...names };
   const enc = new TextEncoder();

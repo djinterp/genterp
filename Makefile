@@ -2,7 +2,7 @@
 #  genterp [build]                                                    Makefile
 #
 #  genterp's native build: its library, the genterp tool and the tests. The
-#  wasm32 build is platform/wasm/build.sh.
+#  wasm32 build is build/wasm/build.sh, on djinterp's wasm module.
 #
 #      make [DJINTERP_ROOT=<djinterp>] [CC=clang]
 #      make test
@@ -121,14 +121,6 @@ threads:
 	    $(OPTION_SRC) -lm -lpthread -o $(THREADS_OUT)/threads_tests
 	$(THREADS_OUT)/threads_tests tests/data/course.uxo
 
-# the wasm glue's printf of a real held to the C library's, case by case
-# (HX8). Needs node; the ladder's wasm32 rung runs it too.
-glue_reals:
-	@mkdir -p $(OUT)
-	$(CC) -std=c99 $(CFLAGS) $(WARN) tests/genterp/wasm/printf_oracle.c \
-	    -o $(OUT)/printf_oracle
-	node tests/genterp/wasm/glue_reals.mjs $(OUT)/printf_oracle
-
 # the JSON kit held to JSONTestSuite's cases: every y_ file accepted and
 # every n_ file refused. POSIX only, so no rung of the ladder.
 JSONTESTSUITE ?= ../JSONTestSuite
@@ -244,4 +236,4 @@ clean:
 # each object's headers, so a changed header rebuilds what includes it
 -include $(OBJECTS:.o=.d) $(CLI_OBJ:.o=.d) $(PIC_UI:.o=.d) $(PIC_MODULE:.o=.d)
 
-.PHONY: all test threads json_suite glue_reals gui gui_test clean
+.PHONY: all test threads json_suite gui gui_test clean

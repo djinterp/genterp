@@ -1,19 +1,20 @@
 // =============================================================================
-//  genterp [platform]                                        djinterp_glue.js
+//  genterp [wasm]                                                     glue.js
 //
-//  The host of a genterp module built on djinterp's wasm kit
-//  (GT_WASM_LIBC=djinterp), with glue.js's interface: build.sh copies it to
-//  OUT/glue.js, and djinterp's js/host.mjs beside it as
-//  OUT/djinterp_host.mjs, so a loader that imports createHost from the
-//  glue beside the archive works whichever library is inside.
+//  The host of a genterp module: djinterp's wasm module's host
+//  (DJINTERP_ROOT/build/wasm/js/host.mjs), with glue.js's interface.
+//  build/wasm/build.sh copies it to OUT/glue.js, and djinterp's host beside
+//  it as OUT/djinterp_host.mjs, so a loader imports createHost from the
+//  glue beside the archive.
 //    What it adds to djinterp's host is glue.js's own interface: u8(), its
 //  name for the module's bytes; env; writeBytes, alloc, free and
 //  withStrings, over the module's malloc and free; and a write(text) that
 //  takes what either stream writes as text. imports, attach and readString
-//  are djinterp's. Every name glue.js's host has, this one has.
+//  are djinterp's.
 //
-//  path:      /platform/wasm/djinterp_glue.js
+//  path:      /build/wasm/js/glue.js
 //  author(s): Samuel 'teer' Neal-Blim                     created: 2026.11.18
+//                                                         revised: 2026.11.30
 // =============================================================================
 
 import { createHost as djinterpHost } from './djinterp_host.mjs';

@@ -30,8 +30,9 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # djinterp's main of 2026-11-29, the tree genterp was last measured on
-  DJINTERP_REF: 37afdd7f0361fb2cbf365aca11274f8f2bc4f28e
+  # djinterp's main of 2026-11-30, the tree genterp was last measured on:
+  # the first with the wasm module genterp's wasm32 build is built on
+  DJINTERP_REF: 8e3bc52d4f36919d070eadba2cadaf007e586a2a
 
 defaults:
   run:

@@ -152,7 +152,7 @@ def main(argv):
         elif a.startswith('--project='):
             PROJECT = a[len('--project='):]
     args = [a for a in argv if not a.startswith('--')]
-    paths = [Path(a).resolve() for a in args] or [ROOT / 'inc', ROOT / 'src', ROOT / 'tests', ROOT / 'platform']
+    paths = [Path(a).resolve() for a in args] or [ROOT / 'inc', ROOT / 'src', ROOT / 'tests']
     files = []
     for p in paths:
         files += [p] if p.is_file() else sorted(q for q in p.rglob('*') if q.suffix in EXTS)

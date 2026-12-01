@@ -12,16 +12,13 @@
 #  builds the kit's compile-time suite, whose static assertions hold the
 #  kit's kernels to the same values in constant expressions.
 #
-#  One rung more is wasm32: the library as platform/wasm builds it, linked
-#  with the suites' harness and run in node. It passes when the kit's suite
-#  reports no failure there and each pinned world has the hash it has
-#  natively, in 32 and in 64 bits, and the glue's printf of a real writes
-#  what the C library's does on 200,000 cases. That rung is built on
-#  genterp's own C library (platform/wasm/libc); where DJINTERP_ROOT has
-#  djinterp's wasm kit, the rung wasm32-dj builds and runs the same on its
-#  library, and is reported absent where it has none. It needs clang with the wasm32 target,
-#  wasm-ld and node; where one is missing the rung is reported absent, and
-#  is not a failure.
+#  One rung more is wasm32: the library as build/wasm/build.sh builds it,
+#  on djinterp's wasm module, linked with the suites' harness and run in
+#  node. It passes when the kit's suite and the core's report no failure
+#  there and each pinned world has the hash it has natively, in 32 and in
+#  64 bits. It needs clang with the wasm32 target, wasm-ld, node and a
+#  djinterp with the wasm module (its main from 2026-11-30); where one is
+#  missing the rung is reported absent, and is not a failure.
 #
 #  Last come the pins (tests/pins): the kit that hexcourse wrote and
 #  genterp keeps (HX2) builds genterp's tool and genterp alone as a wasm32
@@ -280,11 +277,11 @@ do
     done
 done
 
-# the wasm32 rung, on one C library (platform/wasm/build.sh's GT_WASM_LIBC):
-# wasm_rung NAME LIBRARY
+# wasm_rung
+#   the library as build/wasm/build.sh builds it on djinterp's wasm module,
+# with the suites' harness, linked with the module's flags and run in node
 wasm_rung() {
-    name="$1"
-    library="$2"
+    name="wasm32"
     dir="${OUT}/${name}"
     log="${dir}/log.txt"
 
@@ -303,32 +300,41 @@ wasm_rung() {
         return 0
     fi
 
+    if [ ! -f "${DJINTERP_ROOT}/build/wasm/build.sh" ]
+    then
+        printf '%-14s %-6s %-8s %-11s %-11s %-11s %s\n' \
+            "${name}" "absent" "-" "-" "-" "-" \
+            "DJINTERP_ROOT has no wasm module (build/wasm)"
+
+        return 0
+    fi
+
     state="ok"
     suite="-"
     kit="-"
     core="-"
     hash="-"
 
-    GT_WASM_LIBC="${library}" \
-        platform/wasm/build.sh "${DJINTERP_ROOT}" "${dir}" >>"${log}" 2>&1 \
+    build/wasm/build.sh "${DJINTERP_ROOT}" "${dir}" >>"${log}" 2>&1 \
         || state="build"
-    flags="$(GT_WASM_LIBC="${library}" \
-                 platform/wasm/build.sh --cflags "${DJINTERP_ROOT}")"
+    flags="$(build/wasm/build.sh --cflags "${DJINTERP_ROOT}")"
+    link="$(build/wasm/build.sh --ldflags "${DJINTERP_ROOT}")"
 
-    # shellcheck disable=SC2046
+    # shellcheck disable=SC2086
     clang ${flags} -Wall -Wextra \
         -Werror -c tests/genterp/wasm/harness.c -o "${dir}/harness.o" \
         >>"${log}" 2>&1 || state="build"
 
     # the core's suite is its own file, its main given another name
-    # shellcheck disable=SC2046
+    # shellcheck disable=SC2086
     clang ${flags} -Wall -Wextra \
         -Werror -include tests/genterp/wasm/host.h \
         -Dmain=gt_internal_core_main -c tests/genterp/c/core_tests.c \
         -o "${dir}/core_tests.o" >>"${log}" 2>&1 || state="build"
 
-    wasm-ld --no-entry --allow-undefined --export=malloc --export=free \
-        -z stack-size=1048576 -O2 --strip-debug -o "${dir}/harness.wasm" \
+    # shellcheck disable=SC2086
+    wasm-ld ${link} --export=malloc --export=free -O2 --strip-debug \
+        -o "${dir}/harness.wasm" \
         "${dir}/harness.o" "${dir}/core_tests.o" "${dir}/libgenterp.a" \
         >>"${log}" 2>&1 || state="build"
 
@@ -355,26 +361,6 @@ wasm_rung() {
             *"failed: 0") ;;
             *) state="kit" ;;
         esac
-
-        # the glue's printf of a real, held to the C library's (HX8): the
-        # host of genterp's own library alone; djinterp's kit checks its own
-        if [ "${library}" != genterp ]
-        then
-            :
-        elif cc -std=c99 -O2 tests/genterp/wasm/printf_oracle.c \
-               -o "${dir}/printf_oracle" >>"${log}" 2>&1
-        then
-            glue="$(node tests/genterp/wasm/glue_reals.mjs \
-                        "${dir}/printf_oracle" 2>&1)"
-            echo "glue ${glue}" >>"${log}"
-
-            case "$(echo "${glue}" | tail -1)" in
-                *"failed: 0") ;;
-                *) state="glue" ;;
-            esac
-        else
-            state="build"
-        fi
     fi
 
     [ "${state}" = "ok" ] || failed=$((failed + 1))
@@ -382,21 +368,10 @@ wasm_rung() {
     printf '%-14s %-6s %-8s %-11s %-11s %-11s %s\n' \
         "${name}" "${state}" "${hash}" "$(tally "${suite}")" \
         "$(tally "${kit}")" "$(tally "${core}")" \
-        "c11, in node, on ${library}'s C library"
+        "c11, in node, on djinterp's wasm module"
 }
 
-wasm_rung wasm32 genterp
-
-# djinterp's wasm kit, where the djinterp tree has one: an optional build of
-# an optional build, so its absence is not a failure
-if [ -f "${DJINTERP_ROOT}/platform/wasm/build.sh" ]
-then
-    wasm_rung wasm32-dj djinterp
-else
-    printf '%-14s %-6s %-8s %-11s %-11s %-11s %s\n' \
-        "wasm32-dj" "absent" "-" "-" "-" "-" \
-        "DJINTERP_ROOT has no platform/wasm"
-fi
+wasm_rung
 
 # pins_rung
 #   the pins (tests/pins, HX2): genterp's tool and genterp alone as a wasm32
