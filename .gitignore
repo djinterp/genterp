@@ -1,11 +1,14 @@
 # genterp: what is never versioned
-#   The build's output, and what any folder may be left with: editors'
+#   The build's output (the Makefile's and CMake's under out/, Visual
+# Studio's under build/cmake/msvs/, as djinterp's), and what any folder may
+# be left with: editors'
 # temporary and backup files (Visual Studio's and Office's
 # name.ext~RF1a2b3c.TMP, Emacs's name.ext~; *.TMP matches .tmp too where
 # Git ignores case), and the compiled caches Python leaves beside the
 # scripts.
 out/
 out_*/
+/build/cmake/msvs/
 *.TMP
 *~*
 __pycache__/
