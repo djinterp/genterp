@@ -12,7 +12,7 @@ any language reads.
 Its repository is [djinterp/genterp](https://github.com/djinterp/genterp),
 a sister of [djinterp.js](https://github.com/djinterp/djinterp.js) beside
 [djinterp](https://github.com/djinterp/djinterp), for now (the owner,
-2026-11-24). The work is on the branch `stems`. The repository is the
+2026-11-24). Everything is on one branch, `main`. The repository is the
 tree, at `djinterp/genterp` beside djinterp's C tree, and its top folders
 are djinterp's: `build/`, `docs/`, `inc/`, `scripts/`, `src/`, `tests/`
 (the owner, 2026-11-30). It is built on djinterp and the modules it
@@ -48,7 +48,7 @@ knows a shape or a domain is a module on top of it.
 | Part | State |
 |---|---|
 | The world generator (a template to a graph to a world, and a system of bodies round it) | Works, as two worlds named by their day (HX5 C). The world of 2026-11-13, with hexcourse's trails, paths and landforms, is what today's calls and the tool grow, and the stem `world`'s default. The world of 2026-11-11, which this repository began with, is kept whole as a day of its own and grown by the stem's row `day`. Every pin of each keeps its hash |
-| The kit: the hash, seeds, two generators, draws, a record's field list, a table of rows, a set of tables and texts that link to each other | Built and tested on branch `stems` |
+| The kit: the hash, seeds, two generators, draws, a record's field list, a table of rows, a set of tables and texts that link to each other | Built and tested |
 | The world's tables by field list, and its hash taken through them | Built: twenty-five tables; every pin of both worlds holds, natively and in wasm32 |
 | The core: sessions, the stem registry, contexts, instances, artifacts, budgets | Built, and proven by stems that live only in the suite. Budgets are the three rows every project shares and genterp's own `budget.cells`, each default a knob |
 | Spreads: a setting that gives a range of values, drawn for each element; a feature set alone by its key | Built as decisions 36 to 40 run (put 2026-11-22, not yet ruled). 209 of 233 rows take one |
@@ -152,7 +152,7 @@ scripts/ladder.sh ../djinterp                # every level, as C, as C++ and as 
 python3 scripts/check_style.py               # banners, guards, 80 columns
 ```
 
-On GitHub, every push to `stems` and every pull request runs the
+On GitHub, every push to `main` and every pull request runs the
 repository's `.github/workflows/ci.yml`: the three suites under GCC and
 Clang, by the Makefile and by CMake, the world's hash, six worlds raced
 on threads under ThreadSanitizer, the style check, the pins natively
@@ -679,7 +679,7 @@ Today:
 | `build/wasm/` | The wasm32 build on djinterp's wasm module, and `js/glue.js`, genterp's interface over its host |
 | `scripts/` | The ladder, the style checker, the layout map's dry run |
 | `docs/stems/` | The rulings, and the tree read against the design |
-| `.github/workflows/` | `ci.yml`: the checks GitHub runs on every push to `stems` |
+| `.github/workflows/` | `ci.yml`: the checks GitHub runs on every push to `main` |
 
 Where the redo puts things, under each of `inc/`, `src/` and `tests/`. New
 files go there from the first, and the old ones move in one commit.
@@ -715,10 +715,13 @@ files go there from the first, and the old ones move in one commit.
 
 | Name | What |
 |---|---|
-| `stems` | The work. Build from here; the default branch on GitHub |
-| `main` | The tree as it was received, before the redo |
-| `as-received` | The tag of that commit |
-| `world-2026-11-13` | hexcourse's genterp of 2026-11-13 over the tree as received, merged into `stems` (HX5 C) |
+| `main` | The only branch: everything. Build from here |
+| `as-received` | A tag: the tree as it was received, before the redo (`dae3097`, the first commit) |
+
+hexcourse's genterp of 2026-11-13 is commit `e2e106a` in `main`'s
+history, merged (HX5 C). The branches `stems` and `world-2026-11-13`
+were folded into `main` on 2026-12-01 (`docs/stems/RULINGS.md`,
+section 30); nothing was lost.
 
 
 ## Conventions

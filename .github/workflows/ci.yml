@@ -1,6 +1,6 @@
 # genterp - .github/workflows/ci.yml
 #
-#   On every push to stems and every pull request: genterp's three suites
+#   On every push to main and every pull request: genterp's three suites
 # with GCC and with Clang, by the Makefile and by CMake as djinterp's tools
 # are built; the world's pinned hash; six worlds raced on threads under
 # ThreadSanitizer; the style check; the pins of 2026-11-13 natively and as
@@ -19,7 +19,7 @@ name: ci
 
 on:
   push:
-    branches: [stems]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 

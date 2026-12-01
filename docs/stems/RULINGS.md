@@ -66,7 +66,7 @@ corrected by it:
 |---|---|---|---|---|
 | 1 | What is essential | **B** | B | The determinism kit is the core. Whatever knows a shape or a domain is a module, the old generator included |
 | 2 | Artifact shapes | **B** | B | Tables, text and links, under one schema, hashed by one feeder |
-| 3a | Where genterp lives | **A** | A | Its own repository. The tree as received is commit `dae3097`, tagged `as-received`; the redo is the branch `stems` |
+| 3a | Where genterp lives | **A** | A | Its own repository. The tree as received is commit `dae3097`, tagged `as-received`; the redo is the branch `stems`, folded into `main`, the one branch, on 2026-12-01 (section 30) |
 | 3b | Consumers' words | **A** | A | Reworded to neutral terms; every row's name and value kept; an alias where a name must change |
 | 4a | What genterp requires | **A** | A | djinterp's root and re_std. Each other djinterp module behind a knob. A stem's `grow` takes a plain struct |
 | 4b | Rows and the djin | **C** | C | One constant table for each stem, registered as a djin when the option coupling is on |
@@ -968,9 +968,10 @@ from scratch." Asked three questions, he answered each as recommended:
 | Checks on GitHub, as djinterp has | Yes | `.github/workflows/ci.yml`, against djinterp at `37afdd7f` |
 
 Its remote is `github.com/djinterp/genterp`, under djinterp's account
-until it has one of its own. The branches are as ruling 3a has them:
+until it has one of its own. The branches were as ruling 3a has them:
 `stems` the work, and GitHub's default branch; `main` the tree as
-received, tagged `as-received`; `world-2026-11-13`.
+received, tagged `as-received`; `world-2026-11-13`. Since 2026-12-01
+there is one, `main` (section 30).
 
 Before it went up, genterp was brought to djinterp's main of 2026-11-29
 (`37afdd7f`), on which it did not build: `1d510da` takes djinterp's
@@ -1021,3 +1022,23 @@ chose "One level, as in my folder".
 Also that evening, `f9c7b33`: djinterp's option machine reads the
 environment through the runtime's `dstdlib.c` since its `db2ab748`, which
 genterp now compiles beside it.
+
+
+## 30. The owner's direction of 2026-12-01: one branch, `main`
+
+The owner, 2026-12-01, verbatim: "let's merge everything into main. I
+just want a simple, MWE main branch". `main` (the tree as received,
+`dae3097`) and `world-2026-11-13` (`e2e106a`) were both already in
+`stems`' history, so `main` moved forward to `stems` with no merge
+commit and nothing lost; `stems` and `world-2026-11-13` were deleted.
+
+| Was | Now |
+|---|---|
+| `stems`, the work and GitHub's default branch | `main`, the one branch and the default; CI runs on every push to it |
+| `main`, the tree as received | the tag `as-received` alone, which was always on that commit |
+| `world-2026-11-13`, hexcourse's tree of 2026-11-13 | commit `e2e106a` in `main`'s history, merged (HX5 C) |
+
+The name stems stays where it names the redo, not a branch:
+`docs/stems/`, the studio on stems. Notes already sent to other lanes
+keep the branch they named on the day they were written.
+

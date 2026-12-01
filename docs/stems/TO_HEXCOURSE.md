@@ -32,7 +32,7 @@ of 300,000 cases the same as glibc's printf (the glue of 11-13 differed on
 
 * **Today's calls grow the world of 2026-11-13.** `gt_world_*`, the
   console, the tool and `tests/pins/module.c` are your tree's, merged three
-  ways into `stems` (your tree is commit `world-2026-11-13` there, git tree
+  ways into `stems` (your tree is commit `e2e106a` there, git tree
   `6d9683e4`, byte for byte). Every name `PATHS.md`, section 3, lists (143, members of `gt_world` included) is declared in `stems`' headers: **measured** by a search of them.
 * **The world of 2026-11-11** is reached only through the core's stem
   `world`, with its row `day` set to `2026-11-11`. Its code is a copy of
@@ -379,7 +379,8 @@ moves until then.
 ## 20. genterp on GitHub
 
 genterp's repository is `https://github.com/djinterp/genterp`, public
-(the owner, 2026-11-30); its work is on `stems`, the default branch. To
+(the owner, 2026-11-30); its work is on `main`, its one branch since
+2026-12-01. To
 build the studio on it (ruling 41 A, section 13), clone it and set
 `GENTERP_ROOT` to the clone, as section 19 says: the repository and its
 tree are one folder (`djinterp/genterp` on the owner's machine).

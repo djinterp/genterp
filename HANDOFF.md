@@ -150,10 +150,10 @@ how submodules work (next).
 
 On 2026-11-30 it went to GitHub as `djinterp/genterp`, public, beside
 `djinterp/djinterp` and `djinterp/djinterp.js`, under djinterp's account
-until it has one of its own (`RULINGS.md`, section 27). Every branch and
-the tag are there; `stems` is the default branch, as ruling 3a has the
-work. It carries djinterp's licence, GPL-2.0 (`LICENSE`), and
-`.github/workflows/ci.yml`, which on every push to `stems` runs the
+until it has one of its own (`RULINGS.md`, section 27). Since 2026-12-01
+it has one branch, `main`, holding everything, and the tag `as-received`
+(section 30). It carries djinterp's licence, GPL-2.0 (`LICENSE`), and
+`.github/workflows/ci.yml`, which on every push to `main` runs the
 suites under GCC and Clang, the world's hash, the threads raced, the
 style check, the pins and the ladder, against djinterp at the commit its
 `DJINTERP_REF` names (`37afdd7f`). To move genterp to a newer djinterp,
@@ -474,8 +474,9 @@ accuracy, speed, size, schedule), in the builder's `points.py`.
   `git -c user.name=Claude -c user.email=noreply@anthropic.com` and end with
   a `Co-Authored-By:` line for the model, as the system that runs the next
   agent asks. Never write the owner's address into a file.
-* **Branches**: `stems` is the work; `main` and the tag `as-received` are
-  the tree as received; `world-2026-11-13` is hexcourse's tree, merged.
+* **Branches**: one, `main`; work goes there. The tag `as-received` is
+  the tree as received (`dae3097`); hexcourse's tree of 2026-11-13 is
+  `e2e106a` in `main`'s history, merged.
 
 
 ## 10. This ZIP
