@@ -8,15 +8,13 @@
 #      make test
 #
 #  genterp's repository sits in djinterp's folder, beside djinterp's C tree
-#  (djinterp/djinterp) and djinterp.js, and holds its tree one folder down,
-#  as djinterp's does (djinterp/genterp/genterp): DJINTERP_ROOT's default
-#  finds djinterp's C tree two folders up.
+#  (djinterp/djinterp) and djinterp.js, so DJINTERP_ROOT's default finds it.
 #
 #  The floor is C99, as djinterp's is. scripts/ladder.sh builds and runs every
 #  level above it, in C and as C++.
 # =============================================================================
 
-DJINTERP_ROOT ?= ../../djinterp
+DJINTERP_ROOT ?= ../djinterp
 CC            ?= cc
 OUT           ?= out
 CFLAGS        ?= -O2
@@ -151,8 +149,8 @@ json_suite:
 #  a host that carries the command line under its own name builds the module
 #  under it too (GUI_DEFINES='-DGT_GUI_PROGRAM="hexcourse"').
 # -----------------------------------------------------------------------------
-UXOXO_ROOT       ?= ../../../uxoxo/uxoxo-initiative/uxoxo
-UXOXO_IMGUI_ROOT ?= ../../../uxoxo/uxoxo-imgui
+UXOXO_ROOT       ?= ../../uxoxo/uxoxo-initiative/uxoxo
+UXOXO_IMGUI_ROOT ?= ../../uxoxo/uxoxo-imgui
 IMGUI_ROOT       ?= $(UXOXO_IMGUI_ROOT)/third-party/imgui
 CXX              ?= c++
 CXXSTD           := -std=c++17 -ffp-contract=off

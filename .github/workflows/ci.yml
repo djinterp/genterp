@@ -6,10 +6,9 @@
 # natively and as wasm32 in node, and the ladder: every rung from C99 to
 # C23 and C++17 to C++23 under GCC and Clang, and wasm32.
 #   The folders are laid as on the owner's machine: djinterp's repository
-# checked out as djinterp/, genterp's inside it as djinterp/genterp, whose
-# tree is djinterp/genterp/genterp, as djinterp's is djinterp/djinterp; so
-# the build's defaults find djinterp's C tree at ../../djinterp, as they do
-# there.
+# checked out as djinterp/, genterp's inside it as djinterp/genterp, beside
+# djinterp's C tree, djinterp/djinterp; so the build's defaults find it at
+# ../djinterp, as they do there.
 #   djinterp is checked out at the commit DJINTERP_REF names, not at its
 # main: a change in djinterp reaches these checks when that line is
 # bumped, never unannounced (its layout moves on 2026-12-03).
@@ -37,7 +36,7 @@ env:
 defaults:
   run:
     shell: bash
-    working-directory: djinterp/genterp/genterp
+    working-directory: djinterp/genterp
 
 jobs:
   suites:
@@ -130,8 +129,7 @@ jobs:
 
       - name: every pin of 2026-11-13, natively and in wasm32
         run: |
-          tests/pins/build.sh . ../../djinterp "${RUNNER_TEMP}/pins" \
-              2026-11-13
+          tests/pins/build.sh . ../djinterp "${RUNNER_TEMP}/pins" 2026-11-13
 
   ladder:
     runs-on: ubuntu-24.04
@@ -161,12 +159,12 @@ jobs:
           echo /usr/lib/llvm-18/bin >> "${GITHUB_PATH}"
 
       - name: every rung
-        run: sh scripts/ladder.sh ../../djinterp
+        run: sh scripts/ladder.sh ../djinterp
 
       - name: keep each rung's log
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ladder-logs
-          path: djinterp/genterp/genterp/out/ladder/*/log.txt
+          path: djinterp/genterp/out/ladder/*/log.txt
           if-no-files-found: ignore
