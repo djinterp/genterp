@@ -12,10 +12,12 @@ any language reads.
 Its repository is [djinterp/genterp](https://github.com/djinterp/genterp),
 a sister of [djinterp.js](https://github.com/djinterp/djinterp.js) beside
 [djinterp](https://github.com/djinterp/djinterp), for now (the owner,
-2026-11-24). The work is on the branch `stems`. It is laid out as
-djinterp's: the repository holds `.github`, `.gitignore`, `LICENSE` and
-this tree, `genterp/`, as djinterp's holds `djinterp/` (the owner,
-2026-11-30).
+2026-11-24). The work is on the branch `stems`. The repository is the
+tree, at `djinterp/genterp` beside djinterp's C tree, and its top folders
+are djinterp's: `build/`, `docs/`, `inc/`, `scripts/`, `src/`, `tests/`
+(the owner, 2026-11-30). It is built on djinterp and the modules it
+needs: natively by CMake, as djinterp's tools are, or by its Makefile;
+as wasm32 on djinterp's wasm module.
 
 - [Status](#status)
 - [What genterp depends on](#what-genterp-depends-on)
@@ -76,35 +78,36 @@ no other project.
 | The workbench, `ui/genterp/` | Optional: `make gui` | uxoxo's initiative and its Dear ImGui platform; C++17; GLFW and OpenGL 3 for the window |
 | genterp.js, in `js/` | Optional | djinterp.js |
 
-Built and tested against djinterp `main` at `37afdd7f`, the tree of
-2026-11-29. It needs djinterp's math names of that day (`8c41ba8e` or
-later: `struct dj_interval_dbl`, `d_interval_clamp_dbl`), which keep no
-alias for the old ones; before them it was measured on `d20c0b23`,
-`6fe35d43`, `7a064700` and `ee85c0f0`. Today genterp compiles djinterp's
-`c/option` sources, and the stream they write through (`c/util/ostream`),
-into its own library, and includes djinterp's root header.
+Built and tested against djinterp `main` at `8e3bc52d`, the tree of
+2026-11-30, and it needs that day's djinterp or later: the math's names
+of 2026-11-29 (`struct dj_interval_dbl`), the runtime's `dstdlib.c` the
+option machine reads the environment through, and for wasm32 the wasm
+module. Before them it was measured on `d20c0b23`, `6fe35d43`,
+`7a064700`, `ee85c0f0` and `37afdd7f`. genterp takes djinterp's root
+header, re_std's integers and the math's headers; its option machine,
+with the stream it writes through (`c/util/ostream`) and `dstdlib.c`;
+for the command line, djinterp's kit; for wasm32, the wasm module.
 
 
 ## Build and test
 
-It needs a C99 compiler, `make`, and a djinterp tree (the directory that
-holds djinterp's `inc/` and `src/`). The style checker needs Python 3.
+It needs a C99 compiler, CMake 3.21 or `make`, and a djinterp tree (the
+directory that holds djinterp's `inc/` and `src/`). The style checker
+needs Python 3.
 
 genterp's repository sits in djinterp's folder, beside djinterp's C tree
-and djinterp.js, for now (the owner, 2026-11-24), and holds its tree one
-folder down, as djinterp's does, so the defaults find djinterp and uxoxo
-where their own archives put them:
+and djinterp.js, for now (the owner, 2026-11-24), so the defaults find
+djinterp and uxoxo where their own archives put them:
 
 ```
 repos/
   djinterp/            djinterp's repository
-    djinterp/          djinterp's C tree: DJINTERP_ROOT, ../../djinterp
+    djinterp/          djinterp's C tree: DJINTERP_ROOT, ../djinterp
     djinterp.js/       its own repository
-    genterp/           genterp's repository: .github/, .gitignore, LICENSE
-      genterp/         this tree, where every command below runs
+    genterp/           this one, its own repository and its tree
   uxoxo/
-    uxoxo-initiative/  UXOXO_ROOT, ../../../uxoxo/uxoxo-initiative/uxoxo
-    uxoxo-imgui/       UXOXO_IMGUI_ROOT, ../../../uxoxo/uxoxo-imgui
+    uxoxo-initiative/  UXOXO_ROOT, ../../uxoxo/uxoxo-initiative/uxoxo
+    uxoxo-imgui/       UXOXO_IMGUI_ROOT, ../../uxoxo/uxoxo-imgui
 ```
 
 To put it there, clone it into djinterp's folder and keep it out of
@@ -114,12 +117,26 @@ djinterp's git, as djinterp.js is:
 cd repos/djinterp
 git clone https://github.com/djinterp/genterp.git
 echo /genterp/ >> .git/info/exclude
-cd genterp/genterp
+cd genterp
 ```
 
 In Windows PowerShell, add the exclude line with
 `Add-Content .git\info\exclude '/genterp/' -Encoding ascii`: its `>>`
 writes UTF-16, which git does not read.
+
+Built as djinterp's tools are, by CMake: `build/cmake/config/cmake/
+Djinterp.cmake` names each djinterp module genterp is built on, and a
+tree without one is refused by name.
+
+```sh
+cmake -S build/cmake/config -B out/cmake     # DJINTERP_ROOT=... elsewhere
+cmake --build out/cmake                      # the library, the command line, the program
+ctest --test-dir out/cmake                   # the suites, the hash through the program, threads
+```
+
+With Visual Studio, as djinterp's tree: `cmake -G "Visual Studio 17 2022"
+-A x64 -S build/cmake/config -B build/cmake/msvs`. The Makefile builds the
+same, and the window besides, until the two are one:
 
 ```sh
 make                                         # out/libgenterp.a, out/genterp, the suites
@@ -129,41 +146,47 @@ make gui_test                                # the workbench, headless (26), the
                                              # scene (11), djinterp's shapes (39)
 make threads                                 # worlds on threads at once; TSAN=1 to check for races
 make json_suite JSONTESTSUITE=../JSONTestSuite  # the JSON kit against JSONTestSuite's cases
-make glue_reals                              # the wasm glue's printf of a real against C's
-tests/pins/build.sh . ../../djinterp /tmp/pins 2026-11-11   # every pin, natively and in wasm32
+tests/pins/build.sh . ../djinterp /tmp/pins 2026-11-13   # every pin, natively and in wasm32
 make CC=clang                                # with another compiler
-scripts/ladder.sh ../../djinterp             # every level, as C, as C++ and as wasm32
+scripts/ladder.sh ../djinterp                # every level, as C, as C++ and as wasm32
 python3 scripts/check_style.py               # banners, guards, 80 columns
 ```
 
 On GitHub, every push to `stems` and every pull request runs the
 repository's `.github/workflows/ci.yml`: the three suites under GCC and
-Clang, the world's hash, six worlds raced on threads under
-ThreadSanitizer, the style check, the pins natively and in wasm32, and
-the ladder. It checks djinterp out at the commit its `DJINTERP_REF` names
-(`37afdd7f`), so a change in djinterp reaches it only when that line is
-bumped. The workbench, which needs uxoxo's trees, is not built there.
+Clang, by the Makefile and by CMake, the world's hash, six worlds raced
+on threads under ThreadSanitizer, the style check, the pins natively
+and in wasm32, and the ladder. It checks djinterp out at the commit its
+`DJINTERP_REF` names (`8e3bc52d`), so a change in djinterp reaches it only
+when that line is bumped. The workbench, which needs uxoxo's trees, is
+not built there.
 
 Elsewhere, name the trees: `make DJINTERP_ROOT=<djinterp's C tree>`, and
 `UXOXO_ROOT`, `UXOXO_IMGUI_ROOT` for the workbench. Everything built goes
 to `out/`. Each suite prints `passed: N   failed: 0` last.
 
 wasm32 is an optional build: nothing of genterp needs it, and a native
-build never reads `platform/`. `platform/wasm/build.sh` builds the library
-for wasm32 over a small C library, chosen by `GT_WASM_LIBC`:
+build never reads `build/wasm/`. `build/wasm/build.sh` builds the library
+for wasm32 on djinterp's wasm module, and holds nothing of a wasm build of
+its own: every flag and the host's imports are the module's
+(`DJINTERP_ROOT/build/wasm`, `flags.txt` and `imports.txt`), the C library
+is the module's small one, and the host is its `js/host.mjs`. A module
+makes and reads reals exactly in C, and imports only the `d_host_*` it
+calls: the pins' module, `d_host_write` alone. The option machine reads
+the environment through the module's `d_wasm_getenv`.
 
-| `GT_WASM_LIBC` | C library | What a module imports | Its host |
-|---|---|---|---|
-| `djinterp` | djinterp's wasm kit (`DJINTERP_ROOT/platform/wasm`): reals made and read exactly in C, files, time | the `d_host_*` it calls (the pins' module: `d_host_write` alone) | djinterp's `js/host.mjs` |
-| `genterp` | genterp's own, `platform/wasm/libc` | `gt_host_format_real`, `gt_host_strtod`, and output | `platform/wasm/glue.js` |
-| `auto` (default) | djinterp's when `DJINTERP_ROOT` has the kit, else genterp's | | |
+```sh
+build/wasm/build.sh ../djinterp out/wasm       # out/wasm/libgenterp.a, and its host
+build/wasm/build.sh --cflags ../djinterp      # a program's compile flags
+build/wasm/build.sh --ldflags ../djinterp     # wasm-ld's: the host's imports alone
+```
 
-Either way the build writes `glue.js` beside its archive, the host for what
-it built, with one interface. The ladder links the archive with the suites'
-harness and runs it in node, once on genterp's library (`wasm32`) and once
-on djinterp's where the tree has the kit (`wasm32-dj`); those rungs need
-clang with the wasm32 target, `wasm-ld` and node. genterp.js (ruling 31) is
-the C core as wasm with a face on djinterp.js, and optional too.
+The build writes `glue.js` beside its archive, genterp's interface over
+djinterp's host, which a program's loader imports `createHost` from. The
+ladder links the archive with the suites' harness and runs it in node
+(`wasm32`); that rung needs clang with the wasm32 target, `wasm-ld`, node
+and a djinterp with the module. genterp.js (ruling 31) is the C core as
+wasm with a face on djinterp.js, and optional too.
 
 
 ## The world generator
@@ -652,10 +675,11 @@ Today:
 | `inc/genterp/tools/ui/`, `src/genterp/tools/ui/` | The workbench on uxoxo (`workbench.hpp`); the world drawn through djinterp's geometry and render3d (`scene.hpp`); and the module `genterp gui` loads (`gui_module.cpp`) |
 | `tests/` | `genterp_tests.c`; `ui/`, the workbench's headless suite; `genterp/c/kit/` and `genterp/cpp/kit/`, the kit's suites; `genterp/wasm/`, the harness, its runner and the glue's check; `genterp/posix/`, threads and the JSON corpus; `pins/`, the pins; `data/` |
 | `src/genterp/tools/genterp/` | `genterp_main.c`, the program's `main`, beside its tools as djinterp's is |
+| `build/cmake/config/` | The CMake build, as djinterp's tools have: `CMakeLists.txt`, and `cmake/Djinterp.cmake`, the djinterp modules genterp is built on |
+| `build/wasm/` | The wasm32 build on djinterp's wasm module, and `js/glue.js`, genterp's interface over its host |
 | `scripts/` | The ladder, the style checker, the layout map's dry run |
-| `platform/wasm/` | The wasm32 build, its C library and its host glue |
 | `docs/stems/` | The rulings, and the tree read against the design |
-| `../.github/workflows/` | At the repository's root, beside `LICENSE`: `ci.yml`, the checks GitHub runs on every push to `stems` |
+| `.github/workflows/` | `ci.yml`: the checks GitHub runs on every push to `stems` |
 
 Where the redo puts things, under each of `inc/`, `src/` and `tests/`. New
 files go there from the first, and the old ones move in one commit.
@@ -730,6 +754,6 @@ files go there from the first, and the old ones move in one commit.
 
 ## License
 
-The GNU General Public License, version 2, as djinterp's: [LICENSE](../LICENSE)
+The GNU General Public License, version 2, as djinterp's: [LICENSE](LICENSE)
 is djinterp's licence, word for word (the owner, 2026-11-30). genterp's
 library compiles djinterp's sources into itself.

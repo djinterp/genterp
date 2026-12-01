@@ -381,11 +381,32 @@ moves until then.
 genterp's repository is `https://github.com/djinterp/genterp`, public
 (the owner, 2026-11-30); its work is on `stems`, the default branch. To
 build the studio on it (ruling 41 A, section 13), clone it and set
-`GENTERP_ROOT` to its tree, the clone's `genterp/` folder: the
-repository is laid out as djinterp's, its tree one folder down
-(`djinterp/genterp/genterp` on the owner's machine).
+`GENTERP_ROOT` to the clone, as section 19 says: the repository and its
+tree are one folder (`djinterp/genterp` on the owner's machine).
 
 It needs djinterp's main of 2026-11-29 or later (`8c41ba8e`): djinterp's
 math renamed its double family with no alias kept, so
 `gt_djin_limit_real` now gives a `struct dj_interval_dbl` where section 17
 says `struct dj_interval_d`. Nothing else a host calls changed.
+
+
+## 21. genterp's wasm build, on djinterp's wasm module
+
+genterp's wasm32 build moved on 2026-11-30 and is built on djinterp's
+wasm module alone (the owner, 2026-11-30). For the studio's build:
+
+- The script is `$(GENTERP_ROOT)/build/wasm/build.sh` (was
+  `platform/wasm/build.sh`), with the same arguments; `--ldflags` is new.
+  `GT_WASM_LIBC` is gone: there is one C library, djinterp's.
+- It needs djinterp's main of 2026-11-30 or later, which has the module
+  (`build/wasm`), and refuses a djinterp without it by name.
+- `OUT/glue.js` is still the host, with the same interface (`createHost`:
+  imports, attach, u8, readString, alloc, free, withStrings, env, write),
+  now over djinterp's host, written beside it as `OUT/djinterp_host.mjs`.
+  A loader that imports `createHost` from `OUT/glue.js` changes nothing.
+- A module imports djinterp's `d_host_*` it calls, and makes its reals in
+  C: genterp's pins module imports `d_host_write` alone. Linked with
+  `--ldflags`, a call nothing defines fails the link by name, where
+  `--allow-undefined` would make it an import no host has.
+
+Not measured here: hexcourse's tree is not in this session.

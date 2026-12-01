@@ -4,9 +4,10 @@
 genterp on. Branch `stems` at the commit this file was written in;
 nothing uncommitted. The repository is `github.com/djinterp/genterp`,
 public, and sits in djinterp's folder, at `djinterp/genterp`, beside
-djinterp.js, for now. It is laid out as djinterp's: this tree is
-`djinterp/genterp/genterp`, and every path here is from it (section 4,
-"The owner's repository").
+djinterp.js, for now: one folder, the repository and the tree, its top
+folders djinterp's (section 4, "The owner's repository"). It is built
+on djinterp and the modules it needs: by CMake as djinterp's tools are,
+or by the Makefile; as wasm32 on djinterp's wasm module.
 
 Read this, then `decisions_2026-11-24.html` (beside it): its four open
 decisions first, then every ruling so far, each with
@@ -65,8 +66,9 @@ determinism, languages, layout). In one table:
 | The workbench | `inc/genterp/tools/ui/`, `src/genterp/tools/ui/`, `tests/genterp/tools/ui/` | Built of uxoxo over its ImGui platform; `genterp gui` loads its module (decisions 44, 45, 47). Moved here on 2026-11-23 from `inc/ui/genterp/`, which the ground rule of 11-16 does not name |
 | The scene: the world drawn | `tools/ui/scene.hpp`, `scene.cpp` | A draw list through djinterp's geometry and render3d, from above or an orbit camera; picking; SVG by `gui --draw` (47 A, 48) |
 | The pins | `tests/pins/` | 31 pinned worlds as data, with a runner and a kit (HX2) |
-| wasm32 | `platform/wasm/` | Optional; on genterp's own C library or djinterp's kit (`GT_WASM_LIBC`) |
-| The ladder | `scripts/ladder.sh` | 14 native rungs (C99 to C23 and C++17 to C++23, under GCC and Clang), two wasm32 rungs, the pins |
+| wasm32 | `build/wasm/` | Optional; built on djinterp's wasm module alone: its flags, its import list, its C library, its host; `js/glue.js` is genterp's interface over the host |
+| The CMake build | `build/cmake/config/` | As djinterp's tools are built: `cmake/Djinterp.cmake` names and makes the djinterp modules genterp is built on; ctest runs the suites, the hash through the program and threads |
+| The ladder | `scripts/ladder.sh` | 14 native rungs (C99 to C23 and C++17 to C++23, under GCC and Clang), the wasm32 rung on djinterp's wasm module, the pins |
 | The style check | `scripts/check_style.py` | Banners, guards, 80 columns, tables of contents |
 
 Counts at this commit, on every native rung: genterp's suite 1,613, the
@@ -82,18 +84,22 @@ Needs: a C99 compiler (GCC 13.3 and Clang 18.1 are what was measured),
 Python 3 for the style check, and a checkout of djinterp. For wasm32:
 clang with the wasm32 target, `wasm-ld` and node 22.
 
-**djinterp.** Measured on five trees: `d20c0b23` (the owner's archive of
+**djinterp.** Measured on six trees: `d20c0b23` (the owner's archive of
 2026-11-15), `6fe35d43` (the archive of 2026-11-20, which also holds
 djinterp.js), `7a064700` (`djinterp.zip` of 2026-11-22), `ee85c0f0`
-(`djinterp_1.zip` of 2026-11-24) and `37afdd7f` (`_2026_11_29_djinterp.zip`,
-djinterp's main of 2026-11-29, the newest). Since `1d510da` genterp needs
-`8c41ba8e` or later, for the math's names of 2026-11-29. In djinterp's
-folder the defaults find the C tree (`../../djinterp`); elsewhere, point at
-it, the directory with `inc/` and `src/`:
+(`djinterp_1.zip` of 2026-11-24), `37afdd7f` (`_2026_11_29_djinterp.zip`)
+and `8e3bc52d` (`_2026_11_30_djinterp.zip`, djinterp's main of 2026-11-30,
+release 0.8.0, the newest). genterp needs that day's djinterp or later:
+the math's names of 2026-11-29, `dstdlib.c` (option_env reads through it
+since `db2ab748`) and, for wasm32, the wasm module (`1f2044b2` on). In
+djinterp's folder the defaults find the C tree (`../djinterp`);
+elsewhere, point at it, the directory with `inc/` and `src/`:
 
 ```sh
 D=/path/to/djinterp/djinterp
-make test DJINTERP_ROOT=$D            # the three suites
+cmake -S build/cmake/config -B out/cmake -DDJINTERP_ROOT=$D
+cmake --build out/cmake && ctest --test-dir out/cmake   # five tests
+make test DJINTERP_ROOT=$D            # the three suites, by the Makefile
 make threads DJINTERP_ROOT=$D TSAN=1  # six worlds on six threads, raced
 scripts/ladder.sh $D                  # every rung; 20 to 25 minutes
 python3 -I scripts/check_style.py     # no notes is a pass
@@ -116,21 +122,16 @@ xvfb-run -a -s "-screen 0 1600x1000x24" out/genterp gui tests/data/course.uxo \
 ```
 
 **A change is finished** when the ladder passes on every rung and the style
-check has no notes. A rung reported `absent` (a missing tool, or djinterp
-without the wasm kit) is not a failure.
+check has no notes, and the CMake build agrees: its five tests pass. A
+rung reported `absent` (a missing tool, or a djinterp without the wasm
+module) is not a failure.
 
 **The other checks**, which the ladder does not run:
 
 ```sh
 make json_suite JSONTESTSUITE=/path/to/JSONTestSuite  # github.com/nst/JSONTestSuite, 1ef36fa
-make glue_reals                                       # also in the wasm32 rung
 tests/pins/build.sh . $D /tmp/pins 2026-11-13         # the pins, natively and in wasm32
-GT_WASM_LIBC=djinterp tests/pins/build.sh . $DJW /tmp/pins 2026-11-13
 ```
-
-`$DJW` is a djinterp with the wasm kit: the seven steps of the owner's
-`djinterp_wasm_2026-11-18b.zip` (in this ZIP's `inputs/`) laid in order
-over djinterp. They add files only; step 2 deletes one.
 
 
 ## 4. Where the work stands
@@ -143,9 +144,9 @@ in djinterp's folder, at `djinterp/genterp`, beside djinterp's C tree
 (`djinterp/djinterp`) and djinterp.js, and is kept out of djinterp's git
 as djinterp.js is: by the line `/genterp/` in djinterp's
 `.git/info/exclude`, so neither repository holds the other. Its build's
-defaults find djinterp at `../../djinterp` and uxoxo at
-`../../../uxoxo/...` (README, "Build and test"). "For now": where it
-sits for good waits on how submodules work (next).
+defaults find djinterp at `../djinterp` and uxoxo at `../../uxoxo/...`
+(README, "Build and test"). "For now": where it sits for good waits on
+how submodules work (next).
 
 On 2026-11-30 it went to GitHub as `djinterp/genterp`, public, beside
 `djinterp/djinterp` and `djinterp/djinterp.js`, under djinterp's account
@@ -160,16 +161,21 @@ measure it here first, then bump that line and the README's "Built and
 tested against" together.
 
 The same day, at the owner's word that genterp "needs to mimic
-djinterp's file structure" (`RULINGS.md`, section 28), it took
-djinterp's shape at both levels (`d7ac494`). The repository holds
-`.github`, `.gitignore`, `LICENSE` and the tree, `genterp/`, as
-djinterp's holds `djinterp/`. In the tree, the scripts are in `scripts/`
-and the program's main is `src/genterp/tools/genterp/genterp_main.c`, as
-djinterp's is `src/djinterp/tools/djinterp/djinterp_main.c`. A
-`GENTERP_ROOT` (hexcourse's build, genterp.js's) names the tree, the
-clone's `genterp/`. djinterp keeps its style check and ladder one folder
-further down, in `scripts/ci/`; genterp's stay in `scripts/`, as the
-owner chose.
+djinterp's file structure" (`RULINGS.md`, sections 28 and 29), its top
+folders became djinterp's: the scripts in `scripts/`, the program's main
+at `src/genterp/tools/genterp/genterp_main.c` as djinterp's is
+`src/djinterp/tools/djinterp/djinterp_main.c`, and the builds in `build/`
+(`build/cmake/`, `build/wasm/`). The repository and the tree stay one
+folder, as he placed it: a two-level shape (`d7ac494`) was undone the
+same evening (`738582a`). djinterp keeps its style check and ladder one
+folder further down, in `scripts/ci/`; genterp's are in `scripts/`.
+
+That evening too, genterp's own wasm build and C library went for
+djinterp's wasm module, which djinterp's main took that day (ruling 34
+A), and a CMake build came beside the Makefile, made as djinterp's tools
+are (`RULINGS.md`, section 29). re_std's C half is still `dstdint`
+alone, which genterp takes. What genterp found of djinterp on the way is
+in `TO_DJINTERP.md`, section 15.
 
 ### The layout change: not yet
 
@@ -350,7 +356,7 @@ accuracy, speed, size, schedule), in the builder's `points.py`.
 | Repository | Where it meets genterp | Note to it |
 |---|---|---|
 | djinterp (C), `github.com/djinterp/djinterp` | The only thing genterp depends on; genterp's repository sits in its folder, out of its git, as djinterp.js does; CI checks it out at `DJINTERP_REF` | `docs/stems/TO_DJINTERP.md`; the kits await handing over |
-| djinterp's wasm lane | `platform/wasm` builds on its kit | `docs/stems/TO_DJINTERP_WASM.md` |
+| djinterp's wasm lane | `build/wasm` builds on its wasm module, on djinterp's main since 2026-11-30 | `docs/stems/TO_DJINTERP_WASM.md`; now `TO_DJINTERP.md`, 15 |
 | djinterp.js | genterp.js derives from it (31, 35) | Ignorant of every framework but itself: never ask it to name genterp |
 | genterp.js | genterp on djinterp.js; a sibling repository (35 A), `0b691d0` | Its README |
 | hexcourse | The first consumer; its world of 2026-11-13 is merged here; its pins live here | `docs/stems/TO_HEXCOURSE.md` |

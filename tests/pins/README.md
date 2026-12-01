@@ -18,7 +18,7 @@ genterp checks every commit against every pin with no host present, and a
 host reads this same file. It came from hexcourse at `3defff5`, written by
 the session on hexcourse, and is kept here unchanged but for paths. It
 takes nothing of genterp's but the template (`tests/data/course.uxo`),
-genterp's tool and `platform/wasm`.
+genterp's tool and `build/wasm` (genterp on djinterp's wasm module).
 
 
 ## Checking a build

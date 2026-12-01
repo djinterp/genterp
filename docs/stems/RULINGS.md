@@ -996,3 +996,28 @@ The build's defaults went one folder further (`../../djinterp`,
 layout map places the program as its own tool,
 `src/genterp/tools/genterp/c/`, its place having been said. The modules
 layout stays as ruled on 2026-11-24: not yet.
+
+
+## 29. The owner's directions of 2026-11-30, evening: one level, djinterp's wasm module, CMake
+
+The owner, 2026-11-30, verbatim: "Instead of wasm and libc can we use
+djinterp wasm and re_std, resp.? And it should be built on djinterp and
+whatever modules it needs". djinterp's tree of 2026-11-29 had neither a
+wasm kit on its main nor a C half of re_std beyond `dstdint`, so two
+questions were put. He answered "I'll attach djinterp's kit", and for the
+native build "As djinterp's tools (CMake)"; then sent djinterp's tree of
+2026-11-30 (`8e3bc52d`), whose main had taken the wasm module that day,
+with genterp's tree placed at `djinterp/genterp` directly, one folder.
+Asked whether that or the two levels of section 28 is genterp's shape, he
+chose "One level, as in my folder".
+
+| Direction | Built |
+|---|---|
+| One level: the repository and the tree one folder, at `djinterp/genterp` | `738582a`: section 28's outer level undone, its top folders kept (`scripts/`, the program's main beside its tools); defaults `../djinterp` again |
+| djinterp's wasm module in place of genterp's wasm build and C library | `a0c08f3`: `build/wasm/build.sh` on the module alone (its flags, its import list, its small C library, its host); `platform/` gone, as ruling 34 A has genterp's copy go once djinterp's main has the kit |
+| re_std in place of the C library | The module's C library is djinterp's, in `c/modules/wasm/libc`, where djinterp placed it on 2026-11-30, not in re_std; re_std's C half is `dstdint` alone, which genterp takes already |
+| Built on djinterp and the modules it needs, as djinterp's tools are | `1d79d0e`: `build/cmake/config`, its `cmake/Djinterp.cmake` naming and making each djinterp module genterp is built on and refusing a tree without one; the Makefile stays until the two are one |
+
+Also that evening, `f9c7b33`: djinterp's option machine reads the
+environment through the runtime's `dstdlib.c` since its `db2ab748`, which
+genterp now compiles beside it.

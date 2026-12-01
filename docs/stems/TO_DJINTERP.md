@@ -347,11 +347,11 @@ nothing of yours but your C tree, by `-I`/`-isystem`.
 
 genterp's repository is now `github.com/djinterp/genterp`, public, beside
 yours and djinterp.js, under your account until it has one of its own,
-and laid out as yours: `.github`, `.gitignore`, `LICENSE` and its tree,
-`genterp/`, with `scripts/` and its program at
-`src/genterp/tools/genterp/` (the owner, 2026-11-30). Its CI checks your repository out at a commit it
-names, `37afdd7f` today, and moves only when genterp bumps that line, so
-your layout move on 2026-12-03 reaches it when genterp says.
+with your top folders: `build/`, `scripts/`, its program at
+`src/genterp/tools/genterp/` (the owner, 2026-11-30). Its CI checks your
+repository out at a commit it names, and moves only when genterp bumps
+that line, so your layout move on 2026-12-03 reaches it when genterp
+says.
 
 - **Measured on `37afdd7f`**, your main of 2026-11-29. Two changes of
   genterp's were needed. The math's names of that day: a limit on a real
@@ -373,3 +373,44 @@ your layout move on 2026-12-03 reaches it when genterp says.
 - **On wasm32**, over genterp's own small C library, the stream asks for
   `EBADF`, `ENOSPC` and `ENOSYS` and nothing else of it beyond `memchr`,
   `memcpy`, `memset` and `errno`.
+
+
+## 15. genterp on your wasm module and your build, on `8e3bc52d`
+
+On 2026-11-30 genterp's own wasm build and C library went, and genterp's
+wasm32 build is built on your wasm module alone: `build/wasm/build.sh`
+takes your `--cflags` and `--ldflags`, archives your small C library with
+genterp, and writes your `js/host.mjs` beside it. Natively it is built by
+CMake as your tools are, its `Djinterp.cmake` making the modules it takes
+(the owner, 2026-11-30). CI checks your `8e3bc52d`. Measured there: every
+rung of genterp's ladder, the 19 pins natively and in wasm32, and the
+module genterp's pins run imports `d_host_write` alone. Found on the way:
+
+- **The option machine in a module.** `option_env.c` reads through
+  `d_getenv_copy` since `db2ab748`, and `dstdlib.c` does not compile for
+  wasm32 on the small library (no `setenv`, `unsetenv`), as your
+  `a8ca19a7` lists. genterp builds the option machine for wasm32 with
+  `-DD_CFG_OPTION_ENV_GETENV=d_wasm_getenv` and your module's `host.c`,
+  as your `host.h` describes; with it, the default reader drops out of the
+  link. Nothing of yours names that knob in `flags.txt`, so every program
+  that links the option machine into a module sets it itself.
+- **`sscanf` in a module.** The small library has none; genterp's copy
+  gained a numbers-only one on 2026-11-23 for your math intervals, after
+  the copy you took on 2026-11-18. `interval_float.h`'s writers
+  (`d_interval_format_*`) call it, and because the header is on the
+  system path an undeclared call compiles without a word and fails only
+  at the link. genterp writes no interval as text; a program that does
+  cannot link in a module today.
+- **The option machine as a library.** `runtime.cmake` makes the runtime
+  every program links, but the option machine has no library of its own:
+  your kit's list compiles its core (`option_common`, `option_env`,
+  `option_env_registry`, the sets) and `dstdlib.c`, and your program's
+  leaf lists `option_env_desc.c` and the stream by path. genterp needs the
+  whole machine without the kit, so its `Djinterp.cmake` makes
+  `djinterp::option` (the nine `option_*.c`, `ostream.c`,
+  `ostream_console.c`, `dstdlib.c`) and defines `djinterp::arg_parser` and
+  `djinterp::cli` from `DjinterpCliSources.cmake` with those taken out, as
+  `DjinterpCli.cmake` allows. A `djinterp::option` of yours would replace
+  genterp's.
+- **`flags.txt`** names a CMake toolchain, `build/cmake/toolchains/
+  wasm32.cmake`, that is not in the tree at `8e3bc52d`.

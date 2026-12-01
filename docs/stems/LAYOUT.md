@@ -55,8 +55,8 @@ and the window use them, not the world alone.
 
 Unmoved: `tests/genterp/genterp_tests.c` and `tests/genterp/wasm/` (the
 suites of the whole library, above `modules/`), `tests/pins/`,
-`tests/data/`, `platform/wasm/`, the scripts in `scripts/`, and
-`docs/stems/`.
+`tests/data/`, `build/` (the CMake and wasm32 builds), the scripts in
+`scripts/`, and `docs/stems/`.
 
 
 ## 3. What genterp takes from djinterp, and where it goes on 12-03
@@ -73,10 +73,10 @@ By djinterp's note as of 2026-11-24 (its map is under review until
 | the knobs' root | `djinterp/config/cfg_common.h` | `djinterp/modules/base/config/` (default) |
 | the command-line kit | `djinterp/tools/cli/c/...`; its sources, the argument parser, `util/sink_common.c`, `filesys/file_*.c` | the kit stays under `tools/cli/` (default); the rest under `modules/` |
 | `re_std` | `src/re_std/c/cstdint/dstdint.c` | unchanged |
-| the wasm kit | `platform/wasm` | not among the roots that move |
+| the wasm module | `build/wasm`, `c/modules/wasm` (on its main since 2026-11-30) | `build/wasm` is not among the roots that move; the module's C moves as every module's |
 
 The rewrite of these is djinterp's script's, over genterp's sources, the
-Makefile and `platform/wasm/build.sh` (decision 52).
+Makefile, `build/wasm/build.sh` and `build/cmake/config/cmake/Djinterp.cmake` (decision 52).
 
 
 ## 4. The map's defaults
